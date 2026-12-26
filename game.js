@@ -2046,6 +2046,14 @@ import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().
   if (player.weapons?.length && curW().def.kind === 'ak') buildViewModel('ak');
 })).catch(() => {});
 // first-person SVD: "SVD 63 - Dragunov" by Lokeig (sketchfab.com/lokeig), CC BY-NC 4.0 (free, non-commercial use only); spare scope removed, textures downsized
+// first-person M4A1: "M4A1 01 FBX" by Jeyhun1985 (sketchfab.com/Jeyhun1985), CC BY 4.0; sling removed, mesh simplified
+let m4Model = null;
+import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/m4.glb', gl => {
+  const r = gl.scene; r.rotation.y = PI / 2;                     // barrel along +x in the model
+  r.traverse(o => { if (o.isMesh) { o.castShadow = false; const c = o.material.color; if (c.r + c.g + c.b < .05) c.setHex(0x1c1d1f); o.material.roughness = .5; o.material.metalness = .45; } });
+  m4Model = new THREE.Group(); m4Model.add(r); m4Model.updateMatrixWorld(true);
+  if (player.weapons?.length && curW().def.kind === 'm4') buildViewModel('m4');
+})).catch(() => {});
 let svdModel = null;
 import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/svd.glb', gl => {
   const r = gl.scene; r.rotation.y = -PI / 2;                    // barrel along -x in the model
@@ -2524,6 +2532,7 @@ function buildViewModel(kind) {
   } else if (kind === 'ak' || kind === 'm4') {
     mz = kind === 'ak' ? buildAK(g) : buildM4(g);
     if (kind === 'ak' && akModel) fitGunModel(g, akModel, .015);
+    if (kind === 'm4' && m4Model) fitGunModel(g, m4Model, .01);
     hands(g, -.02, -.14, .42, -.04);
   } else {
     const long = kind === 'amr' ? .95 : kind === 'sn' ? .75 : kind === 'pkm' ? .6 : kind === 'sg' ? .55 : .45;
