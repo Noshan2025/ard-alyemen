@@ -16,3 +16,4 @@
 - First-person machine gun: "M60 Machine Gun - Vietnam War" by Kingy (https://sketchfab.com/kingy), licensed under CC BY-NC 4.0. Non-commercial use only. Changes: display copy removed, mesh simplified, textures downsized.
 - RPG-7: "RPG 7 ( Free Model )" by javadbayat (https://sketchfab.com/javadbayat), licensed under CC BY 4.0. Changes: cut-off normal map dropped, textures downsized.
 - M72 LAW: "LAW Light Anti-Tank weapon M72" by Vziuh (https://sketchfab.com/Vziuh), licensed under CC BY 4.0. Changes: closed copy removed, converted to metal/rough, textures downsized.
+- Attack helicopter: "Boeing AH-64D Apache Combat Helicopter" by Muhamad Mirza Arrafi (https://sketchfab.com/3d-models/boeing-ah-64d-apache-combat-helicopter-c3b58008c46b45048fdd7dd283a3c8c8), licensed under CC BY 4.0. Changes: main and tail rotors split out to spin, cut-off specular map dropped, textures downsized.

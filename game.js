@@ -2897,7 +2897,29 @@ function updateProjectiles(dt) {
 
 // ================= AIR SUPPORT =================
 const aircraft = [];
+// attack helicopter: "Boeing AH-64D Apache Combat Helicopter" by Muhamad Mirza Arrafi (Sketchfab), CC BY 4.0;
+// main and tail rotors split into their own parts so they can spin
+let heliModel = null;
+import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/heli.glb', gl => {
+  const r = gl.scene; r.rotation.y = -PI / 2;                    // nose along +x in the model -> +z here
+  r.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  const m = new THREE.Group(); m.add(r); m.updateMatrixWorld(true);
+  let bb = new THREE.Box3().setFromObject(m); const k = 16 / (bb.max.z - bb.min.z);
+  m.scale.setScalar(k); m.updateMatrixWorld(true); bb = new THREE.Box3().setFromObject(m);
+  r.position.sub(bb.getCenter(new THREE.Vector3()).divideScalar(k)); m.updateMatrixWorld(true);
+  for (const [name, piv] of [['rotor', 'rotP'], ['tail', 'tailP']]) {
+    const n = r.getObjectByName(name); if (!n) continue;
+    const c = new THREE.Box3().setFromObject(n).getCenter(new THREE.Vector3());
+    const p = new THREE.Group(); p.name = piv; p.position.copy(m.worldToLocal(c)); m.add(p); p.updateMatrixWorld(true); p.attach(n);
+  }
+  heliModel = m;
+})).catch(() => {});
 function makeHeli() {
+  if (heliModel) {
+    const g = new THREE.Group(), m = heliModel.clone(true); g.add(m);
+    const rot = m.getObjectByName('rotP') || new THREE.Group(), tr = m.getObjectByName('tailP') || new THREE.Group();
+    scene.add(g); return { g, rot, tr };
+  }
   const g = new THREE.Group(), c = mat(0x4b5340), dk = mat(0x1d1f1b);
   const body = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), c); body.scale.set(1.3, 1.25, 3); body.castShadow = true; g.add(body);
   const glass = new THREE.Mesh(new THREE.SphereGeometry(.9, 12, 10, 0, PI * 2, 0, PI / 2), new THREE.MeshStandardMaterial({ color: 0x1b2630, roughness: .2, metalness: .6 })); glass.position.set(0, .3, 1.9); glass.rotation.x = .9; glass.scale.set(1, 1, .9); g.add(glass);
@@ -3640,7 +3662,7 @@ async function boot() {
   $('load').classList.add('hide');
   $('menu').classList.remove('hide');
   state = 'menu';
-  window.__game = { aircraft, makeJet, street, LV, village, roadA, roadB, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera, throwGrenade, useMed, collapseHouse, projectiles, pickups, speak, sites, seaY: () => seaY, explode, startFlee };
+  window.__game = { aircraft, makeJet, makeHeli, street, LV, village, roadA, roadB, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera, throwGrenade, useMed, collapseHouse, projectiles, pickups, speak, sites, seaY: () => seaY, explode, startFlee };
 }
 // keep the chosen loadout across page updates
 window.claude?.hot?.snapshot?.(() => ({ loadout }));
