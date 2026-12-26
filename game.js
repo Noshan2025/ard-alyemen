@@ -2150,7 +2150,7 @@ import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().
 // RPG-7: "RPG 7 ( Free Model )" by javadbayat (sketchfab.com/javadbayat), CC BY 4.0; LAW: "LAW Light Anti-Tank weapon M72" by Vziuh (sketchfab.com/Vziuh), CC BY 4.0
 // (the LAW scene's closed copy removed; both converted and downsized)
 let rpgModel = null, lawModel = null;
-for (const [file, set, rot, kind] of [['models/rpg.glb', m => rpgModel = m, 0, 'rpg'], ['models/law.glb', m => lawModel = m, PI, 'law']])
+for (const [file, set, rot, kind] of [['models/rpg.glb', m => rpgModel = m, PI / 2, 'rpg'], ['models/law.glb', m => lawModel = m, PI, 'law']])
   import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load(file, gl => {
     const r = gl.scene; r.rotation.y = rot;
     r.traverse(o => { if (o.isMesh) o.castShadow = false; });

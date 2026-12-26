@@ -14,7 +14,7 @@
 - First-person SVD: "SVD 63 - Dragunov" by Lokeig (https://sketchfab.com/lokeig), licensed under CC BY-NC 4.0. Non-commercial use only. Changes: second rifle, spare scope, magazine and rounds removed, textures downsized.
 - First-person M4A1: "M4A1 01 FBX" by Jeyhun1985 (https://sketchfab.com/Jeyhun1985), licensed under CC BY 4.0. Changes: sling removed, mesh simplified, darkened.
 - First-person machine gun: "M60 Machine Gun - Vietnam War" by Kingy (https://sketchfab.com/kingy), licensed under CC BY-NC 4.0. Non-commercial use only. Changes: display copy removed, mesh simplified, textures downsized.
-- RPG-7: "RPG 7 ( Free Model )" by javadbayat (https://sketchfab.com/javadbayat), licensed under CC BY 4.0. Changes: cut-off normal map dropped, textures downsized.
+- RPG-7: "RPG-7" by Tactical_Gamer (https://sketchfab.com/Tactical_Beard), licensed under CC BY 4.0. Changes: textures downsized.
 - M72 LAW: "LAW Light Anti-Tank weapon M72" by Vziuh (https://sketchfab.com/Vziuh), licensed under CC BY 4.0. Changes: closed copy removed, converted to metal/rough, textures downsized.
 - Attack helicopter: "Boeing AH-64D Apache Combat Helicopter" by Muhamad Mirza Arrafi (https://sketchfab.com/3d-models/boeing-ah-64d-apache-combat-helicopter-c3b58008c46b45048fdd7dd283a3c8c8), licensed under CC BY 4.0. Changes: main and tail rotors split out to spin, cut-off specular map dropped, textures downsized.
 - .50 cal sniper: "Palestinian Ghoul Sniper" by Ahmad Qasem (https://sketchfab.com/ahmadqasem), licensed under CC BY 4.0. Changes: textures downsized.
