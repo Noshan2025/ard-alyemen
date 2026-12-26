@@ -1358,6 +1358,7 @@ const LINES = {
   flee: ['شردوا! شردوا يا رجال!', 'شردووو شردووو! الحقوهم!', 'شوفوهم شردوا! لا تخلّوهم!'],
   nade: ['قنبلة!', 'انتبهوا، قنبلة!'],
   yes: ['أبشر يا قائد!', 'حاضرين!', 'على أمرك!'],
+  ready: ['أبشر يا شيخ!', 'اشتد يا شيخ!', 'أبشر! اشتد يا شيخ!', 'أبشر أبشر!'],
   down: ['أنا مصاب! إسعاف!', 'أصابوني يا قائد!'],
   heal: ['الحمد لله، تعافيت'],
 };
@@ -1416,6 +1417,15 @@ function speak(kind, who = 'أنت', pitch = 1) {
     if (kind === 'attack' || kind === 'flee') speechSynthesis.cancel();
     speechSynthesis.speak(u);
   } catch (e) {}
+}
+// after 'فوقهم يا رجال' the squad answers in turn: أبشر / اشتد يا شيخ
+function squadReady() {
+  const a = npcs.filter(n => n.team === 'ally' && n.alive && !n.downed).sort(() => Math.random() - .5).slice(0, 3);
+  const L = LINES.ready.slice().sort(() => Math.random() - .5);
+  a.forEach((n, i) => setTimeout(() => {
+    $('vsub').textContent = n.name + ': ' + L[i % L.length]; subT = 2.4;
+    try { if (!window.speechSynthesis) return; if (!arVoice) pickVoice(); const u = new SpeechSynthesisUtterance(L[i % L.length]); u.lang = arVoice ? arVoice.lang : 'ar-SA'; if (arVoice) u.voice = arVoice; u.rate = 1.15; u.pitch = [1.25, .8, 1.05][i]; u.volume = 1; speechSynthesis.speak(u); } catch (e) {}
+  }, 1500 + i * 1050));
 }
 function allyReply(kind = 'yes') { const a = npcs.filter(n => n.team === 'ally' && n.alive && !n.downed); if (a.length) setTimeout(() => speak(kind, a[Math.random() * a.length | 0].name, 1.25), 1300); }
 let rotorNode = null;
@@ -2338,7 +2348,7 @@ function playerFire() {
   const sp = def.spread * (player.ads ? (def.zoom > 3 ? .05 : .45) : 1) * (moving ? 1.6 : 1) * (player.onGround ? 1 : 2);
   const mzw = vmMuzzle.getWorldPosition(new THREE.Vector3());
   const now = performance.now() / 1000;
-  if (now - player.lastShot > 14 && player.voiceCd <= 0 && npcs.some(n => n.team === 'enemy' && n.alive && n.pos.distanceTo(player.pos) < 160)) { speak('attack'); allyReply(); player.voiceCd = 8; }
+  if (now - player.lastShot > 14 && player.voiceCd <= 0 && npcs.some(n => n.team === 'enemy' && n.alive && n.pos.distanceTo(player.pos) < 160)) { speak('attack'); squadReady(); player.voiceCd = 8; }
   player.lastShot = now;
   if (def.guided) {
     const p = fireRocket(o.clone().addScaledVector(base, .8), base.clone(), true, 62, def.dmg, 8);
@@ -2833,7 +2843,7 @@ tbtn('bM', () => useMed());
 function jump() { if (player.onGround && !player.vehicle) { player.vel.y = 5.2; player.onGround = false; } }
 function cycleWeapon() { setWeapon((player.w + 1) % player.weapons.length); }
 function toggleVehicle() { if (player.vehicle) exitVehicle(); else { const t = nearestTruck(); if (t) enterVehicle(t); } }
-function cycleSquad() { player.sqMode = (player.sqMode + 1) % 3; if (player.sqMode === 1) { speak('attack'); allyReply(); player.voiceCd = 6; } else if (Math.random() < .5) allyReply(); say('الفرقة: ' + ['لحاق بي', 'هجوم', 'ثبات في المكان'][player.sqMode]); $('bQ').innerHTML = ['الفرقة<br>لحاق', 'الفرقة<br>هجوم', 'الفرقة<br>ثبات'][player.sqMode]; }
+function cycleSquad() { player.sqMode = (player.sqMode + 1) % 3; if (player.sqMode === 1) { speak('attack'); squadReady(); player.voiceCd = 6; } else if (Math.random() < .5) allyReply(); say('الفرقة: ' + ['لحاق بي', 'هجوم', 'ثبات في المكان'][player.sqMode]); $('bQ').innerHTML = ['الفرقة<br>لحاق', 'الفرقة<br>هجوم', 'الفرقة<br>ثبات'][player.sqMode]; }
 
 // desktop
 function mdown(e) {
