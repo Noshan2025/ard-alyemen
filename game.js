@@ -1373,6 +1373,9 @@ try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
 // the commander's own recorded voice (Yemeni dialect) for the attack and flee calls
 const CLIPS = {
   attack: [['voice/attack3.mp3', 'فوقهم يا رجال! فوقهم! ولا يبقى واحد يا حمران العيون!'], ['voice/attack3.mp3', 'فوقهم يا رجال! فوقهم! ولا يبقى واحد يا حمران العيون!'], ['voice/attack1.mp3', 'فوقهم يا رجال! فوقهم! ولا يبقى منهم واحد!'], ['voice/attack2.mp3', 'فوقهم يا رجال! فوقهم!']],
+  sq0: [['voice/sq_sayel.mp3', 'أبشر يا شيخ واشتد!']],
+  sq1: [['voice/sq_theeb.mp3', 'أبشر أبشر!']],
+  sq2: [['voice/sq_nimr.mp3', 'فوقهم! أبشر أبشر!']],
   flee: [['voice/flee1.mp3', 'شردوا! شردوا!'], ['voice/flee2.mp3', 'شردوا! لاذوا بالفرار!'], ['voice/flee3.mp3', 'شردوا! تركوا معداتهم خلفهم!'], ['voice/flee4.mp3', 'وها هم يفرون من رجال الرجال!']],
 };
 const clipBuf = {};
@@ -1425,12 +1428,18 @@ function speak(kind, who = 'أنت', pitch = 1) {
 }
 // after 'فوقهم يا رجال' the squad answers in turn: أبشر / اشتد يا شيخ
 function squadReady() {
-  const a = npcs.filter(n => n.team === 'ally' && n.alive && !n.downed).sort(() => Math.random() - .5).slice(0, 3);
+  // each squad member answers with his own recorded voice; the device voice only if a recording is missing
+  const a = npcs.filter(n => n.team === 'ally' && n.alive && !n.downed).sort(() => Math.random() - .5);
   const L = LINES.ready.slice().sort(() => Math.random() - .5);
   a.forEach((n, i) => setTimeout(() => {
+    const k = 'sq' + n.slot, ready = (CLIPS[k] || []).filter(([u]) => clipBuf[u]);
+    if (ready.length && AC && AC.state === 'running') {
+      const [u, text] = ready[0]; const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = clipBuf[u]; g.gain.value = 1.5;
+      src.connect(g); g.connect(master); src.start(); $('vsub').textContent = n.name + ': ' + text; subT = 2.6; return;
+    }
     $('vsub').textContent = n.name + ': ' + L[i % L.length]; subT = 2.4;
-    try { if (!window.speechSynthesis) return; if (!arVoice) pickVoice(); const u = new SpeechSynthesisUtterance(L[i % L.length]); u.lang = arVoice ? arVoice.lang : 'ar-SA'; if (arVoice) u.voice = arVoice; u.rate = 1.15; u.pitch = [1.25, .8, 1.05][i]; u.volume = 1; speechSynthesis.speak(u); } catch (e) {}
-  }, 1500 + i * 1050));
+    try { if (!window.speechSynthesis) return; if (!arVoice) pickVoice(); const u = new SpeechSynthesisUtterance(L[i % L.length]); u.lang = arVoice ? arVoice.lang : 'ar-SA'; if (arVoice) u.voice = arVoice; u.rate = 1.15; u.pitch = [1.25, .8, 1.05][i % 3]; u.volume = 1; speechSynthesis.speak(u); } catch (e) {}
+  }, 1500 + i * 1700));
 }
 function allyReply(kind = 'yes') { const a = npcs.filter(n => n.team === 'ally' && n.alive && !n.downed); if (a.length) setTimeout(() => speak(kind, a[Math.random() * a.length | 0].name, 1.25), 1300); }
 let rotorNode = null;
