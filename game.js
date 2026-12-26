@@ -15,9 +15,9 @@ const WEAPONS = {
   pkm: { name: 'رشاش بي كي إم', dmg: 40, rpm: 650, mag: 100, reserve: 600, spread: .028, auto: true, reload: 4.2, range: 300, kind: 'pkm', snd: [1100, .13, 1] },
   sg:  { name: 'شوزن', dmg: 17, pellets: 9, rpm: 75, mag: 7, reserve: 84, spread: .075, auto: false, reload: 2.8, range: 50, kind: 'sg', snd: [800, .2, 1.1] },
   sn:  { name: 'قنّاص', dmg: 170, rpm: 45, mag: 5, reserve: 60, spread: .0015, auto: false, reload: 3.0, range: 650, kind: 'sn', zoom: 4.5, snd: [700, .25, 1.2] },
-  amr: { name: 'قنّاص 12.7 ملم', dmg: 420, rpm: 35, mag: 5, reserve: 45, spread: .001, auto: false, reload: 3.6, range: 900, kind: 'amr', zoom: 6, truck: 160, snd: [420, .45, 1.6] },
-  kon: { name: 'كونكورس حراري', dmg: 650, rpm: 20, mag: 1, reserve: 9, spread: .002, auto: false, reload: 4.2, range: 700, kind: 'kon', rocket: true, guided: true, zoom: 2.4, snd: [380, .55, 1.3] },
-  rpg: { name: 'آر بي جي', dmg: 280, rpm: 30, mag: 1, reserve: 14, spread: .004, auto: false, reload: 3.2, range: 450, kind: 'rpg', rocket: true, snd: [500, .35, 1] },
+  amr: { name: 'قنّاص عيار 50', dmg: 420, rpm: 35, mag: 5, reserve: 45, spread: .001, auto: false, reload: 3.6, range: 900, kind: 'amr', zoom: 6, truck: 160, snd: [420, .45, 1.6] },
+  kon: { name: 'كونكورس حراري', dmg: 650, rpm: 20, mag: 1, reserve: 9, spread: .002, auto: false, reload: 2.2, range: 700, kind: 'kon', rocket: true, guided: true, zoom: 2.4, snd: [380, .55, 1.3] },
+  rpg: { name: 'آر بي جي', dmg: 280, rpm: 30, mag: 1, reserve: 14, spread: .004, auto: false, reload: 1.6, range: 450, kind: 'rpg', rocket: true, snd: [500, .35, 1] },
 };
 // ---- sideways mode: some in-app browsers (Instagram on iPhone) never rotate; the page then turns itself 90 degrees ----
 let SIDE = false;
@@ -2096,7 +2096,8 @@ function updatePickups(dt) {
     else if (p.type === 'ammo') {
       // refill every carried weapon: rifles a few magazines, launchers a couple of rockets
       let got = false;
-      for (const w of player.weapons) { const cap = w.def.reserve; if (w.res >= cap) continue; w.res = Math.min(cap, w.res + (w.def.rocket ? 2 : w.def.mag * (w.def.mag >= 30 ? 3 : 4))); got = true; }
+      for (const w of player.weapons) { const cap = w.def.reserve; if (w.res >= cap) continue; // never reached now: ammo is unlimited
+        w.res = Math.min(cap, w.res + (w.def.rocket ? 2 : w.def.mag * (w.def.mag >= 30 ? 3 : 4))); got = true; }
       if (!got) continue; feed('أخذت ذخيرة');
     }
     else { if (player.gren >= 6) continue; player.gren = Math.min(6, player.gren + 2); feed('أخذت قنابل يدوية'); }
@@ -2273,7 +2274,7 @@ function spawnLevel() {
   player.yaw = Math.atan2(-dir.x, -dir.y); player.pitch = 0;
   Object.assign(player, { hp: 100, alive: true, vehicle: null, airCd: 0, shots: 0, hits: 0, kills: 0, sqMode: 0, ads: false, reloading: 0, fireCd: 0, gren: 4, med: 2, healT: 0, lastShot: -99, voiceCd: 0, fleeCd: 0 });
   $('bQ').innerHTML = 'الفرقة<br>لحاق';
-  player.weapons = loadout.map(k => ({ def: WEAPONS[k], mag: WEAPONS[k].mag, res: WEAPONS[k].reserve }));
+  player.weapons = loadout.map(k => ({ def: WEAPONS[k], mag: WEAPONS[k].mag, res: Infinity }));
   setWeapon(0);
   // allies
   allyNames.forEach((nm, i) => spawnNpc('ally', 'ally', startPos.x - dir.x * (3 + i * 2) + dir.y * (i - 1) * 3, startPos.z - dir.y * (3 + i * 2) - dir.x * (i - 1) * 3, { slot: i, name: nm }));
@@ -2304,7 +2305,7 @@ function spawnLevel() {
     const f = i < 4 ? rnd(.15, .7) : 1, a = rnd(0, PI * 2), r = rnd(10, 40);
     let x = i < 4 ? lerp(roadA.x, roadB.x, f) + dir.y * rnd(5, 8) : village.x + Math.cos(a) * r, z = i < 4 ? lerp(roadA.y, roadB.y, f) - dir.x * rnd(5, 8) : village.z + Math.sin(a) * r;
     if (solids.some(s => x > s.x0 - .6 && x < s.x1 + .6 && z > s.z0 - .6 && z < s.z1 + .6)) continue;
-    addPickup(['gren', 'med', 'ammo', 'ammo'][i % 4], x, z);
+    addPickup(i % 2 ? 'gren' : 'med', x, z);
   }
   // Marib: pickups with heavy machine guns roaming the open desert
   for (let i = 0; i < (LV.extraTrucks || 0); i++) {
@@ -2351,7 +2352,7 @@ function hurtNpc(n, dmg, byPlayer, head, from) {
   if (n.hp <= 0) {
     if (n.team === 'ally') { n.downed = true; n.hp = 0; n.deadT = 0; feed(n.name + ' أُصيب! اقترب منه لإسعافه'); speak('down', n.name, 1.2); return; }
     n.alive = false; n.deadT = 0;
-    if (n.team === 'enemy' && !n.truck) { const r = Math.random(); if (r < .5) addPickup('ammo', n.pos.x + .8, n.pos.z, n.roof ? n.pos.y : undefined); else if (r < .68) addPickup(Math.random() < .55 ? 'med' : 'gren', n.pos.x + .8, n.pos.z, n.roof ? n.pos.y : undefined); }
+    if (n.team === 'enemy' && !n.truck) { const r = Math.random(); if (r < .3) addPickup(Math.random() < .55 ? 'med' : 'gren', n.pos.x + .8, n.pos.z, n.roof ? n.pos.y : undefined); }
     if (byPlayer) { player.kills++; feed((head ? 'طلقة رأس: ' : 'قتلت ') + n.name); }
     if (n.truck) { const t = n.truck; t.gunner = null; n.truck = null; if (!t.wrecked) { t.team = 'free'; feed('سيارة رشاش صارت فاضية، استولِ عليها!'); } n.pos.x += 1.5; n.pos.y = hAt(n.pos.x, n.pos.z); }
     checkWin();
@@ -2995,7 +2996,7 @@ function updateHud(dt) {
   $('hp').firstElementChild.style.background = player.hp > 50 ? '#7bd35a' : player.hp > 25 ? '#ffc23d' : '#ff4a3a';
   const w = curW();
   if (player.vehicle) { $('am').innerHTML = '∞'; $('heat').firstElementChild.style.width = clamp(player.vehicle.heat, 0, 1) * 100 + '%'; }
-  else $('am').innerHTML = player.reloading > 0 ? '<small>تلقيم…</small>' : `${w.mag}<small> / ${w.res}</small>`;
+  else $('am').innerHTML = player.reloading > 0 ? '<small>تلقيم…</small>' : `${w.mag}<small> / ∞</small>`;
   const left = npcs.filter(n => n.team === 'enemy' && n.alive).length;
   $('cnt').textContent = `الأعداء المتبقون: ${left} من ${enemyTotal}`;
   $('sq').innerHTML = npcs.filter(n => n.team === 'ally').map(n => `${n.name}: ${n.downed ? '<b style="color:#ffd23f">مُصاب</b>' : Math.max(0, n.hp | 0)}`).join('<br>');
@@ -3072,7 +3073,7 @@ function updatePlayer(dt) {
     player.fireCd -= dt;
     if (player.reloading > 0) {
       player.reloading -= dt;
-      if (player.reloading <= 0) { const need = w.def.mag - w.mag, take = Math.min(need, w.res); w.mag += take; w.res -= take; sfx('click'); }
+      if (player.reloading <= 0) { const need = w.def.mag - w.mag; w.mag += need; w.res = Infinity; sfx('click'); }
     }
     if (input.fire && w.def.auto) playerFire();
     if (w.mag === 0 && w.res > 0 && player.reloading <= 0 && player.fireCd <= 0 && !input.fire) startReload();
