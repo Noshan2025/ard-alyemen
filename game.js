@@ -2187,7 +2187,7 @@ function setWeapon(i) {
 
 // ================= SPAWN WORLD =================
 let checkpoint, levelBuilt = false;
-const allyNames = ['صقر', 'ذيب', 'نمر'];
+const allyNames = ['أبو صايل', 'أبو ذيب', 'أبو نمر'];
 function spawnLevel() {
   for (const n of npcs) scene.remove(n.g);
   npcs.length = 0;
