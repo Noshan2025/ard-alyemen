@@ -10,14 +10,14 @@ const PI = Math.PI;
 
 // ================= DATA =================
 const WEAPONS = {
-  ak:  { name: 'كلاشنكوف', dmg: 34, rpm: 600, mag: 30, reserve: 210, spread: .016, auto: true, reload: 2.2, range: 260, kind: 'ak', snd: [1400, .11, .9] },
-  m4:  { name: 'إم 4', dmg: 29, rpm: 780, mag: 30, reserve: 240, spread: .010, auto: true, reload: 2.0, range: 280, kind: 'm4', snd: [1900, .09, .8] },
-  pkm: { name: 'رشاش بي كي إم', dmg: 40, rpm: 650, mag: 100, reserve: 300, spread: .028, auto: true, reload: 4.2, range: 300, kind: 'pkm', snd: [1100, .13, 1] },
-  sg:  { name: 'شوزن', dmg: 17, pellets: 9, rpm: 75, mag: 7, reserve: 49, spread: .075, auto: false, reload: 2.8, range: 50, kind: 'sg', snd: [800, .2, 1.1] },
-  sn:  { name: 'قنّاص', dmg: 170, rpm: 45, mag: 5, reserve: 35, spread: .0015, auto: false, reload: 3.0, range: 650, kind: 'sn', zoom: 4.5, snd: [700, .25, 1.2] },
-  amr: { name: 'قنّاص 12.7 ملم', dmg: 420, rpm: 35, mag: 5, reserve: 30, spread: .001, auto: false, reload: 3.6, range: 900, kind: 'amr', zoom: 6, truck: 160, snd: [420, .45, 1.6] },
-  kon: { name: 'كونكورس حراري', dmg: 650, rpm: 20, mag: 1, reserve: 5, spread: .002, auto: false, reload: 4.2, range: 700, kind: 'kon', rocket: true, guided: true, zoom: 2.4, snd: [380, .55, 1.3] },
-  rpg: { name: 'آر بي جي', dmg: 280, rpm: 30, mag: 1, reserve: 7, spread: .004, auto: false, reload: 3.2, range: 450, kind: 'rpg', rocket: true, snd: [500, .35, 1] },
+  ak:  { name: 'كلاشنكوف', dmg: 34, rpm: 600, mag: 30, reserve: 420, spread: .016, auto: true, reload: 2.2, range: 260, kind: 'ak', snd: [1400, .11, .9] },
+  m4:  { name: 'إم 4', dmg: 29, rpm: 780, mag: 30, reserve: 450, spread: .010, auto: true, reload: 2.0, range: 280, kind: 'm4', snd: [1900, .09, .8] },
+  pkm: { name: 'رشاش بي كي إم', dmg: 40, rpm: 650, mag: 100, reserve: 600, spread: .028, auto: true, reload: 4.2, range: 300, kind: 'pkm', snd: [1100, .13, 1] },
+  sg:  { name: 'شوزن', dmg: 17, pellets: 9, rpm: 75, mag: 7, reserve: 84, spread: .075, auto: false, reload: 2.8, range: 50, kind: 'sg', snd: [800, .2, 1.1] },
+  sn:  { name: 'قنّاص', dmg: 170, rpm: 45, mag: 5, reserve: 60, spread: .0015, auto: false, reload: 3.0, range: 650, kind: 'sn', zoom: 4.5, snd: [700, .25, 1.2] },
+  amr: { name: 'قنّاص 12.7 ملم', dmg: 420, rpm: 35, mag: 5, reserve: 45, spread: .001, auto: false, reload: 3.6, range: 900, kind: 'amr', zoom: 6, truck: 160, snd: [420, .45, 1.6] },
+  kon: { name: 'كونكورس حراري', dmg: 650, rpm: 20, mag: 1, reserve: 9, spread: .002, auto: false, reload: 4.2, range: 700, kind: 'kon', rocket: true, guided: true, zoom: 2.4, snd: [380, .55, 1.3] },
+  rpg: { name: 'آر بي جي', dmg: 280, rpm: 30, mag: 1, reserve: 14, spread: .004, auto: false, reload: 3.2, range: 450, kind: 'rpg', rocket: true, snd: [500, .35, 1] },
 };
 // ---- sideways mode: some in-app browsers (Instagram on iPhone) never rotate; the page then turns itself 90 degrees ----
 let SIDE = false;
@@ -2081,7 +2081,7 @@ const player = {
 // ---- grenades, first-aid kits and supply pickups ----
 const crossTex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#2f6b3a'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(25, 12, 14, 40); g.fillRect(12, 25, 40, 14); g.strokeStyle = '#1d4425'; g.lineWidth = 4; g.strokeRect(2, 2, 60, 60); });
 const crateTex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#4d5536'; g.fillRect(0, 0, w, h); g.fillStyle = '#d8b03a'; g.fillRect(0, 26, w, 12); g.strokeStyle = '#2c311f'; g.lineWidth = 4; g.strokeRect(2, 2, 60, 60); });
-const pickMats = { med: new THREE.MeshStandardMaterial({ map: crossTex, roughness: .7 }), gren: new THREE.MeshStandardMaterial({ map: crateTex, roughness: .8 }) };
+const pickMats = { med: new THREE.MeshStandardMaterial({ map: crossTex, roughness: .7 }), gren: new THREE.MeshStandardMaterial({ map: crateTex, roughness: .8 }), ammo: new THREE.MeshStandardMaterial({ color: 0x4d5a2c, roughness: .75 }) };
 const pickups = [];
 function addPickup(type, x, z, y) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(type === 'med' ? .55 : .7, .38, .45), pickMats[type]); m.castShadow = true;
@@ -2093,6 +2093,12 @@ function updatePickups(dt) {
     const p = pickups[i]; p.m.rotation.y += dt * 1.5;
     if (!player.alive || player.vehicle || Math.hypot(player.pos.x - p.x, player.pos.z - p.z) > 1.8 || Math.abs(player.pos.y - p.y) > 2) continue;
     if (p.type === 'med') { if (player.med >= 4) continue; player.med++; feed('أخذت حقيبة إسعاف أولي'); }
+    else if (p.type === 'ammo') {
+      // refill every carried weapon: rifles a few magazines, launchers a couple of rockets
+      let got = false;
+      for (const w of player.weapons) { const cap = w.def.reserve; if (w.res >= cap) continue; w.res = Math.min(cap, w.res + (w.def.rocket ? 2 : w.def.mag * (w.def.mag >= 30 ? 3 : 4))); got = true; }
+      if (!got) continue; feed('أخذت ذخيرة');
+    }
     else { if (player.gren >= 6) continue; player.gren = Math.min(6, player.gren + 2); feed('أخذت قنابل يدوية'); }
     sfx('click'); scene.remove(p.m); pickups.splice(i, 1);
   }
@@ -2294,11 +2300,11 @@ function spawnLevel() {
   // Taiz: guards on Bab Musa and the towers of Al-Qahira
   castleTops.forEach(([x, z, y]) => spawnNpc('enemy', 'merc', x, z, { y }));
   // supplies: first-aid kits and grenade crates on the approach and in the town
-  for (let i = 0; i < 7; i++) {
-    const f = i < 3 ? rnd(.15, .7) : 1, a = rnd(0, PI * 2), r = rnd(10, 40);
-    let x = i < 3 ? lerp(roadA.x, roadB.x, f) + dir.y * rnd(5, 8) : village.x + Math.cos(a) * r, z = i < 3 ? lerp(roadA.y, roadB.y, f) - dir.x * rnd(5, 8) : village.z + Math.sin(a) * r;
+  for (let i = 0; i < 12; i++) {
+    const f = i < 4 ? rnd(.15, .7) : 1, a = rnd(0, PI * 2), r = rnd(10, 40);
+    let x = i < 4 ? lerp(roadA.x, roadB.x, f) + dir.y * rnd(5, 8) : village.x + Math.cos(a) * r, z = i < 4 ? lerp(roadA.y, roadB.y, f) - dir.x * rnd(5, 8) : village.z + Math.sin(a) * r;
     if (solids.some(s => x > s.x0 - .6 && x < s.x1 + .6 && z > s.z0 - .6 && z < s.z1 + .6)) continue;
-    addPickup(i % 2 ? 'gren' : 'med', x, z);
+    addPickup(['gren', 'med', 'ammo', 'ammo'][i % 4], x, z);
   }
   // Marib: pickups with heavy machine guns roaming the open desert
   for (let i = 0; i < (LV.extraTrucks || 0); i++) {
@@ -2345,7 +2351,7 @@ function hurtNpc(n, dmg, byPlayer, head, from) {
   if (n.hp <= 0) {
     if (n.team === 'ally') { n.downed = true; n.hp = 0; n.deadT = 0; feed(n.name + ' أُصيب! اقترب منه لإسعافه'); speak('down', n.name, 1.2); return; }
     n.alive = false; n.deadT = 0;
-    if (n.team === 'enemy' && Math.random() < .24 && !n.truck) addPickup(Math.random() < .55 ? 'med' : 'gren', n.pos.x + .8, n.pos.z, n.roof ? n.pos.y : undefined);
+    if (n.team === 'enemy' && !n.truck) { const r = Math.random(); if (r < .5) addPickup('ammo', n.pos.x + .8, n.pos.z, n.roof ? n.pos.y : undefined); else if (r < .68) addPickup(Math.random() < .55 ? 'med' : 'gren', n.pos.x + .8, n.pos.z, n.roof ? n.pos.y : undefined); }
     if (byPlayer) { player.kills++; feed((head ? 'طلقة رأس: ' : 'قتلت ') + n.name); }
     if (n.truck) { const t = n.truck; t.gunner = null; n.truck = null; if (!t.wrecked) { t.team = 'free'; feed('سيارة رشاش صارت فاضية، استولِ عليها!'); } n.pos.x += 1.5; n.pos.y = hAt(n.pos.x, n.pos.z); }
     checkWin();
