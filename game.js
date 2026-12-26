@@ -1677,17 +1677,44 @@ function makeTruck(color) {
     const w = new THREE.Mesh(wg, dark); w.position.set(x, .43, z); w.castShadow = true;
     w.add(new THREE.Mesh(rg, chrome)); w.add(new THREE.Mesh(hg, trim)); g.add(w); wheels.push(w);
   }
-  // heavy MG mount
-  box(.12, .9, .12, dark, 0, 1.5, -1.2, g);
-  const turret = new THREE.Group(); turret.position.set(0, 1.95, -1.2); g.add(turret);
-  const gun = new THREE.Group(); turret.add(gun);
-  box(.18, .2, .9, dark, 0, 0, .2, gun);
-  const brl = new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, 1.5, 8), dark); brl.rotation.x = PI / 2; brl.position.set(0, .02, 1.3); brl.castShadow = true; gun.add(brl);
-  box(.75, .32, .04, mat(0x3c3f35), 0, .02, .6, gun);
-  box(.04, .08, .3, dark, -.12, -.05, -.35, gun); box(.04, .08, .3, dark, .12, -.05, -.35, gun);
-  const muzzle = new THREE.Object3D(); muzzle.position.set(0, .02, 2.1); gun.add(muzzle);
+  // load on the bed: rolled brown tarpaulin behind the cab, blue rope, a jerrycan
+  const tarp = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, 1.7, 10), mat(0x8a5a32)); tarp.rotation.z = PI / 2; tarp.position.set(0, 1.27, -.15); tarp.scale.set(1, 1, .8); tarp.castShadow = true; g.add(tarp);
+  for (const x of [-.5, .1, .6]) { const r = new THREE.Mesh(new THREE.TorusGeometry(.33, .02, 5, 12), mat(0x2f5fa8)); r.rotation.y = PI / 2; r.position.set(x, 1.27, -.15); g.add(r); }
+  box(.22, .34, .14, mat(0x3f5a2a), .72, 1.13, -2.3, g);
+  // swoosh stripe in red-brown, as painted on many Yemeni pickups
+  for (const sx of [-1, 1]) for (const [z, l, r] of [[1.2, 1.3, .1], [.1, 1.1, -.05], [-1.3, 1.6, 0]]) { const st = box(.02, .08, l, mat(0x8e2a1c), sx * 1.005, .98 + r * 2, z, g); st.rotation.x = r; }
+  const kind = Math.random() < .4 ? 'zu' : 'dshk', gm = mat(0x23251f), olive = mat(0x5d6148);
+  let turret, gun, mz;
+  if (kind === 'dshk') {
+    // 12.7 mm DShK on a tall pedestal: finned barrel, conical flash hider, spade grips, ammo box
+    box(.14, 1.2, .14, gm, 0, 1.65, -1.25, g); box(.5, .06, .5, gm, 0, 1.08, -1.25, g);
+    turret = new THREE.Group(); turret.position.set(0, 2.3, -1.25); g.add(turret);
+    gun = new THREE.Group(); turret.add(gun);
+    box(.16, .2, .8, gm, 0, 0, .1, gun);
+    const fin = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .7, 10), gm); fin.rotation.x = PI / 2; fin.position.set(0, .02, .75); gun.add(fin);
+    const brl = new THREE.Mesh(new THREE.CylinderGeometry(.035, .04, .8, 8), gm); brl.rotation.x = PI / 2; brl.position.set(0, .02, 1.45); gun.add(brl);
+    const fh = new THREE.Mesh(new THREE.CylinderGeometry(.08, .04, .18, 8), gm); fh.rotation.x = PI / 2; fh.position.set(0, .02, 1.9); gun.add(fh);
+    box(.04, .1, .25, gm, -.1, -.04, -.38, gun); box(.04, .1, .25, gm, .1, -.04, -.38, gun);
+    box(.16, .2, .3, olive, .2, -.06, .1, gun);                                // ammo box
+    box(.06, .3, .06, gm, 0, -.2, 1.0, gun).rotation.x = .4;                    // front sight post
+    mz = 2.0;
+  } else {
+    // twin 23 mm anti-aircraft gun: wide carriage, seat, two long barrels with flash hiders
+    box(1.1, .6, .9, olive, 0, 1.42, -1.3, g);
+    turret = new THREE.Group(); turret.position.set(0, 2.05, -1.3); g.add(turret);
+    box(1.0, .5, .6, olive, 0, -.1, 0, turret); box(.35, .05, .35, gm, -.45, -.05, -.45, turret);
+    gun = new THREE.Group(); turret.add(gun);
+    for (const sx of [-.2, .2]) {
+      box(.18, .26, .9, olive, sx, .2, .1, gun);
+      const b2 = new THREE.Mesh(new THREE.CylinderGeometry(.04, .045, 2.1, 8), gm); b2.rotation.x = PI / 2; b2.position.set(sx, .22, 1.6); gun.add(b2);
+      const f2 = new THREE.Mesh(new THREE.CylinderGeometry(.065, .05, .22, 8), gm); f2.rotation.x = PI / 2; f2.position.set(sx, .22, 2.7); gun.add(f2);
+      box(.12, .28, .22, olive, sx * 2.2, .15, .15, gun);                       // magazine boxes on the sides
+    }
+    mz = 2.8;
+  }
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0, .02, mz); gun.add(muzzle);
   scene.add(g);
-  return { g, turret, gun, muzzle, wheels };
+  return { g, turret, gun, muzzle, wheels, kind };
 }
 const SHAS = [0xd8cbb0, 0xe6e0d2, 0xcdbd9b, 0xbfae8c];
 function spawnTruck(x, z, yaw, team, color) {
