@@ -22,7 +22,8 @@ const LEVELS = [
     title: 'طهّر منطقة حراز', done: 'تم تطهير حراز', go: 'تقدّم على الطريق نحو القرية', load: 'تضاريس حراز', camR: 95, camH: 32 },
   { id: 'sanaa', name: 'صنعاء القديمة', note: 'متاحة', on: true, file: 'sanaa.json', flatR: 132, road: 210, cp: .3, inner: 16, innerR: 92, roofs: 6, wallR: 106,
     title: 'طهّر صنعاء القديمة', done: 'تم تطهير صنعاء القديمة', go: 'تقدّم نحو باب اليمن', load: 'تضاريس صنعاء', camR: 175, camH: 75 },
-  { id: 'taiz', name: 'تعز وجبل صبر', note: 'قريبًا' },
+  { id: 'taiz', name: 'تعز وجبل صبر', note: 'متاحة', on: true, file: 'taiz.json', hs: .12, terr: true, flatR: 82, road: 200, cp: .4, inner: 13, innerR: 66, roofs: 5, castle: true,
+    title: 'طهّر تعز', done: 'تم تطهير تعز', go: 'تقدّم نحو باب موسى', load: 'تضاريس تعز وجبل صبر', camR: 150, camH: 60 },
   { id: 'aden', name: 'عدن وكريتر', note: 'قريبًا' },
   { id: 'shibam', name: 'شبام حضرموت', note: 'قريبًا' },
   { id: 'marib', name: 'صحراء مأرب', note: 'قريبًا' },
@@ -92,6 +93,8 @@ const STY = [
   { st: [92, 74, 58], up: [124, 96, 70], mor: '#463526' },   // Haraz brown stone
   { st: [74, 71, 68], up: [94, 88, 82], mor: '#35312d' },    // dark basalt
   { st: [104, 80, 58], up: [146, 100, 66], mor: '#563823' }, // fired-brick upper floors
+  { st: [120, 108, 92], up: [214, 206, 190], mor: '#cbbfa9' }, // lime-plastered (Taiz)
+  { st: [112, 96, 78], up: [206, 172, 120], mor: '#c09a64' },  // ochre-painted (Taiz)
 ];
 function stoneFill(g, w, h, base, bh, mor) {
   g.fillStyle = mor; g.fillRect(0, 0, w, h);
@@ -157,6 +160,7 @@ const soft = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32
 // ================= TERRAIN =================
 let N, SIZE, H;
 const HS = 0.135, PLAY = 300;
+const castle = new THREE.Vector3();
 let village = new THREE.Vector3(), startPos = new THREE.Vector3(), roadA = new THREE.Vector2(), roadB = new THREE.Vector2();
 function hRaw(x, z) {
   const u = clamp((x / SIZE + .5) * (N - 1), 0, N - 1.001), v = clamp((z / SIZE + .5) * (N - 1), 0, N - 1.001);
@@ -180,7 +184,7 @@ function vnoise(x, z) {
 
 function prepareTerrain(data) {
   N = data.n; SIZE = 1280;
-  H = new Float32Array(data.h.map(v => v * HS));
+  H = new Float32Array(data.h.map(v => v * (LV.hs || HS)));
   // smooth
   for (let p = 0; p < 2; p++) {
     const o = H.slice();
@@ -220,6 +224,20 @@ function prepareTerrain(data) {
     if (rw > 0) H[k] = lerp(H[k], lerp(ha, hb, t), rw * rw * (3 - 2 * rw) * .85);
   }
   village.y = hAt(village.x, village.z);
+  if (LV.castle) { // Al-Qahira castle: the highest knoll near the city, away from the road
+    let bh = -1e9;
+    for (const r of [96, 112, 128]) for (let k = 0; k < 36; k++) {
+      const a = k / 36 * PI * 2, x = village.x + Math.cos(a) * r, z = village.z + Math.sin(a) * r;
+      if (Math.abs(x) > PLAY - 30 || Math.abs(z) > PLAY - 30 || segDist(x, z, roadA, roadB)[0] < 45) continue;
+      const h = hAt(x, z); if (h > bh) { bh = h; castle.set(x, h, z); }
+    }
+    castle.y = Math.max(castle.y, village.y + 18); // the castle sits on its own knoll above the old city
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = gx(i), z = gx(j), k = j * N + i, d = Math.hypot(x - castle.x, z - castle.z);
+      const w = clamp((58 - d) / 36, 0, 1); if (w > 0) H[k] = Math.max(H[k], lerp(H[k], castle.y, w * w * (3 - 2 * w)));
+    }
+    castle.y = hAt(castle.x, castle.z);
+  }
   startPos.set(roadA.x, hAt(roadA.x, roadA.y), roadA.y);
 }
 
@@ -291,7 +309,7 @@ function buildHouse(x, z, w, d, floors, st) {
     crown(x, z, w, d, y);
     tw = w - 1.4; td = d - 1.4;
     const rest = ups - 2;
-    texBox(tw, rest * 3.1, td, upperMats[(st + 1) % STY.length], roofMat, x, y + rest * 3.1 / 2, z, 7, 6.2);
+    texBox(tw, rest * 3.1, td, upperMats[st < 3 ? (st + 1) % 3 : st], roofMat, x, y + rest * 3.1 / 2, z, 7, 6.2);
     y += rest * 3.1;
   }
   crown(x, z, tw, td, y);
@@ -319,14 +337,15 @@ function buildCrenels() {
 function buildVillage() {
   const before = new Set(scene.children);
   if (LV.id === 'sanaa') buildSanaa();
-  const tries = LV.id === 'sanaa' ? 0 : 400; let placed = 0;
+  if (LV.id === 'taiz') buildTaiz();
+  const tries = LV.id !== 'haraz' ? 0 : 400; let placed = 0;
   for (let i = 0; i < tries && placed < 16; i++) {
     const a = rnd(0, PI * 2), r = rnd(6, 42);
     const x = village.x + Math.cos(a) * r, z = village.z + Math.sin(a) * r;
     const w = rnd(5.5, 8), d = rnd(5.5, 8);
     if (segDist(x, z, roadA, roadB)[0] < 7 + Math.max(w, d) / 2) continue;
     if (houses.some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 2.5 && Math.abs(o.z - z) < (o.d + d) / 2 + 2.5)) continue;
-    buildHouse(x, z, w, d, 3 + (Math.random() * 4 | 0), Math.random() * STY.length | 0);
+    buildHouse(x, z, w, d, 3 + (Math.random() * 4 | 0), Math.random() * 3 | 0);
     placed++;
   }
   // low stone walls + sandbags
@@ -376,6 +395,73 @@ function mergeStatic(list) {
     g.computeBoundingSphere();
     const m = new THREE.Mesh(g, mt); m.castShadow = m.receiveShadow = true; scene.add(m);
   }
+}
+// ---- Taiz: old city at the foot of Jabal Sabir, Al-Ashrafiya, Bab Musa, Al-Qahira castle ----
+const castleTops = [];
+function buildTaiz() {
+  const cx = village.x, cz = village.z;
+  const u = new THREE.Vector2(roadA.x - cx, roadA.y - cz).normalize(), pp = new THREE.Vector2(-u.y, u.x), ga = Math.atan2(u.y, u.x), up = new THREE.Vector3(0, 1, 0);
+  // Al-Ashrafiya mosque: white hall, domes, twin white minarets
+  const ax = cx - u.x * 26 - pp.x * 8, az = cz - u.y * 26 - pp.y * 8, ay = hAt(ax, az) - .4;
+  box(22, 6.5, 15, domeMat, ax, ay + 3.25, az); addSolid(ax, az, 11, 7.5, ay, ay + 6.5);
+  crown(ax, az, 22, 15, ay + 6.5);
+  for (const [ox, oz, r] of [[0, 0, 4], [-6.5, 0, 2.6], [6.5, 0, 2.6], [0, 4.6, 2.2], [0, -4.6, 2.2]]) {
+    const d = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 10, 0, PI * 2, 0, PI / 2), domeMat); d.position.set(ax + ox, ay + 6.6, az + oz); d.castShadow = true; scene.add(d);
+  }
+  minaret(ax - 9, az - 9.5, true); minaret(ax + 9, az - 9.5, true);
+  // souq square
+  for (let i = 0; i < 10; i++) {
+    const a = ga + .6 + i / 10 * (PI * 2 - 1.2), r = 12.5 + (i % 2) * 2.5, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+    if (Math.hypot(x - ax, z - az) < 15) continue;
+    stall(x, z, -a + PI / 2);
+  }
+  // old-city houses: plaster, ochre and stone, 3-6 storeys, tight alleys
+  const R = LV.flatR - 10, sp = 11.5;
+  for (let gz = -R; gz <= R; gz += sp) for (let gx2 = -R; gx2 <= R; gx2 += sp) {
+    const x = cx + gx2 + rnd(-1.2, 1.2), z = cz + gz + rnd(-1.2, 1.2), r = Math.hypot(x - cx, z - cz);
+    if (r > R || r < 18 || segDist(x, z, roadA, roadB)[0] < 9) continue;
+    if (Math.abs(x - ax) < 19 && Math.abs(z - az) < 19) continue;
+    if (vnoise(x * .04 + 3, z * .04) > .74) { gardens.push([x, z]); continue; }
+    const k = Math.random(), st = k < .38 ? 3 : k < .66 ? 4 : k < .86 ? 0 : 1;
+    buildHouse(x, z, rnd(6.6, 8.8), rnd(6.6, 8.8), 3 + (Math.random() * 4 | 0), st);
+  }
+  // houses climbing the lower slopes of Jabal Sabir and the hills around
+  for (let i = 0, n = 0; i < 2500 && n < 70; i++) {
+    const a = rnd(0, PI * 2), r = rnd(R + 14, 260), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+    if (Math.abs(x) > PLAY - 12 || Math.abs(z) > PLAY - 12 || segDist(x, z, roadA, roadB)[0] < 12 || Math.hypot(x - castle.x, z - castle.z) < 32) continue;
+    const sl = Math.abs(hAt(x + 4, z) - hAt(x - 4, z)) + Math.abs(hAt(x, z + 4) - hAt(x, z - 4));
+    if (sl > 5 || houses.some(o => Math.hypot(o.x - x, o.z - z) < 12)) continue;
+    if (vnoise(x * .02 + 7, z * .02) < .45) continue; // clustered hamlets
+    const k = Math.random();
+    buildHouse(x, z, rnd(6.5, 8.5), rnd(6.5, 8.5), 2 + (Math.random() * 3 | 0), k < .4 ? 3 : k < .7 ? 4 : 0); n++;
+  }
+  // Bab Musa: stone gatehouse over the road at the edge of the old city
+  const G = new THREE.Vector2(cx + u.x * (R + 6), cz + u.y * (R + 6)), gy = hAt(G.x, G.y) - .4;
+  const gate = new THREE.Group(); gate.position.set(G.x, gy, G.y); gate.rotation.y = -ga + PI / 2; scene.add(gate);
+  for (const sd of [-1, 1]) {
+    texBox(5, 11, 5.5, groundMats[0], roofMat, sd * 5.6, 5.5, 0, 7, 3.4, gate);
+    box(5.3, .3, 5.8, whiteMat, sd * 5.6, 11.15, 0, gate);
+    const wp = new THREE.Vector3(sd * 5.6, 0, 0).applyAxisAngle(up, gate.rotation.y);
+    addSolid(G.x + wp.x, G.y + wp.z, 3.2, 3.2, gy, gy + 11.3);
+    castleTops.push([G.x + wp.x, G.y + wp.z, gy + 11.3]);
+  }
+  texBox(6.4, 4.5, 5.5, upperMats[3], roofMat, 0, 8.75, 0, 7, 6.2, gate);
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(3.05, .26, 6, 20, PI), whiteMat); arch.position.set(0, 3.5, 2.8); gate.add(arch);
+  // Al-Qahira castle on its knoll: curtain wall with towers, keep, white crenellations
+  const qx = castle.x, qz = castle.z, qy = castle.y - .5, W = 30, D = 22;
+  for (const [x, z, w, d] of [[qx, qz - D / 2, W, 2.2], [qx, qz + D / 2, W, 2.2], [qx - W / 2, qz, 2.2, D], [qx + W / 2, qz, 2.2, D]]) {
+    texBox(w, 7, d, groundMats[0], roofMat, x, qy + 3.5, z, 7, 3.4); addSolid(x, z, w / 2, d / 2, qy - 2, qy + 7);
+    crown(x, z, w, d, qy + 7);
+  }
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const x = qx + sx * W / 2, z = qz + sz * D / 2;
+    texBox(5, 10, 5, groundMats[0], roofMat, x, qy + 5, z, 7, 3.4); crown(x, z, 5, 5, qy + 10); addSolid(x, z, 2.5, 2.5, qy - 2, qy + 10.3);
+    castleTops.push([x, z, qy + 10.3]);
+  }
+  texBox(9, 14, 8, groundMats[1], roofMat, qx + 4, qy + 7, qz, 7, 3.4); crown(qx + 4, qz, 9, 8, qy + 14); addSolid(qx + 4, qz, 4.5, 4, qy - 2, qy + 14.3);
+  castleTops.push([qx + 4, qz, qy + 14.3]);
+  texBox(7, 6, 6, upperMats[3], roofMat, qx - 7, qy + 3, qz + 3, 7, 6.2); crown(qx - 7, qz + 3, 7, 6, qy + 6);
+  addSolid(qx - 7, qz + 3, 3.5, 3, qy - 2, qy + 6);
 }
 // ---- Old Sana'a: walled city, Bab al-Yemen, tower houses, souq, mosques, gardens ----
 const wallTowers = [], gateTops = [], gardens = [];
@@ -978,6 +1064,8 @@ function spawnLevel() {
   const t2 = LV.wallR ? spawnTruck(village.x + dir.y * 8, village.z - dir.x * 8, Math.atan2(-dir.x, -dir.y) + 1.2, 'enemy', 0x5e5a50)
     : spawnTruck(village.x + dir.x * -14 + dir.y * 9, village.z + dir.y * -14 - dir.x * 9, Math.atan2(-dir.x, -dir.y), 'enemy', 0x5e5a50);
   t2.gunner = spawnNpc('enemy', 'merc', t2.pos.x, t2.pos.z); t2.gunner.truck = t2;
+  // Taiz: guards on Bab Musa and the towers of Al-Qahira
+  if (LV.castle) castleTops.forEach(([x, z, y]) => spawnNpc('enemy', 'merc', x, z, { y }));
   // Sana'a: guards on Bab al-Yemen and the wall towers facing the approach
   if (LV.wallR) {
     for (const [x, z, y] of gateTops) spawnNpc('enemy', 'merc', x, z, { y });
@@ -1556,6 +1644,7 @@ function buildMinimap() {
   const W = x => (x / (PLAY * 2) + .5) * 128;
   g.strokeStyle = 'rgba(240,220,180,.8)'; g.lineWidth = 2; g.beginPath(); g.moveTo(W(roadA.x), W(roadA.y)); g.lineTo(W(roadB.x), W(roadB.y)); g.stroke();
   if (LV.wallR) { g.strokeStyle = 'rgba(120,80,45,.95)'; g.lineWidth = 2.5; g.beginPath(); g.arc(W(village.x), W(village.z), LV.wallR / (PLAY * 2) * 128, 0, PI * 2); g.stroke(); }
+  if (LV.castle) { g.fillStyle = '#7a5a3a'; g.fillRect(W(castle.x) - 4, W(castle.z) - 3, 8, 6); }
   g.fillStyle = '#efe6d6'; for (const h of houses) g.fillRect(W(h.x) - 1.2, W(h.z) - 1.2, 2.4, 2.4);
   mmBase = c;
 }
@@ -1726,6 +1815,7 @@ function buildMenu() {
   };
   $('msub').textContent = LV.id === 'sanaa'
     ? 'صنعاء القديمة: ادخل من باب اليمن مع فرقتك، طهّر السوق والأزقة وأسطح البيوت والسور من المهربين والمرتزقة.'
+    : LV.id === 'taiz' ? 'تعز تحت جبل صبر: ادخل من باب موسى، طهّر السوق والأزقة حول الجامع الأشرفية، واستعد قلعة القاهرة من المرتزقة.'
     : 'المرحلة الأولى: جبال حراز. قُد فرقتك، استولِ على سيارات الرشاشات الثقيلة، واطلب الإسناد الجوي لتطهير المنطقة من المهربين والمرتزقة.';
   const draw = () => {
     $('wps').innerHTML = Object.entries(WEAPONS).map(([k, w]) => `<button class="wp ${loadout.includes(k) ? 'on' : ''}" data-k="${k}">${w.name}</button>`).join('');
@@ -1805,7 +1895,7 @@ async function boot() {
   $('load').classList.add('hide');
   $('menu').classList.remove('hide');
   state = 'menu';
-  window.__game = { LV, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera };
+  window.__game = { LV, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera };
 }
 // keep the chosen loadout across page updates
 window.claude?.hot?.snapshot?.(() => ({ loadout }));
