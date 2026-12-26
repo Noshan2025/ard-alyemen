@@ -1287,7 +1287,32 @@ const LINES = {
 let arVoice = null, voiceT = 0, subT = 0;
 function pickVoice() { try { const vs = speechSynthesis.getVoices(); arVoice = vs.find(v => /^ar[-_](YE|SA)/i.test(v.lang)) || vs.find(v => /^ar/i.test(v.lang)) || null; } catch (e) {} }
 try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
+// the commander's own recorded voice (Yemeni dialect) for the attack and flee calls
+const CLIPS = {
+  attack: [['voice/attack1.m4a', 'فوقهم يا رجال! فوقهم! ولا يبقى منهم واحد!'], ['voice/attack2.m4a', 'فوقهم يا رجال! فوقهم!']],
+  flee: [['voice/flee1.m4a', 'شردوا! شردوا!'], ['voice/flee2.m4a', 'شردوا! لاذوا بالفرار!'], ['voice/flee3.m4a', 'شردوا! تركوا معداتهم خلفهم!'], ['voice/flee4.m4a', 'وها هم يفرون من رجال الرجال!']],
+};
+const clipBuf = {};
+let voiceSrc = null;
+function loadClips() {
+  if (!AC) return;
+  for (const k in CLIPS) for (const [u] of CLIPS[k]) if (!(u in clipBuf)) {
+    clipBuf[u] = null;
+    fetch(u).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(d => { clipBuf[u] = d; }).catch(() => { delete clipBuf[u]; });
+  }
+}
+function playClip(kind) {
+  const ready = (CLIPS[kind] || []).filter(([u]) => clipBuf[u]);
+  if (!ready.length || !AC || AC.state !== 'running') return null;
+  const [u, text] = ready[Math.random() * ready.length | 0];
+  try { voiceSrc?.stop(); } catch (e) {}
+  try { window.speechSynthesis?.cancel(); } catch (e) {}
+  const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = clipBuf[u]; g.gain.value = 1.7;
+  src.connect(g); g.connect(master); src.start(); voiceSrc = src;
+  return text;
+}
 function speak(kind, who = 'أنت', pitch = 1) {
+  if (who === 'أنت') { const t = playClip(kind); if (t) { $('vsub').textContent = who + ': ' + t; subT = 3.2; return; } }
   const L = LINES[kind], text = L[Math.random() * L.length | 0];
   $('vsub').textContent = who + ': ' + text; subT = 2.6;
   try {
@@ -2378,7 +2403,7 @@ function endGame(win) {
   rotor(false); canvas.style.filter = '';
 }
 function startGame() {
-  audioInit();
+  audioInit(); loadClips();
   try { if (window.speechSynthesis) { pickVoice(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
   $('menu').classList.add('hide'); $('end').classList.add('hide'); $('pause').classList.add('hide');
   $('hud').classList.remove('hide');
