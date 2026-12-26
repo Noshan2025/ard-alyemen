@@ -49,10 +49,10 @@ const LEVELS = [
   { id: 'hazm', name: 'الجوف – الحزم', on: true, file: 'hazm.json', hs: .3, tree: 'acacia', treeN: 70, clearR: 70, flatR: 92, road: 250, cp: .25, inner: 14, innerR: 66, roofs: 6, extraTrucks: 2, chase: 2, street: 160, pal: 'jawf', fog: 0xe0caa0,
     title: 'طهّر الحزم', done: 'تم تطهير الحزم', go: 'تقدّم في شارع السوق نحو مركز المدينة', load: 'تضاريس الجوف', camR: 160, camH: 60,
     sub: 'الجوف – الحزم: مدينة صحراوية على طريق مأرب. شارع سوق طويل بالمحلات والسيارات، وسيارات رشاشات تطاردك فيه. احذر القناصة فوق المحلات.' },
-  { id: 'anan', name: 'برط العنان', on: true, file: 'anan.json', hs: .12, tree: 'acacia', treeN: 90, clearR: 60, flatR: 74, road: 210, cp: .35, inner: 12, innerR: 52, roofs: 6, street: 90, pal: 'anan', fog: 0xd6c6aa,
+  { id: 'anan', name: 'برط العنان', on: true, zamil: 'voice/anan_shila.mp3', zamilName: 'شيلة برط العنان', file: 'anan.json', hs: .12, tree: 'acacia', treeN: 90, clearR: 60, flatR: 74, road: 210, cp: .35, inner: 12, innerR: 52, roofs: 6, street: 90, pal: 'anan', fog: 0xd6c6aa,
     title: 'طهّر العنان', done: 'تم تطهير العنان', go: 'تقدّم نحو بيوت الطين البرجية', load: 'تضاريس جبال برط', camR: 150, camH: 70,
     sub: 'برط العنان: مدينة الطين القديمة ببيوتها البرجية في جبال برط شمال الجوف. اشتباكات في شارع السوق، ثم بين أبراج الطين.' },
-  { id: 'ghula', name: 'غولة عجيب', on: true, file: 'ghula.json', hs: .2, terr: true, tree: 'acacia', treeN: 90, clearR: 60, flatR: 70, road: 200, cp: .4, inner: 26, innerR: 58, roofs: 12, street: 80, chase: 2, extraTrucks: 3, tough: 1.4, zamil: 'voice/ghula_zamil.mp3', fog: 0xcfc6b4,
+  { id: 'ghula', name: 'غولة عجيب', on: true, file: 'ghula.json', hs: .2, terr: true, tree: 'acacia', treeN: 90, clearR: 60, flatR: 70, road: 200, cp: .4, inner: 26, innerR: 58, roofs: 12, street: 80, chase: 2, extraTrucks: 3, tough: 1.4, zamil: 'voice/ghula_zamil.mp3', zamilName: 'زامل غولة عجيب', fog: 0xcfc6b4,
     title: 'طهّر غولة عجيب', done: 'تم تطهير غولة عجيب', go: 'تقدّم بين المزارع نحو القرية', load: 'تضاريس غولة عجيب – ريدة', camR: 150, camH: 60,
     sub: 'غولة عجيب – ريدة، عمران: قرى حجرية وسط المزارع والصوب الزراعية تحت الجبل، ونقيل الغولة يتلوّى صاعداً الجرف. أشدّ المراحل مقاومة: رجال كثيرون وقنّاصة فوق البيوت وسيارات رشاشات. طارد المهربين والمرتزقة بين البيوت والمزارع.' },
 ];
@@ -1359,7 +1359,7 @@ function cry(dist, k, death, ally) {
 }
 // ---- voice lines in Yemeni dialect (the device's Arabic voice) with subtitles ----
 const LINES = {
-  attack: ['فوقهم فوقهم يا رجال!', 'فوقهم! فوقهم! لا تخلّوهم!', 'هجوم يا رجال، فوقهم!'],
+  attack: ['فوقهم يا رجال، ولا يبقى واحد يا حمران العيون!', 'فوقهم فوقهم يا رجال!', 'فوقهم! فوقهم! لا تخلّوهم!'],
   flee: ['شردوا! شردوا يا رجال!', 'شردووو شردووو! الحقوهم!', 'شوفوهم شردوا! لا تخلّوهم!'],
   nade: ['قنبلة!', 'انتبهوا، قنبلة!'],
   yes: ['أبشر يا قائد!', 'حاضرين!', 'على أمرك!'],
@@ -1385,7 +1385,7 @@ function loadClips() {
   }
 }
 // a war poem (zamil) that rallies the men before the fighting; it drops into the background once shooting starts
-let zamil = null, zamilBuf = null;
+let zamil = null; const zamilBuf = {};
 function startZamil() {
   stopZamil();
   if (!LV.zamil || !AC) return;
@@ -1393,10 +1393,10 @@ function startZamil() {
     if (state !== 'play' && state !== 'menu') return;
     const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = buf; g.gain.value = 1.15;
     src.connect(g); g.connect(master); src.start(); zamil = { src, g, ducked: false };
-    feed('🎙️ زامل غولة عجيب');
+    feed('🎙️ ' + (LV.zamilName || 'زامل'));
   };
-  if (zamilBuf) go(zamilBuf);
-  else fetch(LV.zamil).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(d => { zamilBuf = d; go(d); }).catch(() => {});
+  if (zamilBuf[LV.zamil]) go(zamilBuf[LV.zamil]);
+  else { const u = LV.zamil; fetch(u).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(d => { zamilBuf[u] = d; if (LV.zamil === u) go(d); }).catch(() => {}); }
 }
 function duckZamil() { if (!zamil || zamil.ducked) return; zamil.ducked = true; const t = AC.currentTime; zamil.g.gain.cancelScheduledValues(t); zamil.g.gain.setValueAtTime(zamil.g.gain.value, t); zamil.g.gain.linearRampToValueAtTime(.28, t + 2.5); }
 function stopZamil() { if (!zamil) return; try { zamil.src.stop(); } catch (e) {} zamil = null; }
