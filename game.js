@@ -2854,16 +2854,65 @@ function makeHeli() {
   box(.04, 1.6, .15, dk, 0, 0, 0, tr);
   scene.add(g); return { g, rot, tr };
 }
+// ground-attack jet in the style of the Su-25: slim fuselage, bubble canopy, engine pods under straight shoulder wings,
+// tall fin, bombs and rocket pods on pylons, desert camouflage
+let jetCamo = null;
 function makeJet() {
-  const g = new THREE.Group(), c = mat(0x7d8288), dk = mat(0x2a2d30);
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(.6, .8, 11, 10), c); body.rotation.x = PI / 2; g.add(body);
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(.6, 3, 10), c); nose.rotation.x = PI / 2; nose.position.z = 7; g.add(nose);
-  const wing = new THREE.Shape(); wing.moveTo(0, 2); wing.lineTo(6, -2.5); wing.lineTo(-6, -2.5); wing.lineTo(0, 2);
-  const w = new THREE.Mesh(new THREE.ShapeGeometry(wing), new THREE.MeshStandardMaterial({ color: 0x7d8288, side: THREE.DoubleSide })); w.rotation.x = -PI / 2; w.position.z = -1; g.add(w);
-  box(.1, 2.2, 2, c, 0, 1.3, -4.5, g);
-  box(.8, .5, 1.6, new THREE.MeshStandardMaterial({ color: 0x1b2630, metalness: .6, roughness: .2 }), 0, .6, 3.5, g);
-  const ab = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0xff9a40, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); ab.position.z = -6; ab.scale.setScalar(2); g.add(ab);
+  if (!jetCamo) jetCamo = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#b59a6c'; g.fillRect(0, 0, w, h);
+    for (const [c, n, r] of [['#7a6142', 14, 34], ['#5f6a48', 12, 28], ['#cdb88e', 10, 20]]) for (let i = 0; i < n; i++) {
+      g.fillStyle = c; g.beginPath(); const x = rnd(0, w), y = rnd(0, h);
+      for (let k = 0; k < 9; k++) { const a = k / 9 * PI * 2, rr = r * rnd(.5, 1.1); g.lineTo(x + Math.cos(a) * rr * 1.6, y + Math.sin(a) * rr * .8); }
+      g.fill();
+    }
+    g.strokeStyle = 'rgba(40,35,25,.25)'; g.lineWidth = 1; for (let x = 0; x < w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    for (let y = 0; y < h; y += 48) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  });
+  const g = new THREE.Group(), camo = new THREE.MeshStandardMaterial({ map: jetCamo, roughness: .7, metalness: .2 });
+  const belly = new THREE.MeshStandardMaterial({ color: 0x8fa3b0, roughness: .6, metalness: .25 }), dk = mat(0x2a2d30), metal = new THREE.MeshStandardMaterial({ color: 0x55585b, roughness: .35, metalness: .8 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x24333d, roughness: .05, metalness: .7, transparent: true, opacity: .85 });
+  // fuselage: lathe profile along z (nose at +z)
+  const prof = [[0, 7.6], [.12, 7.3], [.42, 6.4], [.62, 5.2], [.78, 3.6], [.84, 1.5], [.82, -1.5], [.72, -4.2], [.5, -6.3], [.36, -7.2]].map(([r, z]) => new THREE.Vector2(r, z));
+  const fus = new THREE.Mesh(new THREE.LatheGeometry(prof, 18), camo); fus.rotation.x = PI / 2; fus.rotation.z = PI; fus.scale.set(1, 1, 1.1); g.add(fus);
+  const fusB = fus.clone(); fusB.material = belly; fusB.scale.set(.98, 1, 1.06); fusB.position.y = -.06; g.add(fusB);
+  const pit = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 1.4, 4), metal); pit.rotation.x = PI / 2; pit.position.z = 8.3; g.add(pit);  // pitot
+  // canopy and its frame
+  const can = new THREE.Mesh(new THREE.SphereGeometry(.55, 16, 10, 0, PI * 2, 0, PI / 2), glass); can.scale.set(1, .85, 2.3); can.position.set(0, .62, 3.4); g.add(can);
+  box(.05, .5, .05, dk, 0, .95, 4.25, g); box(.9, .05, .05, dk, 0, .62, 2.3, g);
+  const spine = new THREE.Mesh(new THREE.BoxGeometry(.5, .3, 5), camo); spine.position.set(0, .7, -.8); g.add(spine);
+  // straight, slightly swept shoulder wings with thickness and wingtip pods
+  const wsh = new THREE.Shape(); wsh.moveTo(0, 1.6); wsh.lineTo(7.2, .2); wsh.lineTo(7.2, -1.1); wsh.lineTo(0, -1.6); wsh.closePath();
+  const wgeo = new THREE.ExtrudeGeometry(wsh, { depth: .18, bevelEnabled: true, bevelThickness: .05, bevelSize: .05, bevelSegments: 1 });
+  for (const sx of [-1, 1]) {
+    const w = new THREE.Mesh(wgeo, camo); w.rotation.x = PI / 2; w.position.set(0, .35, -.4); w.scale.x = sx; w.rotation.y = -sx * .04; g.add(w);
+    const tip = new THREE.Mesh(new THREE.CapsuleGeometry(.16, 1.6, 4, 8), metal); tip.rotation.x = PI / 2; tip.position.set(sx * 7.3, .28, -.3); g.add(tip);
+    // engine nacelle hugging the fuselage, intake in front, glowing nozzle behind
+    const nac = new THREE.Mesh(new THREE.CylinderGeometry(.5, .55, 5.6, 14), camo); nac.rotation.x = PI / 2; nac.position.set(sx * 1.05, .05, -1.6); g.add(nac);
+    const ink = new THREE.Mesh(new THREE.TorusGeometry(.42, .1, 6, 14), dk); ink.position.set(sx * 1.05, .05, 1.2); g.add(ink);
+    const noz = new THREE.Mesh(new THREE.CylinderGeometry(.42, .36, .7, 14, 1, true), metal); noz.rotation.x = PI / 2; noz.position.set(sx * 1.05, .05, -4.7); g.add(noz);
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(.36, 14), new THREE.MeshBasicMaterial({ color: 0xff7a2a })); glow.position.set(sx * 1.05, .05, -4.9); glow.rotation.y = PI; g.add(glow);
+    const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0xff9a40, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); fl.position.set(sx * 1.05, .05, -5.6); fl.scale.set(1.4, 1.4, 1); g.add(fl);
+    // tailplanes
+    const tp = new THREE.Shape(); tp.moveTo(0, .9); tp.lineTo(2.8, -.2); tp.lineTo(2.8, -.9); tp.lineTo(0, -1.1); tp.closePath();
+    const t = new THREE.Mesh(new THREE.ExtrudeGeometry(tp, { depth: .1, bevelEnabled: false }), camo); t.rotation.x = PI / 2; t.position.set(0, .45, -6.4); t.scale.x = sx; g.add(t);
+    // pylons: an iron bomb inboard, a rocket pod outboard
+    for (const [px, kind] of [[2.6, 'bomb'], [4.4, 'pod']]) {
+      box(.08, .3, 1.2, dk, sx * px, .02, -.4, g);
+      if (kind === 'bomb') {
+        const bm = new THREE.Mesh(new THREE.CapsuleGeometry(.2, 1.4, 4, 10), mat(0x4a5040)); bm.rotation.x = PI / 2; bm.position.set(sx * px, -.32, -.3); g.add(bm);
+        for (let k = 0; k < 4; k++) box(.02, .3, .3, mat(0x4a5040), sx * px, -.32, -1.3, g).rotation.z = k * PI / 4;
+      } else {
+        const pod = new THREE.Mesh(new THREE.CylinderGeometry(.26, .26, 1.9, 12), mat(0x5d6148)); pod.rotation.x = PI / 2; pod.position.set(sx * px, -.34, -.3); g.add(pod);
+        const face = new THREE.Mesh(new THREE.CircleGeometry(.24, 12), dk); face.position.set(sx * px, -.34, .66); g.add(face);
+      }
+    }
+  }
+  // tall swept fin with a rudder line
+  const fin = new THREE.Shape(); fin.moveTo(0, 0); fin.lineTo(2.8, 0); fin.lineTo(3.2, 3.0); fin.lineTo(2.3, 3.0); fin.closePath();
+  const fm = new THREE.Mesh(new THREE.ExtrudeGeometry(fin, { depth: .12, bevelEnabled: false }), camo); fm.rotation.y = PI / 2; fm.position.set(-.06, .6, -4.3); g.add(fm);
+  box(.14, 2.4, .05, dk, 0, 1.9, -6.3, g).rotation.x = -.3;
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  g.scale.setScalar(1.15);
   scene.add(g); return { g };
 }
 let markerT = 0, markerP = new THREE.Vector3();
@@ -2932,8 +2981,11 @@ function updateAir(dt) {
       }
       if (rotorNode) rotorNode.g.gain.value = clamp(1.2 / (1 + camera.position.distanceTo(a.pos) / 60), 0, .9);
     } else {
+      if (a.dropped >= 3) { a.climb = Math.min((a.climb || 0) + dt * 30, 45); a.vel.y = a.climb; a.bank = Math.min((a.bank || 0) + dt * .9, 1.1); a.vel.applyAxisAngle(_up, dt * .35); if (!a.flares && a.climb > 12) { a.flares = true; for (let k = 0; k < 14; k++) puff(a.pos.clone().add(new THREE.Vector3(rnd(-2, 2), -1, rnd(-2, 2))), { color: 0xffe0a0, size: 1.1, life: 2.2, grow: .4, op: 1, add: true, vel: new THREE.Vector3(rnd(-14, 14), rnd(-14, -4), rnd(-14, 14)) }); sfx('jet', camera.position.distanceTo(a.pos), .7); } }
+      else a.bank = Math.sin(a.t * .7) * .12;
       a.pos.addScaledVector(a.vel, dt);
-      a.g.rotation.set(0, Math.atan2(a.vel.x, a.vel.z), 0);
+      a.g.rotation.set(-Math.atan2(a.vel.y, Math.hypot(a.vel.x, a.vel.z)), Math.atan2(a.vel.x, a.vel.z), a.bank || 0, 'YXZ');
+      if (Math.random() < dt * 30) puff(_v.set(0, .1, -6.4).applyMatrix4(a.g.matrixWorld), { color: 0x9a948a, size: 1.6, life: 1.6, grow: 3, op: .22, vel: new THREE.Vector3() });
       const hd = Math.hypot(a.target.x - a.pos.x, a.target.z - a.pos.z);
       const ahead = (a.target.x - a.pos.x) * a.vel.x + (a.target.z - a.pos.z) * a.vel.z > 0;
       if (a.dropped < 3 && ahead && hd <= a.lead + a.dropped * 10) { dropBomb(a.pos.clone().setY(a.pos.y - 1), a.vel.clone().multiplyScalar(.98)); a.dropped++; }
@@ -3530,7 +3582,7 @@ async function boot() {
   $('load').classList.add('hide');
   $('menu').classList.remove('hide');
   state = 'menu';
-  window.__game = { street, LV, village, roadA, roadB, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera, throwGrenade, useMed, collapseHouse, projectiles, pickups, speak, sites, seaY: () => seaY, explode, startFlee };
+  window.__game = { aircraft, makeJet, street, LV, village, roadA, roadB, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera, throwGrenade, useMed, collapseHouse, projectiles, pickups, speak, sites, seaY: () => seaY, explode, startFlee };
 }
 // keep the chosen loadout across page updates
 window.claude?.hot?.snapshot?.(() => ({ loadout }));
