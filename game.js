@@ -109,11 +109,24 @@ function canvasTex(w, h, draw, rep) {
   t.anisotropy = 4;
   return t;
 }
+// facades are drawn at twice the resolution, then weathered: fine grain, rain streaks under ledges, darker base
+function canvasTexHi(w, h, draw, rep) {
+  return canvasTex(w * 2, h * 2, (g) => {
+    g.save(); g.scale(2, 2); draw(g, w, h);
+    for (let i = 0; i < w * h / 18; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.07)' : 'rgba(255,250,240,.06)'; g.fillRect(rnd(0, w), rnd(0, h), rnd(.5, 1.6), rnd(.5, 1.6)); }
+    for (let i = 0; i < 28; i++) { const x = rnd(0, w), y = rnd(0, h), l = rnd(14, 60), gr = g.createLinearGradient(0, y, 0, y + l); gr.addColorStop(0, `rgba(40,28,18,${rnd(.06, .16)})`); gr.addColorStop(1, 'rgba(40,28,18,0)'); g.fillStyle = gr; g.fillRect(x, y, rnd(1, 4), l); }
+    g.restore();
+  }, rep);
+}
 const groundTex = canvasTex(256, 256, (g, w, h) => {
   const im = g.createImageData(w, h);
   for (let i = 0; i < w * h; i++) { const v = 200 + Math.random() * 55; im.data[i * 4] = v; im.data[i * 4 + 1] = v; im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
   g.putImageData(im, 0, 0);
   for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '90,70,50' : '255,245,230'},${rnd(.08, .22)})`; g.beginPath(); g.arc(rnd(0, w), rnd(0, h), rnd(1, 5), 0, 7); g.fill(); }
+  // pebbles with a lit top and a shadow, and fine cracks in the dry ground
+  for (let i = 0; i < 140; i++) { const x = rnd(0, w), y = rnd(0, h), r = rnd(.8, 2.6); g.fillStyle = 'rgba(40,30,20,.35)'; g.beginPath(); g.ellipse(x + .8, y + .8, r, r * .7, 0, 0, 7); g.fill(); g.fillStyle = `rgba(${rnd(150, 230) | 0},${rnd(140, 210) | 0},${rnd(120, 190) | 0},.8)`; g.beginPath(); g.ellipse(x, y, r, r * .7, 0, 0, 7); g.fill(); }
+  g.strokeStyle = 'rgba(60,45,30,.18)'; g.lineWidth = .7;
+  for (let i = 0; i < 18; i++) { let x = rnd(0, w), y = rnd(0, h); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += rnd(-9, 9); y += rnd(-9, 9); g.lineTo(x, y); } g.stroke(); }
 }, 260);
 // ---- Yemeni tower houses (Haraz / Sana'a style) ----
 const STY = [
@@ -125,12 +138,17 @@ const STY = [
 ];
 function stoneFill(g, w, h, base, bh, mor) {
   g.fillStyle = mor; g.fillRect(0, 0, w, h);
+  const m = Math.max(.6, bh * .1), e = Math.max(.5, bh * .1);
   for (let y = 0; y < h; y += bh) {
     let x = -Math.random() * bh * 2;
     while (x < w) {
       const bw = rnd(bh * 1.3, bh * 2.7), v = rnd(-16, 16);
       g.fillStyle = `rgb(${base[0] + v | 0},${base[1] + v * .9 | 0},${base[2] + v * .8 | 0})`;
-      g.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3); x += bw;
+      g.fillRect(x + m, y + m, bw - 2 * m, bh - 2 * m);
+      g.fillStyle = 'rgba(255,240,220,.14)'; g.fillRect(x + m, y + m, bw - 2 * m, e);              // lit top edge
+      g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x + m, y + bh - m - e, bw - 2 * m, e);           // shadowed lower edge
+      if (bh > 8) for (let k = 0; k < 3; k++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,245,230'},.07)`; g.fillRect(x + rnd(2, bw - 5), y + rnd(2, bh - 4), rnd(2, 6), rnd(1, 3)); }
+      x += bw;
     }
   }
 }
@@ -143,18 +161,24 @@ function qamariya(g, cx, y, r, seed) {
   g.beginPath(); g.arc(cx, y, r * .42, PI, 0); g.stroke();
 }
 function frieze(g, w, y) {
-  g.fillStyle = '#efe9de'; g.fillRect(0, y, w, 4); g.fillRect(0, y + 15, w, 3);
+  g.fillStyle = '#efe9de'; g.fillRect(0, y, w, 4); g.fillRect(0, y + 15, w, 3); g.fillRect(0, y + 21, w, 1.5);
   for (let x = 0; x < w; x += 12) { g.beginPath(); g.moveTo(x, y + 4); g.lineTo(x + 6, y + 13); g.lineTo(x + 12, y + 4); g.fill(); }
+  for (let x = 6; x < w; x += 12) { g.beginPath(); g.moveTo(x, y + 18.5); g.lineTo(x + 2.5, y + 16); g.lineTo(x + 5, y + 18.5); g.lineTo(x + 2.5, y + 21); g.fill(); } // diamond row
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, y + 22.5, w, 2);
 }
 function upperTex(s, seed) {
-  return canvasTex(256, 256, (g, w, h) => {
-    stoneFill(g, w, h, s.up, 11, s.mor);
+  return canvasTexHi(256, 256, (g, w, h) => {
+    stoneFill(g, w, h, s.up, 6.5, s.mor);
     for (let f = 0; f < 2; f++) {
       const fy = f * 128;
       frieze(g, w, fy);
       for (let b = 0; b < 2; b++) {
         const cx = 64 + b * 128, top = fy + 66;
-        g.fillStyle = '#efe9de'; g.fillRect(cx - 30, top - 4, 60, 56);
+        g.fillStyle = '#efe9de'; g.fillRect(cx - 34, top - 6, 68, 62);
+        g.fillStyle = s.mor; g.fillRect(cx - 31, top - 3, 62, 56);
+        g.fillStyle = '#efe9de'; g.fillRect(cx - 29, top - 1, 58, 52);
+        for (let k = 0; k < 9; k++) { g.beginPath(); g.arc(cx - 32 + k * 8, top + 58, 1.8, 0, 7); g.fill(); } // dotted sill band
+        for (const sx of [-48, 48]) { g.fillRect(cx + sx - 5, top + 6, 10, 10); g.fillStyle = '#1b120b'; g.fillRect(cx + sx - 3, top + 8, 6, 6); g.fillStyle = '#efe9de'; } // small lights
         g.fillStyle = '#5b3a22'; g.fillRect(cx - 24, top, 48, 46);
         g.fillStyle = '#2a1a10'; g.fillRect(cx - 1.5, top, 3, 46);
         for (let k = 1; k < 4; k++) g.fillRect(cx - 24, top + k * 11.5, 48, 1.5);
@@ -166,19 +190,20 @@ function upperTex(s, seed) {
   });
 }
 function floorTex(s) {
-  return canvasTex(256, 128, (g, w, h) => {
-    stoneFill(g, w, h, s.st, 17, s.mor);
+  return canvasTexHi(256, 128, (g, w, h) => {
+    stoneFill(g, w, h, s.st, 10.5, s.mor);
     for (const cx of [64, 192]) { g.fillStyle = '#e8e1d4'; g.fillRect(cx - 9, 34, 18, 30); g.fillStyle = '#140d08'; g.fillRect(cx - 4, 38, 8, 22); }
   });
 }
-const doorTex = canvasTex(64, 128, (g) => {
+const doorTex = canvasTexHi(64, 128, (g) => {
   g.fillStyle = '#efe9de'; g.fillRect(0, 0, 64, 128); g.beginPath(); g.arc(32, 34, 30, PI, 0); g.fill();
   g.fillStyle = '#4b2d18'; g.fillRect(8, 36, 48, 92); g.beginPath(); g.arc(32, 36, 24, PI, 0); g.fill();
   g.fillStyle = '#2f1c0f'; for (let x = 8; x < 56; x += 8) g.fillRect(x, 36, 1.5, 92);
   g.fillStyle = '#b89a5a'; for (let y = 50; y < 128; y += 18) for (let x = 13; x < 56; x += 12) { g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill(); }
 });
-const upperMats = STY.map((s, i) => new THREE.MeshStandardMaterial({ map: upperTex(s, i), roughness: .93 }));
-const groundMats = STY.map(s => new THREE.MeshStandardMaterial({ map: floorTex(s), roughness: .97 }));
+const relief = (t, r = .93) => new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 2.2, roughness: r });
+const upperMats = STY.map((s, i) => relief(upperTex(s, i)));
+const groundMats = STY.map(s => relief(floorTex(s), .97));
 const doorMat = new THREE.MeshStandardMaterial({ map: doorTex, roughness: .8 });
 const whiteMat = new THREE.MeshStandardMaterial({ color: 0xece5d8, roughness: .9 });
 const roofMat = new THREE.MeshStandardMaterial({ color: 0xbfae94, roughness: .97 });
@@ -387,7 +412,7 @@ function plasterFill(g, w, h, base, streak) {
   if (streak) for (let i = 0; i < 45; i++) { g.fillStyle = `rgba(70,45,25,${rnd(.05, .14)})`; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(20, 80)); }
 }
 function facadeTex(o) {
-  return canvasTex(256, 256, (g, w, h) => {
+  return canvasTexHi(256, 256, (g, w, h) => {
     if (o.stone) stoneFill(g, w, h, o.base, o.bh || 11, o.mor); else plasterFill(g, w, h, o.base, o.streak);
     for (let f = 0; f < 2; f++) {
       const fy = f * 128;
@@ -414,7 +439,7 @@ function facadeTex(o) {
   });
 }
 function arcadeTex(o) {
-  return canvasTex(256, 128, (g, w, h) => {
+  return canvasTexHi(256, 128, (g, w, h) => {
     if (o.stone) stoneFill(g, w, h, o.base, 15, o.mor); else plasterFill(g, w, h, o.base, o.streak);
     for (let b = 0; b < 2; b++) {
       const cx = 64 + b * 128;
@@ -425,7 +450,7 @@ function arcadeTex(o) {
     }
   });
 }
-const fmat = t => new THREE.MeshStandardMaterial({ map: t, roughness: .93 });
+const fmat = t => relief(t);
 const hex = c => (c[0] << 16) | (c[1] << 8) | c[2];
 let RS = null;
 function regionStyles() {
@@ -1721,12 +1746,21 @@ function inStreet(x, z, pad = 0) {
   const [rd, t] = segDist(x, z, roadA, roadB), s = t * street.L;
   return rd < 17 + pad && s > street.s0 - 6 - pad && s < street.s1 + 6 + pad;
 }
-const asphaltTex = canvasTex(128, 512, (g, w, h) => {
+const asphaltTex = canvasTexHi(128, 512, (g, w, h) => {
   g.fillStyle = '#4a4a4c'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 9000; i++) { const v = rnd(55, 95) | 0; g.fillStyle = `rgba(${v},${v},${v + 2},.55)`; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 2.5), rnd(1, 2.5)); }
   for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(20,20,22,${rnd(.08, .22)})`; g.beginPath(); g.ellipse(rnd(0, w), rnd(0, h), rnd(6, 26), rnd(10, 60), rnd(0, 3), 0, PI * 2); g.fill(); }
-  g.fillStyle = 'rgba(235,232,220,.85)'; g.fillRect(5, 0, 4, h); g.fillRect(w - 9, 0, 4, h);
-  g.fillStyle = 'rgba(240,236,224,.9)'; for (let y = 0; y < h; y += 128) g.fillRect(w / 2 - 2, y + 20, 4, 70);
+  // tyre-polished lanes, patch repairs, cracks, sand blown onto the edges
+  for (const lx of [w * .3, w * .7]) { const gr = g.createLinearGradient(lx - 14, 0, lx + 14, 0); gr.addColorStop(0, 'rgba(20,20,22,0)'); gr.addColorStop(.5, 'rgba(20,20,22,.22)'); gr.addColorStop(1, 'rgba(20,20,22,0)'); g.fillStyle = gr; g.fillRect(lx - 14, 0, 28, h); }
+  for (let i = 0; i < 5; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '30,30,32' : '95,95,98'},.5)`; g.fillRect(rnd(15, w - 45), rnd(0, h - 60), rnd(14, 34), rnd(20, 60)); }
+  g.strokeStyle = 'rgba(18,18,18,.55)'; g.lineWidth = .8;
+  for (let i = 0; i < 14; i++) { let x = rnd(0, w), y = rnd(0, h); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += rnd(-6, 6); y += rnd(-3, 12); g.lineTo(x, y); } g.stroke(); }
+  for (const [x0, dir] of [[0, 1], [w, -1]]) { const gr = g.createLinearGradient(x0, 0, x0 + dir * 22, 0); gr.addColorStop(0, 'rgba(190,160,115,.55)'); gr.addColorStop(1, 'rgba(190,160,115,0)'); g.fillStyle = gr; g.fillRect(Math.min(x0, x0 + dir * 22), 0, 22, h); }
+  for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(185,155,110,${rnd(.1, .35)})`; const e = Math.random() < .5; g.fillRect(e ? rnd(0, 30) : rnd(w - 30, w), rnd(0, h), rnd(1, 3), rnd(1, 3)); }
+  // worn paint
+  g.fillStyle = 'rgba(235,232,220,.8)'; g.fillRect(5, 0, 4, h); g.fillRect(w - 9, 0, 4, h);
+  g.fillStyle = 'rgba(240,236,224,.85)'; for (let y = 0; y < h; y += 128) g.fillRect(w / 2 - 2, y + 20, 4, 70);
+  g.fillStyle = 'rgba(74,74,76,.55)'; for (let i = 0; i < 260; i++) g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 4));
 });
 asphaltTex.anisotropy = 4;
 const curbTex = canvasTex(128, 32, (g, w, h) => { for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#1d1d1d' : '#e8c22a'; g.fillRect(i * 32, 0, 32, h); } g.fillStyle = 'rgba(0,0,0,.18)'; for (let i = 0; i < 300; i++) g.fillRect(rnd(0, w), rnd(0, h), 2, 2); });
@@ -2001,16 +2035,29 @@ function fieldPatch(x, z, w, d, ang, kind) {
   g.computeVertexNormals(); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 8, uv.getY(i) * d / 8);
   const m = new THREE.Mesh(g, fieldMats[kind]); m.position.set(x, 0, z); m.receiveShadow = true; scene.add(m);
 }
-const paveYellow = canvasTex(256, 256, (g, w, h) => {
-  g.fillStyle = '#6e5a3c'; g.fillRect(0, 0, w, h);
-  for (let y = 0; y < h; y += 32) { let x = -rnd(0, 40); while (x < w) { const L = rnd(34, 62), v = rnd(-22, 22); g.fillStyle = `rgb(${160 + v},${134 + v},${88 + v * .6})`; g.fillRect(x + 2, y + 2, L - 4, 28); g.fillStyle = 'rgba(60,40,20,.25)'; for (let k = 0; k < 6; k++) g.fillRect(x + rnd(4, L - 8), y + rnd(4, 26), rnd(2, 6), rnd(2, 5)); x += L; } }
+// old-city paving: irregular basalt and limestone flags from a jittered grid (seamless), dust in the joints
+const paveYellow = canvasTexHi(256, 256, (g, w, h) => {
+  g.fillStyle = '#6a5a44'; g.fillRect(0, 0, w, h);
+  const N = 8, cs = w / N, C = [];
+  for (let j = 0; j < N; j++) { C[j] = []; for (let i = 0; i < N; i++) C[j][i] = [rnd(-.28, .28) * cs, rnd(-.28, .28) * cs]; }
+  const cor = (i, j) => { const c = C[(j + N) % N][(i + N) % N]; return [i * cs + c[0], j * cs + c[1]]; };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const pts = [cor(i, j), cor(i + 1, j), cor(i + 1, j + 1), cor(i, j + 1)], mx = pts.reduce((s, p) => s + p[0], 0) / 4, my = pts.reduce((s, p) => s + p[1], 0) / 4;
+    const v = rnd(-18, 18), dark = Math.random() < .55, col = dark ? [92 + v, 86 + v, 78 + v] : [170 + v, 150 + v, 118 + v];
+    for (const [ox, oy] of [[0, 0], [-w, 0], [0, -h], [-w, -h]]) {
+      const poly = (k, c) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], n) => { const X = mx + (x - mx) * k + ox, Y = my + (y - my) * k + oy; n ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.closePath(); g.fill(); };
+      poly(.9, `rgb(${col})`);
+      poly(.72, `rgba(255,245,225,.06)`);   // worn, polished centre
+    }
+  }
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${rnd(150, 200) | 0},${rnd(125, 165) | 0},${rnd(90, 120) | 0},${rnd(.05, .2)})`; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 4), rnd(1, 3)); } // dust
 });
 function pavedDisc(x, z, R) {
   const g = new THREE.RingGeometry(0, R, 72, 36); g.rotateX(-PI / 2);
   const pa = g.attributes.position, uv = g.attributes.uv;
   for (let i = 0; i < pa.count; i++) { pa.setY(i, hAt(x + pa.getX(i), z + pa.getZ(i)) + .07); uv.setXY(i, pa.getX(i) / 3.2, pa.getZ(i) / 3.2); }
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: paveYellow, roughness: .75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: paveYellow, bumpMap: paveYellow, bumpScale: 2.5, roughness: .85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   m.position.set(x, 0, z); m.receiveShadow = true; m.userData.dyn = true; scene.add(m);
 }
 const wavers = [];
