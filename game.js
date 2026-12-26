@@ -2178,10 +2178,11 @@ function buildViewModel(kind) {
 
 function curW() { return player.weapons[player.w]; }
 function setWeapon(i) {
-  if (player.vehicle) return;
+  if (player.vehicle) { say('انزل من السيارة لتبديل السلاح'); return; }
   player.w = i; player.reloading = 0; player.ads = false;
   buildViewModel(curW().def.kind);
   $('wn').textContent = curW().def.name;
+  say('🔫 ' + curW().def.name);
   sfx('click');
 }
 
@@ -2832,6 +2833,8 @@ tbtn('bA', () => { if (!player.vehicle) { player.ads = !player.ads; $('bA').clas
 tbtn('bR', () => startReload());
 tbtn('bJ', () => jump());
 tbtn('bW', () => cycleWeapon());
+// tapping the weapon name / ammo box also switches weapon
+$('wn').parentElement.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); cycleWeapon(); }, { passive: false });
 tbtn('bE', () => toggleVehicle());
 tbtn('bS', () => { if (player.airCd > 0) say('الإسناد الجوي جاهز بعد ' + Math.ceil(player.airCd) + ' ثانية'); else $('air').classList.toggle('hide'); });
 tbtn('aH', () => callAir('heli'));
