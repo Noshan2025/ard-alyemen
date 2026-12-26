@@ -13,3 +13,4 @@
 - First-person AKM: "AK-47" by Lokeig (https://sketchfab.com/lokeig), licensed under CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/). Non-commercial use only. Changes: normal map dropped, textures downsized.
 - First-person SVD: "SVD 63 - Dragunov" by Lokeig (https://sketchfab.com/lokeig), licensed under CC BY-NC 4.0. Non-commercial use only. Changes: second rifle, spare scope, magazine and rounds removed, textures downsized.
 - First-person M4A1: "M4A1 01 FBX" by Jeyhun1985 (https://sketchfab.com/Jeyhun1985), licensed under CC BY 4.0. Changes: sling removed, mesh simplified, darkened.
+- First-person machine gun: "M60 Machine Gun - Vietnam War" by Kingy (https://sketchfab.com/kingy), licensed under CC BY-NC 4.0. Non-commercial use only. Changes: display copy removed, mesh simplified, textures downsized.

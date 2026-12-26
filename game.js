@@ -2054,6 +2054,15 @@ import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().
   m4Model = new THREE.Group(); m4Model.add(r); m4Model.updateMatrixWorld(true);
   if (player.weapons?.length && curW().def.kind === 'm4') buildViewModel('m4');
 })).catch(() => {});
+// first-person machine gun: "M60 Machine Gun - Vietnam War" by Kingy (sketchfab.com/kingy), CC BY-NC 4.0 (free, non-commercial use only); display copy removed, textures downsized
+let m60Model = null;
+import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/m60.glb', gl => {
+  const r = gl.scene; r.rotation.y = PI / 2;                     // barrel along +x in the model
+  r.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  m60Model = new THREE.Group(); m60Model.add(r); m60Model.updateMatrixWorld(true);
+  if (WEAPONS.pkm) WEAPONS.pkm.name = 'رشاش إم 60';
+  if (player.weapons?.length && curW().def.kind === 'pkm') { buildViewModel('pkm'); $('wn').textContent = curW().def.name; }
+})).catch(() => {});
 let svdModel = null;
 import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/svd.glb', gl => {
   const r = gl.scene; r.rotation.y = -PI / 2;                    // barrel along -x in the model
@@ -2547,6 +2556,7 @@ function buildViewModel(kind) {
     B(.03, .1, .04, dk, 0, -.08, .05);
     mz = -.3 - long - .02;
     if (kind === 'sn' && svdModel) mz = fitGunModel(g, svdModel, -.03, 1.25);
+    if (kind === 'pkm' && m60Model) mz = fitGunModel(g, m60Model, -.02, 1.3);
   }
   // arms
   if (kind !== 'ak' && kind !== 'm4') {
