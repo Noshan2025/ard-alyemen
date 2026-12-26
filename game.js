@@ -2426,8 +2426,10 @@ function spawnBoss() {
   const g = suvModel.clone(true); scene.add(g);
   const t = { g, wheels: [], turret: new THREE.Object3D(), gun: new THREE.Object3D(), muzzle: new THREE.Object3D(), pos: new THREE.Vector3(x, hAt(x, z), z), yaw: rnd(0, PI * 2), speed: 0, hp: 900, team: 'enemy', boss: true, gunner: null, wrecked: false, heat: 0, fireCd: 0, aimYaw: 0, aimPitch: 0, fireT: 0, box: [1.0, 1.95, 2.5], top: 1.95 };
   trucks.push(t); placeTruck(t, 0);
-  const n = spawnNpc('enemy', 'merc', x, z, { y: t.pos.y + t.top, name: 'قائد المرتزقة' });
-  n.name = 'قائد المرتزقة'; n.onCar = t; n.boss = true; n.hp = n.mhp = 420; n.acc *= 1.2;
+  // the leader drives, a bodyguard rides beside him; both sit inside (hidden) and die with the car, or by shots through the glass
+  const n = spawnNpc('enemy', 'merc', x, z, { y: t.pos.y + 1, name: 'قائد المرتزقة' });
+  n.name = 'قائد المرتزقة'; n.onCar = t; n.boss = true; n.inside = [.42, .45, .25]; n.hp = n.mhp = 420; n.acc *= 1.2; n.g.visible = false;
+  const gd = spawnNpc('enemy', 'merc', x, z, { y: t.pos.y + 1 }); gd.name = 'حارس القائد'; gd.onCar = t; gd.inside = [-.42, .45, .25]; gd.hp = gd.mhp = 160; gd.g.visible = false;
   boss = t; t.rider = n;
 }
 function bossDrive(t, dt) {
@@ -3474,7 +3476,7 @@ function updateNpc(n, dt) {
     return;
   }
   if (n.truck) { n.pos.copy(truckMount(n.truck, _v)); n.pos.y -= 1.0; }
-  if (n.boss && n.onCar && !n.onCar.wrecked) { n.pos.set(0, n.onCar.top, -.4).applyMatrix4(n.onCar.g.matrixWorld); }
+  if (n.inside && n.onCar && !n.onCar.wrecked) { n.pos.set(...n.inside).applyMatrix4(n.onCar.g.matrixWorld); n.g.visible = false; }
   else if (!n.roof) n.pos.y = hAt(n.pos.x, n.pos.z);
   n.think -= dt; n.react -= dt; n.fireCd -= dt;
   if (n.think <= 0) {
