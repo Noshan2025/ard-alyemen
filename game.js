@@ -19,6 +19,11 @@ const WEAPONS = {
   kon: { name: 'كونكورس حراري', dmg: 650, rpm: 20, mag: 1, reserve: 5, spread: .002, auto: false, reload: 4.2, range: 700, kind: 'kon', rocket: true, guided: true, zoom: 2.4, snd: [380, .55, 1.3] },
   rpg: { name: 'آر بي جي', dmg: 280, rpm: 30, mag: 1, reserve: 7, spread: .004, auto: false, reload: 3.2, range: 450, kind: 'rpg', rocket: true, snd: [500, .35, 1] },
 };
+// ---- sideways mode: some in-app browsers (Instagram on iPhone) never rotate; the page then turns itself 90 degrees ----
+let SIDE = false;
+const sideOn = () => SIDE && innerHeight > innerWidth && document.getElementById('rot')?.classList.contains('need');
+const VW = () => sideOn() ? innerHeight : innerWidth, VH = () => sideOn() ? innerWidth : innerHeight;
+const TX = t => sideOn() ? t.clientY : t.clientX, TY = t => sideOn() ? innerWidth - t.clientX : t.clientY;
 const LEVELS = [
   { id: 'haraz', name: 'جبال حراز', note: 'متاحة', on: true, file: 'haraz.json', terr: true, flatR: 62, road: 185, cp: .45, inner: 9, innerR: 46, roofs: 3,
     title: 'طهّر منطقة حراز', done: 'تم تطهير حراز', go: 'تقدّم على الطريق نحو القرية', load: 'تضاريس حراز', camR: 95, camH: 32,
@@ -2427,7 +2432,7 @@ function updateLock(dt) {
   if (!lockTgt) { el.classList.add('hide'); return; }
   const tp = (lockTgt.wheels ? _v.copy(lockTgt.pos).setY(lockTgt.pos.y + 1.2) : _v.set(lockTgt.pos.x, lockTgt.pos.y + 1.2, lockTgt.pos.z)).project(camera);
   el.classList.remove('hide'); el.classList.toggle('on', lockT > .6);
-  el.style.left = (tp.x * .5 + .5) * innerWidth + 'px'; el.style.top = (-tp.y * .5 + .5) * innerHeight + 'px';
+  el.style.left = (tp.x * .5 + .5) * VW() + 'px'; el.style.top = (-tp.y * .5 + .5) * VH() + 'px';
   el.textContent = lockT > .6 ? 'مقفل' : 'تتبّع…';
 }
 function dropBomb(p, vel) {
@@ -2794,10 +2799,10 @@ function lookSens() { const z = player.ads ? (curW().def.zoom ? 1 / curW().def.z
 tz.addEventListener('touchstart', e => {
   e.preventDefault(); audioInit();
   for (const t of e.changedTouches) {
-    if (t.clientX < innerWidth * .42 && !touches.has('joy')) {
-      touches.set(t.identifier, { type: 'joy', sx: t.clientX, sy: t.clientY }); touches.set('joy', 1);
-      joy.style.left = t.clientX + 'px'; joy.style.top = t.clientY + 'px'; joy.classList.remove('hide');
-    } else touches.set(t.identifier, { type: 'look', lx: t.clientX, ly: t.clientY });
+    if (TX(t) < VW() * .42 && !touches.has('joy')) {
+      touches.set(t.identifier, { type: 'joy', sx: TX(t), sy: TY(t) }); touches.set('joy', 1);
+      joy.style.left = TX(t) + 'px'; joy.style.top = TY(t) + 'px'; joy.classList.remove('hide');
+    } else touches.set(t.identifier, { type: 'look', lx: TX(t), ly: TY(t) });
   }
 }, { passive: false });
 addEventListener('touchmove', e => {
@@ -2805,12 +2810,12 @@ addEventListener('touchmove', e => {
     const o = touches.get(t.identifier); if (!o) continue;
     e.preventDefault();
     if (o.type === 'joy') {
-      let dx = t.clientX - o.sx, dy = t.clientY - o.sy; const l = Math.hypot(dx, dy), m = 50;
+      let dx = TX(t) - o.sx, dy = TY(t) - o.sy; const l = Math.hypot(dx, dy), m = 50;
       if (l > m) { dx *= m / l; dy *= m / l; }
       input.mx = dx / m; input.my = dy / m; input.sprint = l > 70;
       joyK.style.transform = `translate(${dx}px,${dy}px)`;
     } else {
-      input.lookX += (t.clientX - o.lx); input.lookY += (t.clientY - o.ly); o.lx = t.clientX; o.ly = t.clientY;
+      input.lookX += (TX(t) - o.lx); input.lookY += (TY(t) - o.ly); o.lx = TX(t); o.ly = TY(t);
     }
   }
 }, { passive: false });
@@ -2828,7 +2833,7 @@ function tbtn(id, fn) {
   b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); audioInit(); fn(e); }, { passive: false });
   b.addEventListener('click', e => { if (!isTouch) fn(e); });
 }
-tbtn('bF', e => { input.fire = true; $('bF').classList.add('act'); for (const t of e.changedTouches) touches.set(t.identifier, { type: 'fire', lx: t.clientX, ly: t.clientY }); if (!curW().def.auto && !player.vehicle) playerFire(); });
+tbtn('bF', e => { input.fire = true; $('bF').classList.add('act'); for (const t of e.changedTouches) touches.set(t.identifier, { type: 'fire', lx: TX(t), ly: TY(t) }); if (!curW().def.auto && !player.vehicle) playerFire(); });
 tbtn('bA', () => { if (!player.vehicle) { player.ads = !player.ads; $('bA').classList.toggle('act', player.ads); } });
 tbtn('bR', () => startReload());
 tbtn('bJ', () => jump());
@@ -3049,7 +3054,7 @@ function startGame() {
   $('menu').classList.add('hide'); $('end').classList.add('hide'); $('pause').classList.add('hide');
   $('hud').classList.remove('hide');
   $('tb').classList.toggle('hide', !isTouch);
-  $('rot').classList.toggle('need', true);
+  $('rot').classList.toggle('need', true); resize();
   if (isTouch) { try { document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch (e) {} }
   spawnLevel();
   state = 'play';
@@ -3063,7 +3068,7 @@ function pauseGame() {
 function toMenu() {
   state = 'menu'; rotor(false); stopZamil();
   for (const id of ['end', 'pause', 'hud']) $(id).classList.add('hide');
-  $('menu').classList.remove('hide'); $('rot').classList.remove('need');
+  $('menu').classList.remove('hide'); $('rot').classList.remove('need'); resize();
 }
 $('go').onclick = startGame;
 $('er').onclick = startGame;
@@ -3099,7 +3104,9 @@ function buildMenu() {
 
 // ================= LOOP =================
 function resize() {
-  const w = innerWidth, h = innerHeight;
+  const sd = sideOn(); document.documentElement.classList.toggle('side', sd);
+  document.body.style.width = sd ? innerHeight + 'px' : ''; document.body.style.height = sd ? innerWidth + 'px' : '';
+  const w = VW(), h = VH();
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
@@ -3171,4 +3178,8 @@ const restore = d => { if (Array.isArray(d?.loadout) && d.loadout.every(k => WEA
 if (window.claude?.hot?.ready) window.claude.hot.ready(restore); else restore(window.claude?.hot?.data ?? {});
 requestAnimationFrame(frame);
 boot().catch(e => { $('lt').textContent = 'تعذّر التحميل: ' + e.message; console.error(e); });
+$('sideBtn').addEventListener('click', () => { SIDE = true; resize(); });
+$('sideBtn').addEventListener('touchend', e => { e.preventDefault(); SIDE = true; resize(); }, { passive: false });
+
 }
+
