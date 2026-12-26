@@ -823,16 +823,7 @@ function buildVillage() {
   if (LV.id === 'anan') buildAnan();
   if (LV.id === 'ghula') buildGhula();
   buildStreet();
-  const tries = LV.id !== 'haraz' ? 0 : 400; let placed = 0;
-  for (let i = 0; i < tries && placed < 16; i++) {
-    const a = rnd(0, PI * 2), r = rnd(6, 42);
-    const x = village.x + Math.cos(a) * r, z = village.z + Math.sin(a) * r;
-    const w = rnd(5.5, 8), d = rnd(5.5, 8);
-    if (segDist(x, z, roadA, roadB)[0] < 7 + Math.max(w, d) / 2) continue;
-    if (houses.some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 2.5 && Math.abs(o.z - z) < (o.d + d) / 2 + 2.5)) continue;
-    buildHouse(x, z, w, d, 3 + (Math.random() * 4 | 0), Math.random() * 3 | 0);
-    placed++;
-  }
+  if (LV.id === 'haraz') buildHaraz();
   // low stone walls + sandbags
   const stone = new THREE.MeshStandardMaterial({ color: 0x8a7155, roughness: 1 });
   const bag = new THREE.MeshStandardMaterial({ color: 0xb59a6e, roughness: 1 });
@@ -2684,6 +2675,58 @@ function buildHazm() {
   const u = new THREE.Vector2(roadA.x - cx, roadA.y - cz).normalize(), pp = new THREE.Vector2(-u.y, u.x);
   whiteMosque(cx + pp.x * 26 - u.x * 10, cz + pp.y * 26 - u.y * 10, 16, 12, [[0, 0, 3.4]], true);
   for (let i = 0; i < 5; i++) { const a = rnd(0, PI * 2), r = rnd(LV.flatR + 30, 220), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (Math.abs(x) < PLAY - 20 && Math.abs(z) < PLAY - 20 && segDist(x, z, roadA, roadB)[0] > 14) tent(x, z, rnd(0, 3)); }
+}
+// ---- Haraz: tall tower houses of dressed brown stone packed on the mountain top, rows of small windows
+// framed in white gypsum with a little round fanlight, plain stone parapets; stepped field terraces below ----
+function harazStyles() {
+  const R = regionStyles();
+  if (!R.haraz) {
+    const up = (base, mor, seed) => canvasTexHi(256, 256, (g, w, h) => {
+      stoneFill(g, w, h, base, 5.5, mor);
+      for (let f = 0; f < 2; f++) for (let b = 0; b < 3; b++) {
+        if ((seed + f * 3 + b) % 7 === 3) continue; // the odd blank bay
+        const cx = (b + .5) * w / 3 + ((seed * 7 + f * 5 + b * 3) % 9 - 4), top = f * 128 + 50, ww = 15, wh = 24;
+        g.fillStyle = '#ece6da'; g.fillRect(cx - ww / 2 - 5, top - 5, ww + 10, wh + 9);            // gypsum frame
+        g.beginPath(); g.arc(cx, top - 6, ww / 2 + 4, PI, 0); g.fill();                         // round fanlight frame
+        g.fillStyle = '#16100b'; g.fillRect(cx - ww / 2, top, ww, wh);                            // the opening
+        g.fillStyle = (seed + b + f) % 3 ? '#e9e3d6' : '#c9a94a'; g.beginPath(); g.arc(cx, top - 6, ww / 2, PI, 0); g.fill(); // alabaster / tinted glass
+        g.fillStyle = '#3b2616'; g.fillRect(cx - .8, top, 1.6, wh); g.fillRect(cx - ww / 2, top + wh / 2, ww, 1.4);        // shutter frame
+        g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(cx - ww / 2 - 5, top + wh + 4, ww + 10, 2);    // sill shadow
+      }
+      g.fillStyle = 'rgba(236,230,218,.55)'; g.fillRect(0, 2, w, 2.5); g.fillRect(0, 130, w, 2.5);  // thin lime course between storeys
+    });
+    const gr = (base, mor) => canvasTexHi(256, 128, (g, w, h) => {
+      stoneFill(g, w, h, base, 11, mor);
+      for (const cx of [48, 208]) { g.fillStyle = '#ddd5c6'; g.fillRect(cx - 6, 40, 12, 18); g.fillStyle = '#120c08'; g.fillRect(cx - 3, 43, 6, 13); } // slit windows
+    });
+    const P = [[[178, 148, 108], '#7a6248'], [[164, 136, 100], '#6c5640'], [[188, 160, 120], '#836a4e'], [[154, 130, 100], '#64503c']];
+    R.haraz = P.map(([base, mor], i) => {
+      const u = relief(up(base, mor, i * 3)), u2 = relief(up(base.map(v => v + 6), mor, i * 3 + 1));
+      return { g: relief(gr(base.map(v => v - 14), mor), .97), u, u2, sb: .12, maf: .3, crown: false, pm: mat(hex(base.map(v => v - 8))), par: .7, col: base, fh: 3.0, gh: 3.6, topN: 1 };
+    });
+  }
+  return R.haraz;
+}
+function buildHaraz() {
+  const S = harazStyles(), cx = village.x, cz = village.z;
+  // packed tight like the mountain villages: narrow lanes, taller houses toward the crest
+  for (let i = 0, n = 0; i < 2400 && n < 30; i++) {
+    const a = rnd(0, PI * 2), r = Math.sqrt(Math.random()) * (LV.flatR - 12) + 4, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, w = rnd(6, 9), d = rnd(6, 9);
+    if (segDist(x, z, roadA, roadB)[0] < 7 + Math.max(w, d) / 2 || houses.some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 1.3 && Math.abs(o.z - z) < (o.d + d) / 2 + 1.3)) continue;
+    const fl = 3 + (Math.random() * 3 | 0) + (r < 25 ? 1 + (Math.random() * 2 | 0) : 0);
+    buildHouse(x, z, w, d, fl, S[(Math.random() * S.length) | 0]); n++;
+  }
+  // dry-stone field terraces stepping down the slopes around the village
+  const tm = new THREE.MeshStandardMaterial({ color: 0xa88a66, roughness: 1 }), green = new THREE.MeshStandardMaterial({ color: 0x6f7f3c, roughness: 1 });
+  for (let ring = 0; ring < 7; ring++) {
+    const R0 = LV.flatR + 6 + ring * 9;
+    for (let a = 0; a < PI * 2; a += 7 / R0) {
+      const x = cx + Math.cos(a) * R0, z = cz + Math.sin(a) * R0;
+      if (segDist(x, z, roadA, roadB)[0] < 10 || Math.abs(x) > PLAY - 6 || Math.abs(z) > PLAY - 6) continue;
+      const y = hAt(x, z), wall = box(7.4, 1.1, .7, tm, x, y + .1, z); wall.rotation.y = -a + PI / 2; wall.castShadow = wall.receiveShadow = true;
+      if (Math.random() < .35) { const c = box(rnd(1.2, 2.5), .5, rnd(.8, 1.6), green, x + Math.cos(a) * 2, hAt(x + Math.cos(a) * 2, z + Math.sin(a) * 2) + .2, z + Math.sin(a) * 2); c.rotation.y = rnd(0, 3); }
+    }
+  }
 }
 function buildAnan() {
   const S = jawfStyles(), cx = village.x, cz = village.z;
