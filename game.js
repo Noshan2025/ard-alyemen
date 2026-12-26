@@ -1282,7 +1282,7 @@ for (let i = 0; i < 60; i++) {
   m.visible = false; scene.add(m); tracers.push({ m, life: 0 });
 }
 let trI = 0;
-function tracer(a, b, w = .035) {
+function tracer(a, b, w = .035, col = 0xffd27a, life = .07) {
   const cd = camera.position.distanceTo(a);
   if (cd < 4) { a = a.clone().lerp(b, Math.min(.6, (4 - cd) / Math.max(1, a.distanceTo(b)))); }
   const o = tracers[trI = (trI + 1) % tracers.length], l = a.distanceTo(b);
@@ -1296,7 +1296,7 @@ function tracer(a, b, w = .035) {
     if (_v.distanceTo(camera.position) > 3 + L / 2) break;
     if (k === 5) return;
   }
-  o.m.position.lerpVectors(a, b, c); o.m.scale.set(w, w, L); o.m.lookAt(b); o.m.visible = true; o.life = .07; o.m.material.opacity = .9;
+  o.m.position.lerpVectors(a, b, c); o.m.scale.set(w, w, L); o.m.lookAt(b); o.m.visible = true; o.life = life; o.m.material.opacity = .95; o.m.material.color.setHex(col);
 }
 function dust(p, big) {
   puff(p, { color: 0xc9ab84, size: big ? 1.2 : .45, life: .5, grow: 2, op: .8, vel: new THREE.Vector3(0, 1, 0) });
@@ -1628,46 +1628,55 @@ function makeTruck(color) {
   const glass = new THREE.MeshStandardMaterial({ color: 0x1b2630, roughness: .08, metalness: .6 });
   const chrome = new THREE.MeshStandardMaterial({ color: 0xe9e9e9, roughness: .3, metalness: .7 }), lamp = new THREE.MeshStandardMaterial({ color: 0xfffbe8, emissive: 0x6b6450, roughness: .2 });
   const stripe = mat(0x5a2f1e), red = new THREE.MeshStandardMaterial({ color: 0xa31612, emissive: 0x3a0605 }), amber = new THREE.MeshStandardMaterial({ color: 0xe39a2a, emissive: 0x3a2405 });
-  box(1.62, .26, 4.8, dark, 0, .58, -.05, g);                        // ladder frame
-  box(1.86, .5, 1.42, body, 0, 1.08, 1.66, g);                       // hood block
-  box(1.8, .06, 1.36, body, 0, 1.36, 1.64, g).rotation.x = .04;      // hood top
-  for (const sx of [-1, 1]) {
-    box(.24, .36, 1.2, body, sx * .9, 1.0, 1.62, g);                 // front wing
-    box(.16, .14, 1.05, trim, sx * .99, .86, 1.58, g);               // wheel-arch flare
-    box(.16, .14, 1.0, trim, sx * .99, .86, -1.45, g);
-    box(.06, .36, .36, dark, sx * .63, 1.1, 2.37, g);                // square headlamp housing
-    const hl = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .05, 18), lamp); hl.rotation.x = PI / 2; hl.position.set(sx * .63, 1.1, 2.4); g.add(hl);
-    box(.16, .08, .05, amber, sx * .66, .86, 2.39, g);               // indicator
-    box(.04, .06, .5, dark, sx * 1.06, 1.62, .98, g).rotation.y = sx * .3; // mirror arm
-    box(.05, .26, .2, dark, sx * 1.18, 1.68, .86, g);                // mirror
-    box(.02, .09, 3.6, stripe, sx * .965, 1.3, .05, g);              // brown side stripe
-    box(.02, .04, 3.6, stripe, sx * .965, 1.2, .05, g);
-    box(.2, .05, 1.25, trim, sx * 1.02, .66, .35, g);                // side step
-    box(.08, .14, .05, red, sx * .82, 1.0, -2.47, g);                // tail lamp
-    box(.04, .04, .14, chrome, sx * .97, 1.36, .62, g);              // door handle
+  // body panels are side profiles extruded across the width with rounded (bevelled) edges, so the silhouette matches the real truck
+  const ext = (pts, width, m, bev = .04, x = 0, holes) => {
+    const sh = new THREE.Shape(pts.map(([u, v]) => new THREE.Vector2(u, v)));
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: width - bev * 2, bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelSegments: 3, curveSegments: 10 });
+    geo.rotateY(-PI / 2); geo.translate(x + (width - bev * 2) / 2, 0, 0);
+    const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; g.add(o); return o;
+  };
+  const arch = (cz, r, n = 10) => { const out = []; for (let i = 0; i <= n; i++) { const a = PI * i / n; out.push([cz + Math.cos(a) * r, .43 + Math.sin(a) * r]); } return out; };
+  box(1.5, .22, 4.6, dark, 0, .6, -.05, g);                                          // ladder frame
+  // lower body: nose, front wings, doors, bed sides; wheel arches cut into the bottom edge
+  const cut = cz => arch(cz, .58).reverse().filter(([, v]) => v > .82);      // rear-to-front along the bottom edge
+  ext([[2.4, .82], [2.44, 1.18], [2.36, 1.33], [1.2, 1.38], [-.4, 1.4], [-2.48, 1.38], [-2.5, .82], [-2.04, .82], ...cut(-1.45), [-.86, .82], [.96, .82], ...cut(1.55), [2.14, .82]], 1.86, body, .05);
+  // wheel arches: the bottom edge follows the wheel, built as panels around each arch
+  for (const cz of [1.55, -1.45]) for (const sx of [-1, 1]) {
+    const ring = new THREE.Shape(); ring.absarc(0, 0, .64, 0, PI, false); ring.lineTo(-.56, 0); ring.absarc(0, 0, .56, PI, 0, true); ring.lineTo(.64, 0);
+    const rg2 = new THREE.ExtrudeGeometry(ring, { depth: .16, bevelEnabled: true, bevelThickness: .02, bevelSize: .02, bevelSegments: 2 }); rg2.rotateY(PI / 2);
+    const fl = new THREE.Mesh(rg2, trim); fl.position.set(sx > 0 ? .9 : -1.06, .5, cz); fl.castShadow = true; g.add(fl);
+    box(.02, .55, 1.12, dark, sx * .9, .6, cz, g);                                    // dark wheel well behind the tyre
   }
-  box(1.05, .4, .05, dark, 0, 1.1, 2.37, g);                         // grille
-  for (let i = 0; i < 4; i++) box(1.0, .025, .06, trim, 0, .96 + i * .095, 2.39, g);
-  box(2.0, .26, .24, dark, 0, .66, 2.47, g);                         // front bumper
-  for (const sx of [-.55, .55]) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .7, 8), dark); bar.position.set(sx, 1.0, 2.6); g.add(bar); }
-  box(1.25, .05, .05, dark, 0, 1.33, 2.6, g);                        // brush-guard top bar
-  box(.5, .12, .02, mat(0xf2f2ea), 0, .66, 2.6, g);                  // number plate
-  // cab
-  box(1.9, .62, 1.42, body, 0, 1.18, .37, g);
-  box(1.86, .08, 1.36, body, 0, 2.14, .3, g);                        // roof
-  box(1.7, .58, .04, glass, 0, 1.8, 1.04, g).rotation.x = -.16;      // windscreen
-  box(1.74, .5, .04, glass, 0, 1.82, -.37, g);                       // rear window
+  // cab: upright greenhouse with a raked windscreen, rounded roof edges
+  ext([[-.44, 1.38], [-.44, 2.1], [-.38, 2.16], [.8, 2.16], [.88, 2.1], [1.16, 1.4]], 1.8, body, .06);
+  ext([[-.3, 1.52], [-.3, 2.0], [.76, 2.0], [.98, 1.52]], 1.87, glass, 0);           // side windows (both sides)
+  ext([[.93, 2.1], [1.21, 1.44], [1.24, 1.44], [.96, 2.1]], 1.64, glass, 0);         // windscreen
+  ext([[-.52, 1.56], [-.52, 2.02], [-.5, 2.02], [-.5, 1.56]], 1.5, glass, 0);       // rear window
+  for (const sx of [-1, 1]) box(.03, .5, .05, dark, sx * .92, 1.76, .14, g);          // vent-window divider
+  ext([[.92, 1.39], [.92, 1.42], [2.3, 1.37], [2.3, 1.34]], 1.7, body, .03);         // hood crease
   for (const sx of [-1, 1]) {
-    box(.04, .52, 1.02, glass, sx * .93, 1.8, .4, g);                // side window
-    box(.07, .62, .08, body, sx * .9, 1.8, 1.02, g).rotation.x = -.16; // A-pillar
-    box(.07, .62, .1, body, sx * .9, 1.8, -.35, g);                  // B-pillar
+    box(.06, .36, .36, dark, sx * .63, 1.12, 2.49, g);                                // square headlamp housing
+    const hl = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .05, 18), lamp); hl.rotation.x = PI / 2; hl.position.set(sx * .63, 1.12, 2.53); g.add(hl);
+    box(.16, .08, .05, amber, sx * .66, .9, 2.5, g);                               // indicator
+    box(.04, .05, .38, dark, sx * 1.02, 1.62, 1.0, g).rotation.y = sx * .35;        // mirror arm
+    box(.05, .26, .2, dark, sx * 1.14, 1.66, .9, g);                                 // mirror
+    box(.02, .08, 3.7, stripe, sx * .985, 1.26, .0, g);                              // side stripe
+    box(.02, .035, 3.7, stripe, sx * .985, 1.16, .0, g);
+    box(.2, .05, 1.3, trim, sx * 1.0, .7, .35, g);                                   // side step
+    box(.08, .16, .05, red, sx * .8, 1.05, -2.57, g);                               // tail lamp
+    box(.04, .04, .14, chrome, sx * .985, 1.34, .55, g);                             // door handle
+    for (const [z0, z1] of [[-.44, -.4], [1.15, 1.18]]) box(.02, .5, z1 - z0, dark, sx * .985, 1.1, (z0 + z1) / 2, g); // door shut lines
   }
-  // bed
-  box(1.9, .1, 2.05, trim, 0, .9, -1.45, g);
-  for (const sx of [-1, 1]) box(.06, .46, 2.05, body, sx * .92, 1.15, -1.45, g);
-  box(1.9, .46, .06, body, 0, 1.15, -2.47, g);                       // tailgate
-  box(1.9, .5, .06, body, 0, 1.18, -.43, g);                         // bed front wall
-  box(1.9, .18, .14, dark, 0, .64, -2.55, g);                        // rear bumper
+  box(1.0, .38, .05, dark, 0, 1.12, 2.5, g);                                         // grille
+  for (let i = 0; i < 4; i++) box(.96, .025, .06, trim, 0, .98 + i * .09, 2.52, g);
+  ext([[2.38, .56], [2.62, .56], [2.66, .7], [2.62, .82], [2.38, .82]], 1.98, dark, .03); // front bumper
+  for (const sx of [-.5, .5]) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .72, 8), dark); bar.position.set(sx, 1.08, 2.66); g.add(bar); }
+  box(1.12, .05, .05, dark, 0, 1.43, 2.66, g);                                        // brush-guard top bar
+  box(.5, .12, .02, mat(0xf2f2ea), 0, .69, 2.68, g);                                  // number plate
+  // bed: floor, flat sides with a top rail, tailgate
+  box(1.76, .08, 2.02, trim, 0, .98, -1.45, g);
+  for (const sx of [-1, 1]) box(.1, .06, 2.06, body, sx * .9, 1.41, -1.45, g);
+  box(1.86, .06, .1, body, 0, 1.41, -2.47, g);
   // wheels: black tyres, white steel rims
   const wg = new THREE.CylinderGeometry(.43, .43, .32, 18); wg.rotateZ(PI / 2);
   const rg = new THREE.CylinderGeometry(.25, .25, .34, 14); rg.rotateZ(PI / 2);
@@ -1798,7 +1807,7 @@ const paveTex = canvasTex(128, 128, (g, w, h) => {
 });
 const SHOPS = ['بقالة الخير', 'مطعم السعادة', 'صيدلية الشفاء', 'اتصالات وجوالات', 'مخبز الأمانة', 'ملابس الأناقة', 'بنشر وتغيير زيوت', 'مكتبة النور', 'عسل بلدي', 'بن يمني', 'حلويات الأصيل', 'مفروشات الوطن', 'صرافة الأمين', 'ذهب ومجوهرات', 'أدوات كهربائية', 'خضار وفواكه', 'لحوم طازجة', 'قطع غيار سيارات', 'معرض الأثاث', 'كافتيريا الربيع'];
 const SIGNC = [['#b3261e', '#fff'], ['#1f5fa8', '#fff'], ['#0f7a4a', '#fff'], ['#f0c419', '#3a2205'], ['#f4f1ea', '#a8201a'], ['#5b2a86', '#fff'], ['#e3711b', '#fff'], ['#202020', '#f5c518']];
-let signMats = null, shutterMats = null, awnMats = null, shopWall = null;
+let shopSignN = 0, signMats = null, shutterMats = null, awnMats = null, shopWall = null;
 function streetMats() {
   if (signMats) return;
   signMats = SHOPS.map((t, i) => {
@@ -1807,7 +1816,7 @@ function streetMats() {
       g.fillStyle = bg; g.fillRect(0, 0, w, h);
       g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16);
       g.fillStyle = fg; g.font = '800 64px Cairo, Tahoma, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
-      g.fillText(t, w / 2, h / 2 + 4, w - 40);
+      g.fillText(LV.id === 'anan' && i < 2 ? ['بقالة البراري', 'مجوهرات أبو ربيش'][i] : t, w / 2, h / 2 + 4, w - 40);
       g.fillStyle = 'rgba(0,0,0,.12)'; for (let k = 0; k < 40; k++) g.fillRect(rnd(0, w), rnd(0, h), rnd(4, 30), 2);
     }) });
   });
@@ -1945,7 +1954,7 @@ function buildShop(x, z, w, D, floors, sd, a, s) {
   const nx = -sd * Math.cos(a), nz = sd * Math.sin(a), fy = Math.atan2(nx, nz), fx = x + nx * (D / 2 + .03), fz = z + nz * (D / 2 + .03);
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(w * .82, 2.9), shutterMats[(Math.random() * shutterMats.length) | 0]);
   sh.position.set(fx, y0 + .5 + 1.45, fz); sh.rotation.y = fy; sh.receiveShadow = true; scene.add(sh);
-  const sg = new THREE.Mesh(new THREE.PlaneGeometry(w * .94, 1.15), signMats[(Math.random() * signMats.length) | 0]);
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(w * .94, 1.15), signMats[LV.id === 'anan' && shopSignN % 3 < 2 ? shopSignN++ % 3 : (shopSignN++, (Math.random() * signMats.length) | 0)]);
   sg.position.set(fx + nx * .05, y0 + 4.05, fz + nz * .05); sg.rotation.y = fy; scene.add(sg);
   if (Math.random() < .55) { const aw = rotBox(1.7, .05, w * .86, awnMats[(Math.random() * awnMats.length) | 0], fx + nx * .8, y0 + 3.3, fz + nz * .8, a); aw.rotateZ(sd * .28); }
   for (let i = c0; i < scene.children.length; i++) scene.children[i].userData.hid = houses.length;
@@ -2123,6 +2132,43 @@ function buildGhula() {
     const a = rnd(0, PI * 2), r = rnd(10, LV.flatR - 8), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, w = rnd(6.5, 9), d = rnd(6.5, 9);
     if (segDist(x, z, roadA, roadB)[0] < 8 + Math.max(w, d) / 2 || inStreet(x, z, 3) || houses.some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 2.5 && Math.abs(o.z - z) < (o.d + d) / 2 + 2.5)) continue;
     buildHouse(x, z, w, d, 2 + (Math.random() * 3 | 0), Math.random() < .6 ? (Math.random() < .7 ? 0 : 2) : J[(Math.random() * J.length) | 0]); n++;
+  }
+  // Beit Sayel: the first village on the road into al-Ghula, with a blue road sign at its edge;
+  // across the road, al-Tair fuel station (canopy, pumps, kiosk, sign)
+  {
+    const board = (txt, sub, bg, w0, h0, par, y) => {
+      const tex = canvasTex(512, 192, (g, w, h) => {
+        g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = '#fff'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);
+        g.fillStyle = '#fff'; g.font = '800 66px Cairo, Tahoma, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+        g.fillText(txt, w / 2, h / 2 - 18, w - 50); g.font = '600 34px Arial'; g.direction = 'ltr'; g.fillText(sub, w / 2, h / 2 + 50, w - 50);
+      });
+      const gm = mat(0x8a8d90), bd = box(w0, h0, .08, gm, 0, y, 0, par); bd.material = [gm, gm, gm, gm, new THREE.MeshStandardMaterial({ map: tex, roughness: .5 }), gm]; return bd;
+    };
+    const ux = roadB.x - roadA.x, uz = roadB.y - roadA.y, L = Math.hypot(ux, uz), dx = ux / L, dz = uz / L, face = Math.atan2(-dx, -dz);
+    const px = roadA.x + ux * .3 + dz * 26, pz = roadA.y + uz * .3 - dx * 26;
+    for (let i = 0, n = 0; i < 400 && n < 9; i++) {
+      const a = rnd(0, PI * 2), r = rnd(3, 24), x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r;
+      if (segDist(x, z, roadA, roadB)[0] < 9 || houses.some(o => Math.hypot(o.x - x, o.z - z) < 10)) continue;
+      buildHouse(x, z, rnd(6.5, 9), rnd(6.5, 9), 2 + (Math.random() * 3 | 0), Math.random() < .6 ? 0 : J[(Math.random() * J.length) | 0]); n++;
+    }
+    const sx = roadA.x + ux * .22 + dz * 6, sz = roadA.y + uz * .22 - dx * 6;
+    const sg = new THREE.Group(); sg.position.set(sx, hAt(sx, sz), sz); sg.rotation.y = face; scene.add(sg);
+    for (const o of [-1.3, 1.3]) box(.1, 2.6, .1, mat(0x8a8d90), o, 1.3, 0, sg);
+    board('قرية بيت صايل', 'Bait Sayel', '#1d4f9a', 3.2, 1.2, sg, 2.9);
+    LV.spots = { sign: [sx, sz, face] };
+    // fuel station on the other side of the road
+    const fx = roadA.x + ux * .26 - dz * 16, fz = roadA.y + uz * .26 + dx * 16, fy = hAt(fx, fz);
+    const st = new THREE.Group(); st.position.set(fx, fy, fz); st.rotation.y = Math.atan2(dz, -dx); scene.add(st);
+    box(16, .25, 12, mat(0x6e6e70), 0, .1, 0, st);                                   // concrete forecourt
+    for (const [x, z] of [[-5, -3], [5, -3], [-5, 3], [5, 3]]) box(.4, 4.6, .4, mat(0xf2f2ee), x, 2.4, z, st);
+    box(12.5, .6, 8.5, mat(0xf4f4f0), 0, 5, 0, st); box(12.6, .3, 8.6, mat(0x1f8a4c), 0, 4.65, 0, st); // canopy with green band
+    for (const x of [-2.5, 2.5]) { box(.8, 1.5, .5, mat(0xe9e6de), x, .95, 0, st); box(.82, .35, .52, mat(0x1f8a4c), x, 1.5, 0, st); box(.3, .25, .02, mat(0x111111), x, 1.2, .26, st); }
+    box(7, 3.2, 4, mat(0xe8e2d4), 0, 1.6, -8, st); box(7.2, .3, 4.2, mat(0x1f8a4c), 0, 3.3, -8, st); // kiosk
+    box(1.2, 2.2, .05, mat(0x2b3b44), 0, 1.1, -5.98, st);
+    const pole = new THREE.Group(); pole.position.set(7.5, 0, 5.5); st.add(pole);
+    box(.25, 5.5, .25, mat(0x8a8d90), 0, 2.75, 0, pole);
+    board('محطة الطير للمحروقات', 'AL-TAIR FUEL STATION', '#1f8a4c', 4.4, 1.6, pole, 6.2).rotation.y = 0;
+    addSolid(fx, fz, 3.6, 3.6, fy - 1, fy + 3.2);
   }
   // hamlets, fields and greenhouses across the plain
   const ghM = new THREE.MeshStandardMaterial({ color: 0xe9ece6, roughness: .35, transparent: true, opacity: .85, side: THREE.DoubleSide });
@@ -2541,7 +2587,8 @@ function npcFire(n, heavy) {
   const hit = Math.random() < npcHitChance(n, t, d) * (heavy ? 1.1 : 1);
   const end = _d.copy(_b);
   if (!hit) { end.add(new THREE.Vector3(rnd(-1, 1), rnd(-.6, 1), rnd(-1, 1)).multiplyScalar(1 + d * .03)); if (t === player && d > 12 && Math.random() < .35) setTimeout(whiz, Math.min(400, d * 1.2)); }
-  tracer(mp, end, heavy ? .06 : .03);
+  tracer(mp, end, heavy ? .08 : .03, heavy ? 0xff3010 : 0xffd27a);
+  if (heavy && n.truck.kind === 'zu' && !hit) explode(end.clone().setY(Math.max(end.y, hAt(end.x, end.z))), 2, 0, false, false);
   puff(mp, { color: 0xffb050, size: heavy ? .7 : .35, life: .05, add: true });
   sfx('gun', camera.position.distanceTo(mp), heavy ? .9 : .6, heavy ? HEAVY.snd : [1200, .1, .8]);
   if (hit) {
@@ -2613,8 +2660,19 @@ function heavyFire(t, byPlayer) {
   const o = byPlayer ? camera.position.clone() : mp.clone();
   const h = castRay(o, d, HEAVY.range, byPlayer ? 'ally' : 'enemy');
   const hp = o.clone().addScaledVector(d, h.t);
-  tracer(mp, hp, .06);
-  puff(mp, { color: 0xffb050, size: .9, life: .05, add: true });
+  const zu = t.kind === 'zu';
+  // glowing red tracer; the 23 mm leaves a thick burning streak and a second faint glow around it
+  tracer(mp, hp, zu ? .16 : .08, 0xff3010, zu ? .12 : .08); if (zu) tracer(mp, hp, .4, 0x801008, .1);
+  puff(mp, { color: 0xff6a20, size: zu ? 1.8 : 1.0, life: .06, add: true });
+  if (zu) {
+    // high-explosive round: bursts on impact, blows up vehicles in a few hits (not right next to the firing truck)
+    if (hp.distanceTo(t.pos) > 6) explode(hp, 2.6, 55, byPlayer, false);
+    if (h.kind === 'truck') hurtTruck(h.obj, 150, byPlayer);
+    puff(hp, { color: 0xff7a20, size: 2.2, life: .18, grow: 1.5, add: true });
+    sfx('gun', byPlayer ? 0 : camera.position.distanceTo(mp), 1.3, [420, .32, 1.7]);
+    if (byPlayer) { shake = Math.max(shake, .3); alertNear(t.pos, 200); player.shots++; }
+    return;
+  }
   if (h.kind === 'npc') { hurtNpc(h.obj, HEAVY.dmg * (h.head ? 2 : 1), byPlayer, h.head, t.pos); blood(hp); if (byPlayer) { crossHitT = .12; player.hits++; } }
   else if (h.kind === 'truck') { hurtTruck(h.obj, 48, byPlayer); puff(hp, { color: 0xffe0a0, size: .5, life: .08, add: true }); }
   else if (h.kind === 'tree') { heatTree(h.obj, HEAVY.dmg); puff(hp, { color: 0x5c6a32, size: .6, life: .4, grow: 1.5, op: .9 }); }
@@ -2955,7 +3013,7 @@ function nearestTruck() {
 }
 function enterVehicle(t) {
   player.vehicle = t; t.team = 'ally'; vm.visible = false; player.ads = false;
-  $('wn').textContent = HEAVY.name; $('heat').classList.remove('hide');
+  $('wn').textContent = t.kind === 'zu' ? 'معدل 23' : 'دوشكا 12.7'; $('heat').classList.remove('hide');
   say('أنت على الرشاش الثقيل. حرّك العصا للقيادة');
 }
 function exitVehicle() {
@@ -2994,7 +3052,7 @@ function updateTruck(t, dt) {
     // turret follows camera
     const want = Math.atan2(Math.sin(player.yaw + PI - t.yaw), Math.cos(player.yaw + PI - t.yaw));
     t.aimYaw = want; t.aimPitch = -player.pitch;
-    if (input.fire && t.fireCd <= 0 && t.heat < 1) { heavyFire(t, true); t.fireCd = 60 / HEAVY.rpm; t.heat += .028; if (t.heat >= 1) { t.heat = 1.6; say('الرشاش حامي! انتظر'); } }
+    if (input.fire && t.fireCd <= 0 && t.heat < 1) { heavyFire(t, true); t.fireCd = 60 / (t.kind === 'zu' ? 330 : HEAVY.rpm); t.heat += .028; if (t.heat >= 1) { t.heat = 1.6; say('الرشاش حامي! انتظر'); } }
   } else if (t.drive && t.team === 'enemy' && t.gunner && t.gunner.alive) aiDrive(t, dt);
   else if (Math.abs(t.speed) > .05) { t.speed *= 1 - dt * 1.6; moveVehicle(t, dt); }
   t.fireCd -= dt;
@@ -3383,7 +3441,7 @@ async function boot() {
   $('load').classList.add('hide');
   $('menu').classList.remove('hide');
   state = 'menu';
-  window.__game = { street, LV, village, roadA, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera, throwGrenade, useMed, collapseHouse, projectiles, pickups, speak, sites, seaY: () => seaY, explode, startFlee };
+  window.__game = { street, LV, village, roadA, roadB, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera, throwGrenade, useMed, collapseHouse, projectiles, pickups, speak, sites, seaY: () => seaY, explode, startFlee };
 }
 // keep the chosen loadout across page updates
 window.claude?.hot?.snapshot?.(() => ({ loadout }));
