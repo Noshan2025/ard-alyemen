@@ -1320,10 +1320,32 @@ function audioInit() {
     AC.resume();
   } catch (e) {}
 }
+// recorded gunfire: real shots, a passing-bullet whizz and a distant battle bed (synth is the fallback)
+const SND = { shot: ['voice/shot1.mp3', 'voice/shot2.mp3', 'voice/shot3.mp3', 'voice/shot4.mp3'], whiz: ['voice/whiz1.mp3'], amb: ['voice/battle_amb.mp3'] }, sndBuf = {};
+function loadSnd() {
+  if (!AC) return;
+  for (const k in SND) for (const u of SND[k]) if (!(u in sndBuf)) { sndBuf[u] = null; fetch(u).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(d => { sndBuf[u] = d; }).catch(() => { delete sndBuf[u]; }); }
+}
+function playSample(kind, vol, rate = 1, lp = 20000) {
+  const ready = SND[kind].filter(u => sndBuf[u]); if (!ready.length) return false;
+  const src = AC.createBufferSource(); src.buffer = sndBuf[ready[Math.random() * ready.length | 0]]; src.playbackRate.value = rate;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; const g = AC.createGain(); g.gain.value = vol;
+  src.connect(f); f.connect(g); g.connect(master); src.start(); return src;
+}
+let ambSrc = null;
+function battleAmb(on) {
+  if (!on) { try { ambSrc?.src.stop(); } catch (e) {} ambSrc = null; return; }
+  if (ambSrc || !AC || !sndBuf['voice/battle_amb.mp3']) return;
+  const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = sndBuf['voice/battle_amb.mp3']; src.loop = true; g.gain.value = .22;
+  src.connect(g); g.connect(master); src.start(); ambSrc = { src, g };
+}
+function whiz() { if (AC && AC.state === 'running') playSample('whiz', rnd(.5, .8), rnd(.85, 1.2)); }
 function sfx(type, dist = 0, k = 1, p) {
   if (!AC || AC.state !== 'running') return;
   const t = AC.currentTime, vol = clamp(k / (1 + dist / 22), 0, 1.5);
   if (vol < .02) return;
+  // real recorded shot: pitch follows the weapon (heavier gun = deeper), distance muffles it
+  if (type === 'gun' && playSample('shot', vol * p[2] * 1.25, clamp(p[0] / 1300, .55, 1.45) * rnd(.94, 1.06), 16000 / (1 + dist / 25))) return;
   const src = AC.createBufferSource(); src.buffer = noise; src.playbackRate.value = rnd(.9, 1.1);
   const f = AC.createBiquadFilter(), g = AC.createGain();
   src.connect(f); f.connect(g); g.connect(master);
@@ -2363,7 +2385,7 @@ function startFlee(n) {
   if (player.fleeCd <= 0 && n.pos.distanceTo(player.pos) < 130) { player.fleeCd = 22; setTimeout(() => { speak('flee'); }, 400); }
 }
 function hurtPlayer(d) {
-  duckZamil();
+  duckZamil(); battleAmb(true);
   if (!player.alive) return;
   if (player.vehicle && !player.vehicle.wrecked && Math.random() < .5) { hurtTruck(player.vehicle, d * 3, false); return; }
   player.hp -= d; player.hurtT = 0;
@@ -2389,7 +2411,7 @@ function npcFire(n, heavy) {
   const d = mp.distanceTo(_b);
   const hit = Math.random() < npcHitChance(n, t, d) * (heavy ? 1.1 : 1);
   const end = _d.copy(_b);
-  if (!hit) end.add(new THREE.Vector3(rnd(-1, 1), rnd(-.6, 1), rnd(-1, 1)).multiplyScalar(1 + d * .03));
+  if (!hit) { end.add(new THREE.Vector3(rnd(-1, 1), rnd(-.6, 1), rnd(-1, 1)).multiplyScalar(1 + d * .03)); if (t === player && d > 12 && Math.random() < .35) setTimeout(whiz, Math.min(400, d * 1.2)); }
   tracer(mp, end, heavy ? .06 : .03);
   puff(mp, { color: 0xffb050, size: heavy ? .7 : .35, life: .05, add: true });
   sfx('gun', camera.position.distanceTo(mp), heavy ? .9 : .6, heavy ? HEAVY.snd : [1200, .1, .8]);
@@ -2406,7 +2428,7 @@ function eyePos(out) { return out.copy(camera.position); }
 function camDir(out) { return camera.getWorldDirection(out); }
 let crossHitT = 0;
 function playerFire() {
-  duckZamil();
+  duckZamil(); battleAmb(true);
   const w = curW(), def = w.def;
   if (player.reloading > 0 || player.fireCd > 0) return;
   if (w.mag <= 0) { sfx('click'); if (w.res > 0) startReload(); player.fireCd = .25; return; }
@@ -3103,7 +3125,7 @@ function checkWin() {
 }
 function endGame(win) {
   if (state !== 'play') return;
-  state = 'end'; document.exitPointerLock?.(); stopZamil();
+  state = 'end'; document.exitPointerLock?.(); stopZamil(); battleAmb(false);
   const secs = (performance.now() - startTime) / 1000 | 0;
   $('et').textContent = win ? LV.done : 'سقطت في المعركة';
   $('es').textContent = `القتلى: ${player.kills} · الدقة: ${player.shots ? Math.round(player.hits / player.shots * 100) : 0}% · الوقت: ${secs / 60 | 0}:${String(secs % 60).padStart(2, '0')}`;
@@ -3111,7 +3133,7 @@ function endGame(win) {
   rotor(false); canvas.style.filter = '';
 }
 function startGame() {
-  audioInit(); loadClips(); startZamil();
+  audioInit(); loadClips(); loadSnd(); startZamil();
   try { if (window.speechSynthesis) { pickVoice(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
   $('menu').classList.add('hide'); $('end').classList.add('hide'); $('pause').classList.add('hide');
   $('hud').classList.remove('hide');
@@ -3128,7 +3150,7 @@ function pauseGame() {
   $('pause').classList.remove('hide');
 }
 function toMenu() {
-  state = 'menu'; rotor(false); stopZamil();
+  state = 'menu'; rotor(false); stopZamil(); battleAmb(false);
   for (const id of ['end', 'pause', 'hud']) $(id).classList.add('hide');
   $('menu').classList.remove('hide'); $('rot').classList.remove('need'); resize();
 }
