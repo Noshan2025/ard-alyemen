@@ -2944,7 +2944,7 @@ function updateHud(dt) {
   vm.visible = !sc && !player.vehicle && player.alive;
   const nt = !player.vehicle && nearestTruck();
   $('bE').classList.toggle('hide', !(player.vehicle || nt));
-  $('bE').textContent = player.vehicle ? 'نزول' : 'ركوب';
+  $('bE').textContent = player.vehicle ? 'نزول' : 'ركوب'; $('bW').classList.toggle('hide', !!player.vehicle);
   if (!isTouch && nt && msgT <= 0) say('اضغط E لركوب سيارة الرشاش');
   $('bS').style.opacity = player.airCd > 0 ? .45 : 1;
   $('bS').innerHTML = player.airCd > 0 ? Math.ceil(player.airCd) : 'إسناد<br>جوي';
