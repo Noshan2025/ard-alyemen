@@ -2739,12 +2739,21 @@ function updatePickups(dt) {
   }
 }
 const grenGeo = new THREE.SphereGeometry(.09, 10, 8);
+// hand grenade: "RGD-5" by Навіжена Лярва (sketchfab.com/khalibiorn), CC BY 4.0; textures downsized
+let rgdModel = null;
+import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/rgd.glb', gl => {
+  const r = gl.scene; r.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const m = new THREE.Group(); m.add(r); m.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()), k = .14 / Math.max(sz.x, sz.y, sz.z);
+  r.scale.multiplyScalar(k); m.updateMatrixWorld(true); r.position.sub(new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()));
+  rgdModel = m;
+})).catch(() => {});
 function throwGrenade() {
   if (state !== 'play' || !player.alive || player.vehicle) return;
   if (player.gren <= 0) return say('ما عندك قنابل');
   player.gren--;
   const d = camDir(new THREE.Vector3()); d.y += .28; d.normalize();
-  const m = new THREE.Mesh(grenGeo, mat(0x3d4a2c)); m.position.copy(camera.position).addScaledVector(d, .6); scene.add(m);
+  const m = rgdModel ? rgdModel.clone(true) : new THREE.Mesh(grenGeo, mat(0x3d4a2c)); m.position.copy(camera.position).addScaledVector(d, .6); m.rotation.set(rnd(0, 6), rnd(0, 6), rnd(0, 6)); scene.add(m);
   projectiles.push({ m, vel: d.multiplyScalar(17).add(_v.set(player.vel.x, 0, player.vel.z)), byPlayer: true, life: 9, dmg: 210, radius: 7.5, grav: 9.8, gren: true, fuse: 2.8, trail: 0 });
   if (player.voiceCd <= 0) { speak('nade'); player.voiceCd = 3; }
 }
@@ -3193,10 +3202,10 @@ function updateProjectiles(dt) {
     if (p.gren) {
       p.fuse -= dt;
       const np = _v.copy(p.m.position).addScaledVector(p.vel, dt), gy = hAt(np.x, np.z);
-      let bounce = np.y < gy + .09;
+      let bounce = np.y < gy + .17;
       for (const s of solids) if (np.x > s.x0 && np.x < s.x1 && np.z > s.z0 && np.z < s.z1 && np.y > s.y0 && np.y < s.y1) { p.vel.x *= -.35; p.vel.z *= -.35; np.copy(p.m.position); break; }
-      if (bounce) { np.y = gy + .09; p.vel.y = Math.abs(p.vel.y) * .3; p.vel.x *= .6; p.vel.z *= .6; if (Math.abs(p.vel.y) > 1) sfx('click', camera.position.distanceTo(np), .5); }
-      p.m.position.copy(np); p.m.rotation.x += dt * 8;
+      if (bounce) { np.y = gy + .17; p.vel.y = Math.abs(p.vel.y) * .3; p.vel.x *= .6; p.vel.z *= .6; if (Math.abs(p.vel.y) > 1) sfx('click', camera.position.distanceTo(np), .5); }
+      p.m.position.copy(np); p.m.rotation.x += dt * Math.min(8, Math.hypot(p.vel.x, p.vel.z) * 1.5);
       if (p.fuse <= 0) { explode(p.m.position.clone().setY(p.m.position.y + .2), p.radius, p.dmg, true); scene.remove(p.m); projectiles.splice(i, 1); }
       continue;
     }

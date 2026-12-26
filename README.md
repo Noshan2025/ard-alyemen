@@ -23,3 +23,4 @@
 - Squad soldiers: "BPRE Rifleman" by Kihan_lee (https://sketchfab.com/dlrlgks1013), licensed under CC BY 4.0. Changes: mesh simplified, posed with a rifle in code, shirt and trousers recoloured.
 - SkeletonUtils.js from three.js r170 (MIT).
 - Mercenaries: "Soldier" by doctortex (https://sketchfab.com/doctortex), licensed under CC BY 4.0. Changes: mesh simplified, textures downsized, posed with a rifle in code.
+- Hand grenade: "RGD-5" by Навіжена Лярва (https://sketchfab.com/khalibiorn), licensed under CC BY 4.0. Changes: textures downsized.
