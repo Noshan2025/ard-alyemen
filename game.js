@@ -17,6 +17,7 @@ const WEAPONS = {
   sn:  { name: 'قنّاص', dmg: 170, rpm: 45, mag: 5, reserve: 60, spread: .0015, auto: false, reload: 3.0, range: 650, kind: 'sn', zoom: 4.5, snd: [700, .25, 1.2] },
   amr: { name: 'قنّاص عيار 50', dmg: 420, rpm: 35, mag: 5, reserve: 45, spread: .001, auto: false, reload: 3.6, range: 900, kind: 'amr', zoom: 6, truck: 160, snd: [420, .45, 1.6] },
   kon: { name: 'كونكورس حراري', dmg: 650, rpm: 20, mag: 1, reserve: 9, spread: .002, auto: false, reload: 2.2, range: 700, kind: 'kon', rocket: true, guided: true, zoom: 2.4, snd: [380, .55, 1.3] },
+  law: { name: 'لاو M72', dmg: 240, rpm: 30, mag: 1, reserve: 10, spread: .004, auto: false, reload: 1.4, range: 400, kind: 'law', rocket: true, snd: [540, .33, 1] },
   rpg: { name: 'آر بي جي', dmg: 280, rpm: 30, mag: 1, reserve: 14, spread: .004, auto: false, reload: 1.6, range: 450, kind: 'rpg', rocket: true, snd: [500, .35, 1] },
 };
 // ---- sideways mode: some in-app browsers (Instagram on iPhone) never rotate; the page then turns itself 90 degrees ----
@@ -2063,6 +2064,16 @@ import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().
   if (WEAPONS.pkm) WEAPONS.pkm.name = 'رشاش إم 60';
   if (player.weapons?.length && curW().def.kind === 'pkm') { buildViewModel('pkm'); $('wn').textContent = curW().def.name; }
 })).catch(() => {});
+// RPG-7: "RPG 7 ( Free Model )" by javadbayat (sketchfab.com/javadbayat), CC BY 4.0; LAW: "LAW Light Anti-Tank weapon M72" by Vziuh (sketchfab.com/Vziuh), CC BY 4.0
+// (the LAW scene's closed copy removed; both converted and downsized)
+let rpgModel = null, lawModel = null;
+for (const [file, set, rot, kind] of [['models/rpg.glb', m => rpgModel = m, 0, 'rpg'], ['models/law.glb', m => lawModel = m, PI, 'law']])
+  import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load(file, gl => {
+    const r = gl.scene; r.rotation.y = rot;
+    r.traverse(o => { if (o.isMesh) o.castShadow = false; });
+    const m = new THREE.Group(); m.add(r); m.updateMatrixWorld(true); set(m);
+    if (player.weapons?.length && curW().def.kind === kind) buildViewModel(kind);
+  })).catch(() => {});
 let svdModel = null;
 import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/svd.glb', gl => {
   const r = gl.scene; r.rotation.y = -PI / 2;                    // barrel along -x in the model
@@ -2535,6 +2546,7 @@ function buildViewModel(kind) {
     C(.055, 1.0, new THREE.MeshStandardMaterial({ color: 0x4a5236, roughness: .7 }), 0, 0, -.2);
     const w = new THREE.Mesh(new THREE.ConeGeometry(.08, .28, 10), new THREE.MeshStandardMaterial({ color: 0x5a6040 })); w.rotation.x = -PI / 2; w.position.set(0, 0, -.82); g.add(w);
     C(.06, .2, wood, 0, -.02, -.1); B(.03, .14, .05, dk, 0, -.1, .05); B(.03, .08, .12, dk, .05, .07, -.25); mz = -.95;
+    if (rpgModel) mz = fitGunModel(g, rpgModel, -.06, 1.05);
   } else if (kind === 'kon') { // Konkurs launch tube with the thermal sight block
     C(.075, 1.1, new THREE.MeshStandardMaterial({ color: 0x4a5236, roughness: .7 }), 0, .02, -.25);
     B(.1, .12, .2, dk, -.11, .06, -.05); C(.035, .12, dk, -.11, .07, .1); B(.05, .14, .06, dk, 0, -.12, .02); B(.04, .16, .04, dk, .06, -.18, -.35); mz = -.82;
@@ -2557,6 +2569,7 @@ function buildViewModel(kind) {
     mz = -.3 - long - .02;
     if (kind === 'sn' && svdModel) mz = fitGunModel(g, svdModel, -.03, 1.25);
     if (kind === 'pkm' && m60Model) mz = fitGunModel(g, m60Model, -.02, 1.3);
+    if (kind === 'law' && lawModel) mz = fitGunModel(g, lawModel, -.07, 1.45);
   }
   // arms
   if (kind !== 'ak' && kind !== 'm4') {
