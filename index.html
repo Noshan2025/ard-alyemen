@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>أرض اليمن</title>
-<meta name="claude:search" content="A first-person 3D military shooter that runs in the browser and on phones, set on real Yemeni terrain: the mountain villages of Haraz, the walled old city of Sana'a, and Taiz under Jabal Sabir with its hilltop castle, white-domed mosque and houses climbing the slopes. The player leads a squad against smugglers and mercenaries, switches between several weapons, captures pickup trucks with heavy machine guns and calls in helicopter or jet air support. Vehicles catch fire and explode under sustained fire and trees burn. Touch joystick controls, golden-hour look, selectable levels for Yemeni cities.">
+<title>مقبرة الغزاة</title>
+<meta name="claude:search" content="Maqbarat al-Ghuzah (Graveyard of the Invaders), a first-person 3D military shooter for browser and phone set on real Yemeni terrain across seven levels: the Haraz mountain villages, walled old Sana'a, Taiz under Jabal Sabir, Crater in Aden inside an old volcano by the sea, the mud-brick tower city of Shibam in Wadi Hadhramaut, the Marib desert with Arsh Bilqis, and Socotra with its dragon's blood trees. Lead a squad against smugglers and mercenaries with rifles, a 12.7 mm sniper, a heat-seeking Konkurs missile, hand grenades and first-aid kits; capture machine-gun pickups and call helicopter or jet strikes that bring buildings down. Yemeni-dialect squad voice lines, field camouflage, touch joystick controls.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#000000">
@@ -87,6 +87,12 @@ button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
 #air button{border-radius:12px;background:rgba(15,12,10,.75);border:2px solid var(--a);padding:6px 12px;min-height:48px;font-weight:800}
 #joy{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.18);pointer-events:none;transform:translate(-50%,-50%)}
 #joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.55)}
+#inv{font-size:12px;opacity:.9;text-align:center;margin-top:2px}
+#vsub{position:absolute;bottom:calc(120px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:18px;font-weight:900;color:#ffe2a8;text-shadow:0 2px 6px #000,0 0 2px #000;pointer-events:none;white-space:nowrap}
+#lock{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border:2px dashed #ffd23f;color:#ffd23f;font-size:11px;font-weight:800;display:grid;align-items:end;justify-items:center;pointer-events:none;text-shadow:0 1px 2px #000}
+#lock.on{border:3px solid #ff3b2f;color:#ff3b2f}
+#bG{width:52px;height:52px;right:calc(186px + env(safe-area-inset-right));bottom:calc(200px + env(safe-area-inset-bottom));font-size:11px;background:rgba(77,85,54,.6)}
+#bM{width:52px;height:52px;right:calc(250px + env(safe-area-inset-right));bottom:calc(196px + env(safe-area-inset-bottom));font-size:11px;background:rgba(47,107,58,.6)}
 #rev{position:absolute;top:58%;left:50%;transform:translateX(-50%);width:160px;height:8px;background:rgba(0,0,0,.6);border-radius:4px;overflow:hidden;pointer-events:none}
 #rev i{display:block;height:100%;width:0;background:#7bd35a}
 
@@ -105,11 +111,11 @@ button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
 <body>
 <canvas id="c"></canvas>
 
-<div id="load"><div><b>أرض اليمن</b><div id="bar"><i></i></div><span id="lt">جاري التحميل…</span></div></div>
+<div id="load"><div><b>مقبرة الغزاة</b><div id="bar"><i></i></div><span id="lt">جاري التحميل…</span></div></div>
 
 <div id="menu" class="hide">
   <div>
-    <h1>أرض <span>اليمن</span></h1>
+    <h1>مقبرة <span>الغزاة</span></h1>
     <p class="sub" id="msub">المرحلة الأولى: جبال حراز. قُد فرقتك، استولِ على سيارات الرشاشات الثقيلة، واطلب الإسناد الجوي لتطهير المنطقة من المهربين والمرتزقة.</p>
   </div>
   <div>
@@ -133,9 +139,11 @@ button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
   <div id="feed"></div>
   <div id="msg"></div>
   <div id="rev" class="hide"><i></i></div>
+  <div id="lock" class="hide"></div>
+  <div id="vsub"></div>
   <div id="stat">
     <div><div id="hp"><i></i></div><div id="heat" class="hide"><i></i></div></div>
-    <div><div id="wn"></div><div id="am"></div></div>
+    <div><div id="wn"></div><div id="am"></div><div id="inv"></div></div>
   </div>
   <div id="joy" class="hide"><i></i></div>
   <div id="tb">
@@ -147,6 +155,8 @@ button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
     <button class="b hide" id="bE" aria-label="ركوب">ركوب</button>
     <button class="b" id="bS" aria-label="إسناد جوي">إسناد<br>جوي</button>
     <button class="b" id="bQ" aria-label="أمر الفرقة">الفرقة</button>
+    <button class="b" id="bG" aria-label="قنبلة يدوية">قنبلة</button>
+    <button class="b" id="bM" aria-label="إسعاف أولي">إسعاف</button>
     <div id="air" class="hide"><button id="aH">هليكوبتر</button><button id="aJ">طائرة</button></div>
   </div>
   <button class="b" id="bP" aria-label="إيقاف مؤقت">II</button>
