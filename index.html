@@ -113,6 +113,14 @@ button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
 @media (orientation:portrait) and (pointer:coarse){#rot.need{display:grid}}
 @media (prefers-reduced-motion:reduce){#hurt{transition:none}}
 </style>
+<script>
+window.__showErr=function(m){var d=document.getElementById('bootErr');if(!d){d=document.createElement('div');d.id='bootErr';d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#a00;color:#fff;font:15px sans-serif;padding:12px;direction:rtl;text-align:right';(document.body||document.documentElement).appendChild(d);}d.textContent='خطأ: '+m+' — صوّر الشاشة وأرسلها';};
+window.addEventListener('error',function(e){if(e.message)window.__showErr(e.message);});
+window.addEventListener('unhandledrejection',function(e){window.__showErr(String(e.reason&&e.reason.message||e.reason));});
+(function(){try{var c=document.createElement('canvas');if(!(c.getContext('webgl2')||c.getContext('webgl')))setTimeout(function(){window.__showErr('الجهاز أو المتصفح لا يدعم WebGL');},500);}catch(e){}})();
+setTimeout(function(){if(!window.__game)window.__showErr('اللعبة لم تحمّل بعد 25 ثانية. افتحها في سفاري، وتأكد أن iOS محدّث (16.4 أو أحدث)');},25000);
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.1/dist/es-module-shims.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 </head>
 <body>
