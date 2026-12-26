@@ -1289,8 +1289,8 @@ function pickVoice() { try { const vs = speechSynthesis.getVoices(); arVoice = v
 try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
 // the commander's own recorded voice (Yemeni dialect) for the attack and flee calls
 const CLIPS = {
-  attack: [['voice/attack1.m4a', 'فوقهم يا رجال! فوقهم! ولا يبقى منهم واحد!'], ['voice/attack2.m4a', 'فوقهم يا رجال! فوقهم!']],
-  flee: [['voice/flee1.m4a', 'شردوا! شردوا!'], ['voice/flee2.m4a', 'شردوا! لاذوا بالفرار!'], ['voice/flee3.m4a', 'شردوا! تركوا معداتهم خلفهم!'], ['voice/flee4.m4a', 'وها هم يفرون من رجال الرجال!']],
+  attack: [['voice/attack1.mp3', 'فوقهم يا رجال! فوقهم! ولا يبقى منهم واحد!'], ['voice/attack2.mp3', 'فوقهم يا رجال! فوقهم!']],
+  flee: [['voice/flee1.mp3', 'شردوا! شردوا!'], ['voice/flee2.mp3', 'شردوا! لاذوا بالفرار!'], ['voice/flee3.mp3', 'شردوا! تركوا معداتهم خلفهم!'], ['voice/flee4.mp3', 'وها هم يفرون من رجال الرجال!']],
 };
 const clipBuf = {};
 let voiceSrc = null;
