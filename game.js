@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from './lib/loaders/GLTFLoader.js';
 
 {
 const $ = id => document.getElementById(id);
@@ -1756,7 +1757,7 @@ function hurtTruck(t, dmg, byPlayer) {
     if (t.gunner && t.gunner.alive) hurtNpc(t.gunner, 999, byPlayer);
     if (player.vehicle === t) { exitVehicle(); hurtPlayer(70); }
     if (t.team === 'enemy') {
-      feed(byPlayer ? 'دمّرت سيارة رشاش للعدو' : 'تدمير سيارة رشاش للعدو');
+      feed(t.boss ? 'تفجّرت سيارة قائد المرتزقة!' : byPlayer ? 'دمّرت سيارة رشاش للعدو' : 'تدمير سيارة رشاش للعدو');
       for (const n of npcs) if (n.team === 'enemy' && n.alive && !n.fled && !n.roof && !n.truck && n.pos.distanceTo(t.pos) < 30 && Math.random() < .45) startFlee(n);
     }
   }
@@ -2008,6 +2009,58 @@ function spawnCar(c) {
   const cols = CAR_COLORS[c.type] || CAR_COLORS.sedan;
   const t = { ...makeCar(c.type, cols[(Math.random() * cols.length) | 0]), pos: new THREE.Vector3(c.x, hAt(c.x, c.z), c.z), yaw: c.yaw, speed: 0, hp: c.type === 'van' ? 320 : 260, team: 'civ', civ: true, gunner: null, wrecked: false, heat: 0, fireCd: 0, aimYaw: 0, aimPitch: 0, fireT: 0 };
   trucks.push(t); placeTruck(t, 0); return t;
+}
+// ---- the mercenary commander's black SUV: he rides on the roof and runs when you close in ----
+// Land Cruiser 300 model: "2022-toyota-land-cruiser-300-vxr" by 007 (sketchfab.com/tangwang920), CC BY 4.0; interior, engine and badges removed, simplified
+let suvModel = null;
+const suvReady = new Promise(ok => new GLTFLoader().load('models/suv.glb', g => {
+  const root = g.scene, glass = new THREE.MeshStandardMaterial({ color: 0x0d1418, roughness: .05, metalness: .7 });
+  const paint = new THREE.MeshStandardMaterial({ color: 0x101113, roughness: .28, metalness: .55 });
+  root.traverse(o => {
+    if (!o.isMesh) return; o.castShadow = true;
+    const n = o.material.name || '';
+    if (/1350010001/.test(n)) o.material = paint;
+    else if (/Glass_011/.test(n)) o.material = glass;
+    else { o.material.transparent = /Light/.test(n); o.material.opacity = 1; o.material.alphaTest = /Grid|Rim/.test(n) ? .4 : 0; o.material.depthWrite = true; }
+  });
+  const bb = new THREE.Box3().setFromObject(root), k = 4.98 / (bb.max.z - bb.min.z);
+  root.scale.setScalar(k); root.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k);
+  suvModel = new THREE.Group(); suvModel.add(root); ok(true);
+}, undefined, () => ok(false)));
+let boss = null;
+function spawnBoss() {
+  if (!suvModel || boss) return;
+  let x = village.x, z = village.z;
+  for (let i = 0; i < 300; i++) {
+    const a = rnd(0, PI * 2), r = rnd(14, 40), px = village.x + Math.cos(a) * r, pz = village.z + Math.sin(a) * r;
+    if (solids.some(o => px > o.x0 - 4 && px < o.x1 + 4 && pz > o.z0 - 4 && pz < o.z1 + 4) || trucks.some(o => Math.hypot(o.pos.x - px, o.pos.z - pz) < 7)) continue;
+    x = px; z = pz; break;
+  }
+  const g = suvModel.clone(true); scene.add(g);
+  const t = { g, wheels: [], turret: new THREE.Object3D(), gun: new THREE.Object3D(), muzzle: new THREE.Object3D(), pos: new THREE.Vector3(x, hAt(x, z), z), yaw: rnd(0, PI * 2), speed: 0, hp: 900, team: 'enemy', boss: true, gunner: null, wrecked: false, heat: 0, fireCd: 0, aimYaw: 0, aimPitch: 0, fireT: 0, box: [1.0, 1.95, 2.5], top: 1.95 };
+  trucks.push(t); placeTruck(t, 0);
+  const n = spawnNpc('enemy', 'merc', x, z, { y: t.pos.y + t.top, name: 'قائد المرتزقة' });
+  n.name = 'قائد المرتزقة'; n.onCar = t; n.boss = true; n.hp = n.mhp = 420; n.acc *= 1.2;
+  boss = t; t.rider = n;
+}
+function bossDrive(t, dt) {
+  const P = player.vehicle ? player.vehicle.pos : player.pos, d = Math.hypot(P.x - t.pos.x, P.z - t.pos.z), n = t.rider;
+  if (!t.run && (d < 110 || (n && n.alerted) || t.hp < 900)) { t.run = true; feed('قائد المرتزقة يهرب بسيارته! طارده'); say('القائد يهرب! لحّقوه'); }
+  if (!t.run || !n || !n.alive) { t.speed *= 1 - dt * 1.5; if (Math.abs(t.speed) > .05) moveVehicle(t, dt); return; }
+  // run away from the player; slide along the map edge instead of stopping there
+  let ax = t.pos.x - P.x, az = t.pos.z - P.z; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
+  let tx = t.pos.x + ax * 70, tz = t.pos.z + az * 70;
+  if (Math.abs(tx) > PLAY - 25) tx = Math.sign(tx) * (PLAY - 25), tz += (t.side || (t.side = Math.random() < .5 ? 1 : -1)) * 60;
+  if (Math.abs(tz) > PLAY - 25) tz = Math.sign(tz) * (PLAY - 25), tx += (t.side || 1) * 60;
+  if (t.stuck > .8) { t.rev = 1.1; t.stuck = 0; t.side = -(t.side || 1); }
+  if (t.rev > 0) { t.rev -= dt; t.speed = Math.max(t.speed - 14 * dt, -5); t.yaw += .9 * dt; }
+  else {
+    const want = d < 40 ? 17 : d > 200 ? 8 : 14, dy = Math.atan2(Math.sin(Math.atan2(tx - t.pos.x, tz - t.pos.z) - t.yaw), Math.cos(Math.atan2(tx - t.pos.x, tz - t.pos.z) - t.yaw));
+    t.yaw += clamp(dy, -1, 1) * 1.6 * dt * clamp(Math.abs(t.speed) / 5, .35, 1);
+    t.speed += clamp(want * (Math.abs(dy) > 1.2 ? .55 : 1) - t.speed, -12 * dt, 7 * dt);
+  }
+  t.speed -= t.slope * 9.8 * .4 * dt;
+  moveVehicle(t, dt);
 }
 // ---- enemy technicals that patrol, chase and flee along the road ----
 function moveVehicle(t, dt) {
@@ -2551,6 +2604,7 @@ function hurtNpc(n, dmg, byPlayer, head, from) {
     n.alive = false; n.deadT = 0;
     if (n.team === 'enemy' && !n.truck) { const r = Math.random(); if (r < .3) addPickup(Math.random() < .55 ? 'med' : 'gren', n.pos.x + .8, n.pos.z, n.roof ? n.pos.y : undefined); }
     if (byPlayer) { player.kills++; feed((head ? 'طلقة رأس: ' : 'قتلت ') + n.name); }
+    if (n.boss) { feed('سقط قائد المرتزقة!'); say('سقط القائد! الله أكبر'); }
     if (n.truck) { const t = n.truck; t.gunner = null; n.truck = null; if (!t.wrecked) { t.team = 'free'; feed('سيارة رشاش صارت فاضية، استولِ عليها!'); } n.pos.x += 1.5; n.pos.y = hAt(n.pos.x, n.pos.z); }
     checkWin();
   }
@@ -2918,6 +2972,7 @@ function updateNpc(n, dt) {
     return;
   }
   if (n.truck) { n.pos.copy(truckMount(n.truck, _v)); n.pos.y -= 1.0; }
+  if (n.boss && n.onCar && !n.onCar.wrecked) { n.pos.set(0, n.onCar.top, -.4).applyMatrix4(n.onCar.g.matrixWorld); }
   else if (!n.roof) n.pos.y = hAt(n.pos.x, n.pos.z);
   n.think -= dt; n.react -= dt; n.fireCd -= dt;
   if (n.think <= 0) {
@@ -3053,7 +3108,8 @@ function updateTruck(t, dt) {
     const want = Math.atan2(Math.sin(player.yaw + PI - t.yaw), Math.cos(player.yaw + PI - t.yaw));
     t.aimYaw = want; t.aimPitch = -player.pitch;
     if (input.fire && t.fireCd <= 0 && t.heat < 1) { heavyFire(t, true); t.fireCd = 60 / (t.kind === 'zu' ? 330 : HEAVY.rpm); t.heat += .028; if (t.heat >= 1) { t.heat = 1.6; say('الرشاش حامي! انتظر'); } }
-  } else if (t.drive && t.team === 'enemy' && t.gunner && t.gunner.alive) aiDrive(t, dt);
+  } else if (t.boss && !t.wrecked) bossDrive(t, dt);
+  else if (t.drive && t.team === 'enemy' && t.gunner && t.gunner.alive) aiDrive(t, dt);
   else if (Math.abs(t.speed) > .05) { t.speed *= 1 - dt * 1.6; moveVehicle(t, dt); }
   t.fireCd -= dt;
   placeTruck(t, dt);
@@ -3320,7 +3376,7 @@ function endGame(win) {
   rotor(false); canvas.style.filter = '';
 }
 function startGame() {
-  audioInit(); loadClips(); loadSnd(); startZamil();
+  audioInit(); loadClips(); loadSnd(); startZamil(); suvReady.then(spawnBoss);
   try { if (window.speechSynthesis) { pickVoice(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
   $('menu').classList.add('hide'); $('end').classList.add('hide'); $('pause').classList.add('hide');
   $('hud').classList.remove('hide');
