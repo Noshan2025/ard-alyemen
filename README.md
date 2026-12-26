@@ -17,3 +17,8 @@
 - RPG-7: "RPG 7 ( Free Model )" by javadbayat (https://sketchfab.com/javadbayat), licensed under CC BY 4.0. Changes: cut-off normal map dropped, textures downsized.
 - M72 LAW: "LAW Light Anti-Tank weapon M72" by Vziuh (https://sketchfab.com/Vziuh), licensed under CC BY 4.0. Changes: closed copy removed, converted to metal/rough, textures downsized.
 - Attack helicopter: "Boeing AH-64D Apache Combat Helicopter" by Muhamad Mirza Arrafi (https://sketchfab.com/3d-models/boeing-ah-64d-apache-combat-helicopter-c3b58008c46b45048fdd7dd283a3c8c8), licensed under CC BY 4.0. Changes: main and tail rotors split out to spin, cut-off specular map dropped, textures downsized.
+- .50 cal sniper: "Palestinian Ghoul Sniper" by Ahmad Qasem (https://sketchfab.com/ahmadqasem), licensed under CC BY 4.0. Changes: textures downsized.
+- Missile launchers: "Iskander-M (low-poly)" by Inmate (https://sketchfab.com/Inmate3108), licensed under CC BY 4.0. Changes: second vehicle removed, textures downsized.
+- Suicide drones: "FPV-dron_NonStop" by Viktor_ (https://sketchfab.com/Viktor.Zhuravlev), licensed under CC BY 4.0. Changes: mesh simplified, textures downsized.
+- Squad soldiers: "BPRE Rifleman" by Kihan_lee (https://sketchfab.com/dlrlgks1013), licensed under CC BY 4.0. Changes: mesh simplified, posed with a rifle in code, shirt and trousers recoloured.
+- SkeletonUtils.js from three.js r170 (MIT).

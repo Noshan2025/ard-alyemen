@@ -1329,6 +1329,7 @@ function explode(p, radius, dmg, byPlayer, bld) {
   }
   for (const v of trucks) { const d = v.pos.distanceTo(p); if (d < radius + 1.5 && !v.wrecked) hurtTruck(v, dmg * 1.4 * (1 - d / (radius + 1.5)), byPlayer); }
   for (const t of trees) if (Math.hypot(t.x - p.x, t.z - p.z) < radius + 2.5) igniteTree(t);
+  for (const dr of [...drones]) if (!dr.dead && dr.pos.distanceTo(p) < radius + 1 && dr.pos.distanceTo(p) > .3) downDrone(dr, byPlayer);
   const d = player.pos.distanceTo(p);
   if (d < radius && player.alive) hurtPlayer(dmg * .55 * (1 - d / radius));
 }
@@ -1533,7 +1534,63 @@ const SKIN = [0x8a5a3c, 0x7a4e33, 0x9a6845, 0x6b432b, 0xa0714d], BEARD = [0x1a14
 const THOBE = [0xe9e4d8, 0xd8d0bf, 0xcfc8b8], JACKET = [0x3b3c3f, 0x2d2a28, 0x4a4239, 0x34383d, 0x5a5247];
 const SPH = new THREE.SphereGeometry(1, 12, 10), HELM = new THREE.SphereGeometry(1, 12, 8, 0, PI * 2, 0, PI * .55), CYL = new THREE.CylinderGeometry(1, 1, 1, 10);
 function blob(geo, m, sx, sy, sz, x, y, z, parent) { const o = new THREE.Mesh(geo, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
+// ---- our squad: "BPRE Rifleman" by Kihan_lee (sketchfab.com/dlrlgks1013), CC BY 4.0; mesh simplified, posed with a rifle,
+// shirt and trousers recoloured per soldier ----
+const OUTFITS = [[0x5b6142, 0x8c7b55], [0x9b8462, 0x535838], [0x44474b, 0xa08c64], [0x7d6f50, 0x3f432c]]; // [shirt, trousers]; 0 = the player
+let rifModel = null, SU = null; const rifMats = [];
+const rifReady = Promise.all([import('./lib/loaders/GLTFLoader.js'), import('./lib/utils/SkeletonUtils.js')]).then(([{ GLTFLoader }, su]) => new Promise(ok => new GLTFLoader().load('models/rif.glb', gl => {
+  SU = su; const root = gl.scene; let base = null;
+  root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; const m = o.material; m.transparent = false; m.alphaTest = .5; m.depthWrite = true; if (m.name === 'rifle_man') base = m; } });
+  if (base && base.map && base.map.image) {
+    const img = base.map.image, W = img.width, H = img.height, src = document.createElement('canvas'); src.width = W; src.height = H;
+    const sx = src.getContext('2d'); sx.drawImage(img, 0, 0); const px = sx.getImageData(0, 0, W, H);
+    for (const [shirt, pants] of OUTFITS) {
+      const c = document.createElement('canvas'); c.width = W; c.height = H; const cx = c.getContext('2d'), out = cx.createImageData(W, H), a = px.data, b = out.data;
+      const S = [shirt >> 16 & 255, shirt >> 8 & 255, shirt & 255], P = [pants >> 16 & 255, pants >> 8 & 255, pants & 255];
+      for (let i = 0; i < a.length; i += 4) {
+        const r = a[i], g = a[i + 1], bl = a[i + 2], L = (r + g + bl) / 3;
+        let t = null, k = 0;
+        if (r > 45 && r > g * 2 && r > bl * 1.8) { t = S; k = L / 58; }                    // red shirt
+        else if (bl > 35 && bl > r * 1.15 && bl > g * 1.05) { t = P; k = L / 62; }         // blue jeans
+        if (t) { b[i] = Math.min(255, t[0] * k); b[i + 1] = Math.min(255, t[1] * k); b[i + 2] = Math.min(255, t[2] * k); }
+        else { b[i] = r; b[i + 1] = g; b[i + 2] = bl; }
+        b[i + 3] = a[i + 3];
+      }
+      cx.putImageData(out, 0, 0);
+      const tex = new THREE.CanvasTexture(c); tex.flipY = base.map.flipY; tex.colorSpace = base.map.colorSpace; tex.anisotropy = 4;
+      const m = base.clone(); m.map = tex; rifMats.push(m);
+    }
+  }
+  const m = new THREE.Group(); m.add(root); m.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(m); root.scale.multiplyScalar(1.82 / (bb.max.y - bb.min.y));
+  rifModel = root; ok(true);
+}, undefined, () => ok(false)))).catch(() => false);
+const RIF_POSE = [['R_UpperArm', [0, 0, 1], 1.05], ['R_UpperArm', [1, 0, 0], -.35], ['R_UpperArm', [0, 1, 0], .1], ['R_Forearm', [1, 0, 0], -1.45], ['R_Forearm', [0, 1, 0], .15],
+  ['L_UpperArm', [0, 0, 1], -.95], ['L_UpperArm', [1, 0, 0], -.95], ['L_UpperArm', [0, 1, 0], -.25], ['L_Forearm', [0, 1, 0], -.55], ['L_Forearm', [1, 0, 0], -.45]];
+let rifCount = 0;
+function makeRifleman(outfit) {
+  const g = new THREE.Group(), m = SU.clone(rifModel); g.add(m); g.updateMatrixWorld(true);
+  const bones = {}; m.traverse(o => { if (o.isBone) bones[o.name.replace(/_\d+$/, '').replace(/^Bip001_/, '')] = o; if (o.isMesh && o.material.name === 'rifle_man' && rifMats[outfit]) o.material = rifMats[outfit]; });
+  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ax = new THREE.Vector3();
+  const rw = (b, axis, ang) => { b.getWorldQuaternion(qa); b.parent.getWorldQuaternion(qb); b.quaternion.copy(qb.invert().multiply(new THREE.Quaternion().setFromAxisAngle(ax.set(...axis), ang).multiply(qa))); b.updateMatrixWorld(true); };
+  for (const [n, a, v] of RIF_POSE) if (bones[n]) rw(bones[n], a, v);
+  // legs: swing about the body's side axis, expressed in each bone's own frame
+  const leg = n => { const b = bones[n]; if (!b) return null; const q = b.getWorldQuaternion(new THREE.Quaternion()).invert(); return { b, rest: b.quaternion.clone(), axis: new THREE.Vector3(1, 0, 0).applyQuaternion(q) }; };
+  const L = [leg('L_Thigh'), leg('R_Thigh')], K = [leg('L_Calf'), leg('R_Calf')];
+  const legs = [new THREE.Object3D(), new THREE.Object3D()], tq = new THREE.Quaternion();
+  const rig = { apply() { for (let i = 0; i < 2; i++) { const a = legs[i].rotation.x; if (L[i]) L[i].b.quaternion.copy(L[i].rest).multiply(tq.setFromAxisAngle(L[i].axis, a)); if (K[i]) K[i].b.quaternion.copy(K[i].rest).multiply(tq.setFromAxisAngle(K[i].axis, -Math.max(0, a) * .9)); } } };
+  // rifle held across the chest
+  const gun = new THREE.Group(); gun.position.set(-.07, 1.27, .36); g.add(gun);
+  const gm = mat(0x1d1b19), wood = mat(0x6b3a1e);
+  box(.06, .1, .45, gm, 0, 0, 0, gun); box(.025, .025, .38, gm, 0, .02, .4, gun); box(.06, .06, .2, wood, 0, -.01, .2, gun);
+  box(.05, .16, .07, gm, 0, -.11, .07, gun).rotation.x = -.35; box(.05, .1, .05, wood, 0, -.08, -.12, gun).rotation.x = .3;
+  box(.05, .09, .3, wood, 0, -.02, -.36, gun);
+  const muzzle = new THREE.Object3D(); muzzle.position.set(-.07, 1.29, .82); g.add(muzzle);
+  scene.add(g);
+  return { g, legs, muzzle, rig };
+}
 function makeChar(kind) {
+  if (kind === 'ally' && rifModel) return makeRifleman(1 + (rifCount++ % 3));
   const C = DRESS[kind], g = new THREE.Group(), pick = a => a[Math.random() * a.length | 0];
   const skin = mat(pick(SKIN)), beard = mat(pick(BEARD)), boot = mat(kind === 'smug' ? 0x3a2a1c : 0x241c15);
   const civil = kind === 'smug', jacket = civil ? mat(pick(JACKET)) : C.body, thobe = mat(pick(THOBE));
@@ -1695,7 +1752,7 @@ function makeTruck(color) {
   for (const sx of [-1, 1]) for (const [z, l, r] of [[1.2, 1.3, .1], [.1, 1.1, -.05], [-1.3, 1.6, 0]]) { const st = box(.02, .08, l, mat(0x8e2a1c), sx * 1.005, .98 + r * 2, z, g); st.rotation.x = r; }
   // the real Land Cruiser 79 model replaces the drawn body when it has loaded; the guns below stay the same
   // about a third of them are the old battered camo Hilux with a roll bar instead
-  const useHilux = hiluxModel && (!shasModel || Math.random() < .35);
+  const useHilux = hiluxModel && (!shasModel || Math.random() < .5);
   if (useHilux || shasModel) {
     for (const c of [...g.children]) g.remove(c);
     wheels.length = 0;
@@ -1704,9 +1761,24 @@ function makeTruck(color) {
     else m.traverse(o => { if (o.isMesh) { o.material = o.material.name === 'body' ? body : (M[o.material.name] || M._); o.castShadow = true; } });
     g.add(m);
   }
-  const kind = Math.random() < .4 ? 'zu' : 'dshk', gm = mat(0x23251f), olive = mat(0x5d6148);
+  const kr = Math.random(), kind = kr < .3 ? 'zu' : kr < .55 ? 'rkt' : 'dshk', gm = mat(0x23251f), olive = mat(0x5d6148);
   let turret, gun, mz;
-  if (kind === 'dshk') {
+  if (kind === 'rkt') {
+    // rocket technical: a 12-tube rocket pod on a pivot frame in the truck bed
+    box(.9, .5, .8, olive, 0, 1.35, -1.35, g); box(.16, .5, .16, gm, 0, 1.75, -1.35, g);
+    turret = new THREE.Group(); turret.position.set(0, 2.05, -1.35); g.add(turret);
+    box(.7, .08, .5, gm, 0, -.04, 0, turret);
+    gun = new THREE.Group(); gun.position.y = .38; turret.add(gun);
+    box(.92, .7, .12, olive, 0, 0, -.55, gun); box(.92, .7, .1, olive, 0, 0, .55, gun);
+    const tube = new THREE.CylinderGeometry(.085, .085, 1.4, 10), tm = mat(0x4b5038), hole = new THREE.MeshBasicMaterial({ color: 0x0b0b0a });
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+      const x = -.3 + c * .2, y = -.2 + r * .2;
+      const m = new THREE.Mesh(tube, tm); m.rotation.x = PI / 2; m.position.set(x, y, 0); gun.add(m);
+      const h = new THREE.Mesh(new THREE.CircleGeometry(.065, 10), hole); h.position.set(x, y, .705); gun.add(h);
+    }
+    box(.06, .5, .06, gm, -.52, -.3, -.2, gun);
+    mz = .75;
+  } else if (kind === 'dshk') {
     // 12.7 mm DShK on a tall pedestal: finned barrel, conical flash hider, spade grips, ammo box
     box(.14, 1.2, .14, gm, 0, 1.65, -1.25, g); box(.5, .06, .5, gm, 0, 1.08, -1.25, g);
     turret = new THREE.Group(); turret.position.set(0, 2.3, -1.25); g.add(turret);
@@ -1758,7 +1830,7 @@ function placeTruck(t, dt) {
 function hurtTruck(t, dmg, byPlayer) {
   if (t.wrecked) return;
   t.hp -= dmg; if (byPlayer) t.lastBy = true;
-  if (t.hp < 220 && !t.onFire) { t.onFire = true; if (t.team === 'enemy' || player.vehicle === t) say(player.vehicle === t ? 'السيارة تحترق! انزل بسرعة' : 'سيارة العدو تحترق'); }
+  if (t.hp < 220 && !t.onFire) { t.onFire = true; if (t.team === 'enemy' || player.vehicle === t) say(player.vehicle === t ? 'السيارة تحترق! انزل بسرعة' : t.launcher ? 'منصة العدو تحترق' : 'سيارة العدو تحترق'); }
   if (t.hp <= 0) {
     t.wrecked = true; t.hp = 0;
     t.g.traverse(o => { if (o.isMesh) o.material = mat(0x1c1915); });
@@ -1767,8 +1839,9 @@ function hurtTruck(t, dmg, byPlayer) {
     t.smoke = 20;
     if (t.gunner && t.gunner.alive) hurtNpc(t.gunner, 999, byPlayer);
     if (player.vehicle === t) { exitVehicle(); hurtPlayer(70); }
+    if (t.launcher && t.team === 'ally') { feed('العدو دمّر منصة صواريخنا!'); say('خسرنا منصة الصواريخ'); }
     if (t.team === 'enemy') {
-      feed(t.boss ? 'تفجّرت سيارة قائد المرتزقة!' : byPlayer ? 'دمّرت سيارة رشاش للعدو' : 'تدمير سيارة رشاش للعدو');
+      feed(t.launcher ? (byPlayer ? 'دمّرت منصة صواريخ العدو!' : 'تدمير منصة صواريخ العدو!') : t.boss ? 'تفجّرت سيارة قائد المرتزقة!' : byPlayer ? 'دمّرت سيارة رشاش للعدو' : 'تدمير سيارة رشاش للعدو');
       for (const n of npcs) if (n.team === 'enemy' && n.alive && !n.fled && !n.roof && !n.truck && n.pos.distanceTo(t.pos) < 30 && Math.random() < .45) startFlee(n);
     }
   }
@@ -2074,6 +2147,14 @@ for (const [file, set, rot, kind] of [['models/rpg.glb', m => rpgModel = m, 0, '
     const m = new THREE.Group(); m.add(r); m.updateMatrixWorld(true); set(m);
     if (player.weapons?.length && curW().def.kind === kind) buildViewModel(kind);
   })).catch(() => {});
+// .50 cal sniper: "Palestinian Ghoul Sniper" by Ahmad Qasem (sketchfab.com/ahmadqasem), CC BY 4.0; textures downsized
+let amrModel = null;
+import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/amr.glb', gl => {
+  const r = gl.scene; r.rotation.y = PI / 2;                     // barrel along +x in the model
+  r.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  amrModel = new THREE.Group(); amrModel.add(r); amrModel.updateMatrixWorld(true);
+  if (player.weapons?.length && curW().def.kind === 'amr') buildViewModel('amr');
+})).catch(() => {});
 let svdModel = null;
 import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/svd.glb', gl => {
   const r = gl.scene; r.rotation.y = -PI / 2;                    // barrel along -x in the model
@@ -2104,6 +2185,217 @@ const suvReady = import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => 
   suvModel = new THREE.Group(); suvModel.add(root); ok(true);
 }, undefined, () => ok(false)))).catch(() => false);
 let boss = null;
+// ---- ballistic missile launchers on both sides: "Iskander-M (low-poly)" by Inmate (sketchfab.com/Inmate3108), CC BY 4.0 ----
+let iskModel = null;
+const iskReady = import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/isk.glb', gl => {
+  const r = gl.scene; r.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const m = new THREE.Group(); m.add(r); m.updateMatrixWorld(true);
+  let bb = new THREE.Box3().setFromObject(m); const k = 13 / (bb.max.z - bb.min.z);
+  m.scale.setScalar(k); m.updateMatrixWorld(true); bb = new THREE.Box3().setFromObject(m);
+  r.position.set(-(bb.min.x + bb.max.x) / 2 / k, -bb.min.y / k, -(bb.min.z + bb.max.z) / 2 / k); m.updateMatrixWorld(true);
+  bb = new THREE.Box3().setFromObject(m);
+  r.traverse(o => { if (o.isMesh && new THREE.Box3().setFromObject(o).max.y > bb.max.y * .85) o.userData.missile = true; });
+  iskModel = m; ok(true);
+}, undefined, () => ok(false)))).catch(() => false);
+const launchers = [], missiles = [];
+function spawnLaunchers() {
+  if (!iskModel) return;
+  for (const s of missiles) scene.remove(s.m); missiles.length = 0;
+  launchers.length = 0;
+  const dir = new THREE.Vector2().subVectors(roadB, roadA).normalize();
+  const free = (x, z) => Math.abs(x) < PLAY - 15 && Math.abs(z) < PLAY - 15 && hAt(x, z) > seaY + .5
+    && !solids.some(o => x > o.x0 - 9 && x < o.x1 + 9 && z > o.z0 - 9 && z < o.z1 + 9)
+    && !trucks.some(o => Math.hypot(o.pos.x - x, o.pos.z - z) < 12)
+    && Math.abs(hAt(x + dir.x * 6, z + dir.y * 6) - hAt(x - dir.x * 6, z - dir.y * 6)) < 2.2 && Math.abs(hAt(x + dir.y * 3, z - dir.x * 3) - hAt(x - dir.y * 3, z + dir.x * 3)) < 1.4;
+  for (const [team, bx, bz, r0, r1] of [['enemy', village.x, village.z, 55, 90], ['ally', startPos.x, startPos.z, -24, -14]]) {
+    let x = null, z = null;
+    for (let i = 0; i < 400 && x === null; i++) {
+      const f = rnd(r0, r1) * (i < 200 ? 1 : 1.3), side = rnd(-1, 1) * (team === 'ally' ? 14 : 30) * (1 + i / 200);
+      const px = bx + dir.x * f + dir.y * side, pz = bz + dir.y * f - dir.x * side;
+      if (free(px, pz)) { x = px; z = pz; }
+    }
+    if (x === null) continue;
+    const g = iskModel.clone(true); scene.add(g);
+    const mis = []; g.traverse(o => { if (o.userData.missile) mis.push(o); });
+    const t = { g, wheels: [], turret: new THREE.Object3D(), gun: new THREE.Object3D(), muzzle: new THREE.Object3D(), pos: new THREE.Vector3(x, hAt(x, z), z),
+      yaw: Math.atan2(dir.x, dir.y) + (team === 'enemy' ? PI : 0) + rnd(-.3, .3), speed: 0, hp: 750, team, launcher: true, gunner: null, wrecked: false, heat: 0, fireCd: 0, aimYaw: 0, aimPitch: 0, fireT: 0,
+      box: [1.5, 3.4, 6.4], top: 3.4, mis, misT: rnd(22, 32), reloadT: 0, revealed: false };
+    trucks.push(t); launchers.push(t); placeTruck(t, 0); t.g.updateMatrixWorld(true);
+  }
+}
+function missileMesh() {
+  const g = new THREE.Group(), c = new THREE.MeshStandardMaterial({ color: 0x3c4434, roughness: .6, metalness: .3 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(.46, .46, 5.4, 12), c); body.rotation.x = PI / 2; g.add(body);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(.46, 1.8, 12), c); nose.rotation.x = PI / 2; nose.position.z = 3.6; g.add(nose);
+  for (let k = 0; k < 4; k++) { const f = box(.06, 1.1, 1.1, c, 0, 0, -2.4, g); f.rotation.z = k * PI / 2; f.position.set(Math.sin(k * PI / 2) * .7, Math.cos(k * PI / 2) * .7, -2.3); }
+  const fl = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffb04a, blending: THREE.AdditiveBlending, depthWrite: false })); fl.scale.set(2.6, 2.6, 1); fl.position.z = -3.3; g.add(fl);
+  scene.add(g); return g;
+}
+function launchMissile(L, T, byPlayer) {
+  const S = new THREE.Vector3(0, 9.5, -5.2).applyMatrix4(L.g.matrixWorld);
+  const hid = L.mis.find(m => m.visible); if (hid) hid.visible = false;
+  if (!L.mis.some(m => m.visible)) L.reloadT = 30;
+  const dist = Math.hypot(T.x - S.x, T.z - S.z), H = clamp(dist * .38, 90, 240), ft = clamp(dist / 60, 6, 12);
+  const m = missileMesh(); m.position.copy(S);
+  missiles.push({ m, S: S.clone(), T: T.clone(), H, ft, t: 0, byPlayer, team: L.team });
+  for (let i = 0; i < 22; i++) puff(_v.copy(S).add(new THREE.Vector3(rnd(-3, 3), rnd(-8, 0), rnd(-3, 3))), { color: i % 3 ? 0xd9d0c2 : 0xb7ab98, size: rnd(2.5, 4.5), life: rnd(2.5, 4.5), grow: 3, op: .6, vel: new THREE.Vector3(rnd(-2, 2), rnd(0, 3), rnd(-2, 2)) });
+  for (let i = 0; i < 8; i++) puff(_v.copy(S).add(new THREE.Vector3(rnd(-1, 1), rnd(-4, 0), rnd(-1, 1))), { color: 0xffa040, size: rnd(1.5, 3), life: .5, add: true });
+  const pd = camera.position.distanceTo(S); sfx('boom', pd, 1.5); setTimeout(() => sfx('jet', pd, .8), 200); shake = Math.max(shake, clamp(1 - pd / 120, 0, .6));
+}
+function updateMissiles(dt) {
+  for (let i = missiles.length - 1; i >= 0; i--) {
+    const s = missiles[i]; s.t += dt; const u = Math.min(1, s.t / s.ft);
+    const p = new THREE.Vector3().lerpVectors(s.S, s.T, u); p.y += s.H * 4 * u * (1 - u);
+    if (p.distanceToSquared(s.m.position) > 1e-6) s.m.lookAt(p);
+    s.m.position.copy(p);
+    if (Math.random() < dt * 45) puff(_v.copy(p), { color: 0xd6cdbf, size: rnd(1.4, 2.4), life: rnd(2, 3.5), grow: 2.4, op: .45 });
+    if (!s.byPlayer && s.ft - s.t < 5 && Math.random() < dt * 10) puff(_v.copy(s.T).add(new THREE.Vector3(rnd(-.4, .4), .5, rnd(-.4, .4))), { color: 0xd8342a, size: 2, life: 2.5, grow: 3, op: .75, vel: new THREE.Vector3(rnd(-.4, .4), 2.2, rnd(-.4, .4)) });
+    if (!s.byPlayer && !s.warn2 && s.ft - s.t < 3) { s.warn2 = true; if (player.pos.distanceTo(s.T) < 30) say('الصاروخ سيسقط عندك! ابتعد الآن'); }
+    if (u >= 1) { explode(s.T.clone().setY(hAt(s.T.x, s.T.z) + .5), 15, 300, s.byPlayer, true); scene.remove(s.m); missiles.splice(i, 1); }
+  }
+}
+function updateLaunchers(dt) {
+  if (player.misCd > 0) player.misCd -= dt;
+  const P = player.vehicle ? player.vehicle.pos : player.pos;
+  for (const L of launchers) {
+    if (L.wrecked) continue;
+    if (L.reloadT > 0 && (L.reloadT -= dt) <= 0) for (const m of L.mis) m.visible = true;
+    if (L.team !== 'enemy') continue;
+    const d = Math.hypot(P.x - L.pos.x, P.z - L.pos.z);
+    if (d > 650 || d < 50 || !L.mis.some(m => m.visible)) continue;
+    if ((L.misT -= dt) > 0) continue;
+    L.misT = rnd(40, 55);
+    const ally = launchers.find(o => o.team === 'ally' && !o.wrecked);
+    const T = ally && Math.random() < .3 ? ally.pos.clone().add(new THREE.Vector3(rnd(-8, 8), 0, rnd(-8, 8))) : P.clone().add(new THREE.Vector3(rnd(-14, 14), 0, rnd(-14, 14)));
+    T.y = hAt(T.x, T.z);
+    launchMissile(L, T, false); L.revealed = true;
+    feed('⚠️ منصة العدو أطلقت صاروخًا باليستيًا! ابتعد عن الدخان الأحمر');
+    say('صاروخ قادم! ابتعد عن الدخان الأحمر');
+  }
+}
+// ---- FPV suicide drones: "FPV-dron_NonStop" by Viktor_ (sketchfab.com/Viktor.Zhuravlev), CC BY 4.0; mesh simplified ----
+let fpvModel = null;
+import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/fpv.glb', gl => {
+  const r = gl.scene; r.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const m = new THREE.Group(); m.add(r); m.updateMatrixWorld(true);
+  let bb = new THREE.Box3().setFromObject(m); const k = .9 / (bb.max.x - bb.min.x); m.scale.setScalar(k); m.updateMatrixWorld(true);
+  bb = new THREE.Box3().setFromObject(m); r.position.sub(bb.getCenter(new THREE.Vector3()).divideScalar(k));
+  fpvModel = m;
+})).catch(() => {});
+const drones = [];
+function makeDrone() {
+  let g;
+  if (fpvModel) g = fpvModel.clone(true);
+  else { g = new THREE.Group(); const dk = mat(0x1d1f1b); box(.55, .03, .06, dk, 0, 0, 0, g).rotation.y = PI / 4; box(.55, .03, .06, dk, 0, 0, 0, g).rotation.y = -PI / 4; box(.12, .1, .2, mat(0x2a6fb0), 0, .07, 0, g); }
+  const w = new THREE.Group(); w.add(g); scene.add(w); return w;
+}
+function spawnDrone(team, from, tgt) {
+  const g = makeDrone(); g.position.copy(from);
+  const d = { g, pos: g.position, vel: new THREE.Vector3(0, 2, 0), team, tgt, life: team === 'ally' ? 32 : 45, dead: false, buzz: 0 };
+  drones.push(d); return d;
+}
+function downDrone(d, byPlayer) {
+  if (d.dead) return; d.dead = true;
+  if (player.drone === d) endDrone();
+  scene.remove(d.g); drones.splice(drones.indexOf(d), 1);
+  explode(d.pos.clone(), 3.2, 60, byPlayer, false);
+  for (let i = 0; i < 6; i++) puff(_v.copy(d.pos), { color: 0x2a2622, size: rnd(.3, .6), life: rnd(1, 2), grow: 1.5, op: .8, vel: new THREE.Vector3(rnd(-3, 3), rnd(-4, 1), rnd(-3, 3)) });
+}
+function blowDrone(d) {                                  // reached its target: full warhead
+  if (d.dead) return; d.dead = true;
+  if (player.drone === d) endDrone();
+  scene.remove(d.g); drones.splice(drones.indexOf(d), 1);
+  explode(d.pos.clone(), d.team === 'ally' ? 6.5 : 5, d.team === 'ally' ? 320 : 150, d.team === 'ally', true);
+}
+// a shot along o + d*t (t < maxT) that passes a drone brings it down
+function shootDrones(o, d, maxT, byPlayer) {
+  for (const dr of drones) {
+    if (dr === player.drone) continue;
+    _b.copy(dr.pos).sub(o); const t = _b.dot(d); if (t < 0 || t > maxT) continue;
+    if (_b.addScaledVector(d, -t).length() < .75) { downDrone(dr, byPlayer); if (byPlayer && dr.team === 'enemy') { feed('أسقطت درون العدو في الجو!'); crossHitT = .12; } return true; }
+  }
+  return false;
+}
+function endDrone() {
+  const d = player.drone; if (!d) return;
+  player.drone = null; canvas.style.filter = ''; $('dronehud')?.classList.add('hide');
+  camera.position.set(player.pos.x, player.pos.y + 1.62, player.pos.z);
+  if (d.homeYaw != null) { player.yaw = d.homeYaw; player.pitch = d.homePitch; }
+}
+function callDrone() {
+  $('air').classList.add('hide');
+  if (player.drone) return;
+  if (player.vehicle) return say('انزل من السيارة أولًا');
+  if (player.droneCd > 0) return say('الدرون جاهز بعد ' + Math.ceil(player.droneCd) + ' ثانية');
+  const f = camDir(new THREE.Vector3());
+  const d = spawnDrone('ally', eyePos(new THREE.Vector3()).addScaledVector(f, 1.2).add(new THREE.Vector3(0, .6, 0)), null);
+  d.vel.copy(f).multiplyScalar(8); d.homeYaw = player.yaw; d.homePitch = player.pitch;
+  player.drone = d; player.droneCd = 35; player.ads = false; d.g.visible = false;
+  if (!$('dronehud')) { const e = document.createElement('div'); e.id = 'dronehud'; e.style.cssText = 'position:absolute;left:50%;top:70px;transform:translateX(-50%);color:#9dff8a;font-weight:800;font-size:15px;text-shadow:0 1px 3px #000;pointer-events:none;z-index:5'; $('hud').appendChild(e); }
+  $('dronehud').classList.remove('hide');
+  say(isTouch ? 'أنت تقود الدرون: وجّهه بالسحب، وزر الإطلاق للتفجير' : 'أنت تقود الدرون: وجّهه بالفأرة، والنقر للتفجير');
+}
+function updateDrones(dt) {
+  if (player.droneCd > 0) player.droneCd -= dt;
+  // the enemy sends a suicide drone now and then while their side still fights
+  if ((player.edT = (player.edT ?? rnd(30, 45)) - dt) <= 0) {
+    player.edT = rnd(28, 45);
+    const P = player.vehicle ? player.vehicle.pos : player.pos;
+    if (npcs.some(n => n.team === 'enemy' && n.alive) && Math.hypot(P.x - village.x, P.z - village.z) < 420 && drones.filter(d => d.team === 'enemy').length < 2) {
+      const dir = new THREE.Vector2().subVectors(roadB, roadA).normalize(), side = rnd(-40, 40), f = rnd(40, 80);
+      const x = village.x + dir.x * f + dir.y * side, z = village.z + dir.y * f - dir.x * side;
+      const allies = npcs.filter(n => n.team === 'ally' && n.alive);
+      const tgt = Math.random() < .7 || !allies.length ? player : allies[Math.random() * allies.length | 0];
+      spawnDrone('enemy', new THREE.Vector3(x, hAt(x, z) + 30, z), tgt);
+      feed('⚠️ درون انتحاري للعدو يقترب! صوّب عليه وأسقطه'); say('درون قادم! أسقطه');
+    }
+  }
+  for (let i = drones.length - 1; i >= 0; i--) {
+    const d = drones[i]; d.life -= dt;
+    const gy = hAt(d.pos.x, d.pos.z);
+    if (d === player.drone) {
+      const f = camDir(_d), sp = clamp(24 - input.my * 10, 12, 34);
+      d.vel.lerp(f.multiplyScalar(sp), Math.min(1, dt * 4));
+      $('dronehud').textContent = 'درون · البطارية ' + Math.max(0, Math.ceil(d.life)) + ' · ' + Math.round(d.pos.y - gy) + ' م';
+      if (!player.alive) { endDrone(); }
+    } else if (d.team === 'enemy') {
+      if (d.tgt !== player && !(d.tgt && d.tgt.alive)) d.tgt = player;
+      const aim = tgtPos(d.tgt, _b), hd = Math.hypot(aim.x - d.pos.x, aim.z - d.pos.z);
+      if (hd > 22) aim.y = Math.max(aim.y, gy) + 12;
+      const want = aim.sub(d.pos).normalize().multiplyScalar(hd > 22 ? 21 : 25);
+      d.vel.lerp(want, Math.min(1, dt * 2.2));
+      if ((d.buzz -= dt) <= 0) { d.buzz = .5; const dd = camera.position.distanceTo(d.pos); if (dd < 90) sfx('gun', dd, .25, [2200, .45, .15]); }
+      // allies near the drone try to shoot it down
+      for (const n of npcs) if (n.team === 'ally' && n.alive && n.pos.distanceTo(d.pos) < 45 && Math.random() < dt * .12) { tracer(_a.set(n.pos.x, n.pos.y + 1.4, n.pos.z), d.pos, .02); downDrone(d, false); feed(n.name + ' أسقط درون العدو'); break; }
+      if (d.dead) continue;
+    } else {                                              // our drone whose pilot let go: keep flying straight
+    }
+    d.pos.addScaledVector(d.vel, dt);
+    if (d.vel.lengthSq() > .01) { d.g.rotation.order = 'YXZ'; d.g.rotation.set(-clamp(d.vel.y / 30, -.6, .6) - .25, Math.atan2(d.vel.x, d.vel.z), 0); }
+    // impact: ground, buildings, vehicles, people (our drone hits enemies; theirs hits us)
+    let hit = d.pos.y < gy + .35 || d.life <= 0 || Math.abs(d.pos.x) > PLAY || Math.abs(d.pos.z) > PLAY;
+    if (!hit) for (const o of solids) if (d.pos.x > o.x0 && d.pos.x < o.x1 && d.pos.z > o.z0 && d.pos.z < o.z1 && d.pos.y < (o.y1 ?? 99)) { hit = true; break; }
+    if (!hit) for (const t of trucks) if (!t.wrecked && _v.copy(t.pos).setY(t.pos.y + 1.3).distanceTo(d.pos) < (t.launcher ? 4 : 2.6) && (d.team === 'ally' ? t.team === 'enemy' : t.team !== 'enemy')) { hit = true; break; }
+    if (!hit) for (const n of npcs) if (n.alive && (d.team === 'ally' ? n.team === 'enemy' : n.team === 'ally') && _v.set(n.pos.x, n.pos.y + 1, n.pos.z).distanceTo(d.pos) < 1.8) { hit = true; break; }
+    if (!hit && d.team === 'enemy' && _v.set(player.pos.x, player.pos.y + 1, player.pos.z).distanceTo(d.pos) < 1.9) hit = true;
+    if (hit) blowDrone(d);
+  }
+}
+function callMissile() {
+  $('air').classList.add('hide');
+  const L = launchers.find(o => o.team === 'ally' && !o.wrecked);
+  if (!L) return say(launchers.length ? 'منصة صواريخنا مدمّرة' : 'لا توجد منصة صواريخ في هذه المرحلة');
+  if (player.misCd > 0) return say('الصاروخ جاهز بعد ' + Math.ceil(player.misCd) + ' ثانية');
+  if (!L.mis.some(m => m.visible)) return say('المنصة تعيد التذخير');
+  const E = launchers.find(o => o.team === 'enemy' && !o.wrecked);
+  let T = aimGround();
+  if (E && E.revealed && (!T || T.distanceTo(E.pos) < 60)) T = E.pos.clone();
+  if (!T) return say(E ? 'صوّب على الأرض لتحديد الهدف، أو انتظر حتى تكشف منصة العدو' : 'صوّب على الأرض لتحديد الهدف');
+  if (T.distanceTo(player.pos) < 30) return say('الهدف قريب جدًا منك!');
+  T.add(new THREE.Vector3(rnd(-3, 3), 0, rnd(-3, 3))); T.y = hAt(T.x, T.z);
+  launchMissile(L, T, true); player.misCd = 40;
+  say(E && T.distanceTo(E.pos) < 12 ? 'أُطلق الصاروخ على منصة العدو' : 'أُطلق الصاروخ');
+}
 function spawnBoss() {
   if (!suvModel || boss) return;
   let x = village.x, z = village.z;
@@ -2402,7 +2694,7 @@ function spawnStreet() {
 const player = {
   pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, hp: 100, alive: true, onGround: true,
   w: 0, weapons: [], ads: false, adsK: 0, fireCd: 0, reloading: 0, hurtT: 0, vehicle: null, crouch: false,
-  shots: 0, hits: 0, kills: 0, airCd: 0, sqMode: 0, reviveT: 0, gren: 4, med: 2, healT: 0, lastShot: -99, voiceCd: 0, fleeCd: 0
+  shots: 0, hits: 0, kills: 0, airCd: 0, misCd: 0, droneCd: 0, sqMode: 0, reviveT: 0, gren: 4, med: 2, healT: 0, lastShot: -99, voiceCd: 0, fleeCd: 0
 };
 // ---- grenades, first-aid kits and supply pickups ----
 const crossTex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#2f6b3a'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(25, 12, 14, 40); g.fillRect(12, 25, 40, 14); g.strokeStyle = '#1d4425'; g.lineWidth = 4; g.strokeRect(2, 2, 60, 60); });
@@ -2458,7 +2750,7 @@ const gunMat = {
   poly: new THREE.MeshStandardMaterial({ map: gunTex.poly, roughness: .7 }),
   tan: new THREE.MeshStandardMaterial({ map: gunTex.poly, color: 0xc9b089, roughness: .75 }),
   glove: new THREE.MeshStandardMaterial({ color: 0x2a2724, roughness: .85 }),
-  sleeve: new THREE.MeshStandardMaterial({ color: 0x8c7a56, roughness: .95 }),
+  sleeve: new THREE.MeshStandardMaterial({ color: 0x5b6142, roughness: .95 }),
 };
 // pts are [u, v]: u forward toward the muzzle, v up; t = thickness across
 function gProf(g, pts, t, m, bev = .006) {
@@ -2538,7 +2830,7 @@ function fitGunModel(g, model, top, grow = 1) {
 function buildViewModel(kind) {
   if (vmGun) vm.remove(vmGun);
   const g = new THREE.Group(), dk = new THREE.MeshStandardMaterial({ color: 0x1f1e1c, roughness: .55, metalness: .5 }), wood = new THREE.MeshStandardMaterial({ color: 0x7a4a26, roughness: .7 }), tan = new THREE.MeshStandardMaterial({ color: 0x8f7b58, roughness: .8 });
-  const glove = new THREE.MeshStandardMaterial({ color: 0x2b2620, roughness: .9 }), sleeve = new THREE.MeshStandardMaterial({ color: 0xa8936a, roughness: .9 });
+  const glove = new THREE.MeshStandardMaterial({ color: 0x2b2620, roughness: .9 }), sleeve = new THREE.MeshStandardMaterial({ color: 0x5b6142, roughness: .9 });
   const B = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; };
   const C = (r, l, m, x, y, z) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 10), m); c.rotation.x = PI / 2; c.position.set(x, y, z); g.add(c); return c; };
   let mz = -.75;
@@ -2568,6 +2860,7 @@ function buildViewModel(kind) {
     B(.03, .1, .04, dk, 0, -.08, .05);
     mz = -.3 - long - .02;
     if (kind === 'sn' && svdModel) mz = fitGunModel(g, svdModel, -.03, 1.25);
+    if (kind === 'amr' && amrModel) mz = fitGunModel(g, amrModel, -.04, 1.3);
     if (kind === 'pkm' && m60Model) mz = fitGunModel(g, m60Model, -.02, 1.3);
     if (kind === 'law' && lawModel) mz = fitGunModel(g, lawModel, -.07, 1.45);
   }
@@ -2600,7 +2893,9 @@ function spawnLevel() {
   for (const n of npcs) scene.remove(n.g);
   npcs.length = 0;
   for (const t of trucks) scene.remove(t.g);
-  trucks.length = 0;
+  trucks.length = 0; boss = null; launchers.length = 0;
+  if (player.drone) endDrone(); for (const d of drones) scene.remove(d.g); drones.length = 0; player.edT = rnd(30, 45);
+  for (const s of missiles) scene.remove(s.m); missiles.length = 0;
   for (const p of projectiles) scene.remove(p.m);
   projectiles.length = 0;
   for (const a of aircraft) scene.remove(a.g);
@@ -2612,7 +2907,7 @@ function spawnLevel() {
   const dir = new THREE.Vector2().subVectors(roadB, roadA).normalize();
   player.pos.copy(startPos); player.pos.y = hAt(startPos.x, startPos.z);
   player.yaw = Math.atan2(-dir.x, -dir.y); player.pitch = 0;
-  Object.assign(player, { hp: 100, alive: true, vehicle: null, airCd: 0, shots: 0, hits: 0, kills: 0, sqMode: 0, ads: false, reloading: 0, fireCd: 0, gren: 4, med: 2, healT: 0, lastShot: -99, voiceCd: 0, fleeCd: 0 });
+  Object.assign(player, { hp: 100, alive: true, vehicle: null, airCd: 0, misCd: 0, droneCd: 0, shots: 0, hits: 0, kills: 0, sqMode: 0, ads: false, reloading: 0, fireCd: 0, gren: 4, med: 2, healT: 0, lastShot: -99, voiceCd: 0, fleeCd: 0 });
   $('bQ').innerHTML = 'الفرقة<br>لحاق';
   player.weapons = loadout.map(k => ({ def: WEAPONS[k], mag: WEAPONS[k].mag, res: Infinity }));
   setWeapon(0);
@@ -2748,6 +3043,7 @@ function eyePos(out) { return out.copy(camera.position); }
 function camDir(out) { return camera.getWorldDirection(out); }
 let crossHitT = 0;
 function playerFire() {
+  if (player.drone) { const d = player.drone; blowDrone(d); return; }
   duckZamil(); battleAmb(true);
   const w = curW(), def = w.def;
   if (player.reloading > 0 || player.fireCd > 0) return;
@@ -2773,6 +3069,7 @@ function playerFire() {
       const h = castRay(o, d, def.range, 'ally');
       const hp = o.clone().addScaledVector(d, h.t);
       if (p < 2) tracer(mzw, hp, .025);
+      if (shootDrones(o, d, Math.min(h.t, def.range), true)) { anyHit = true; continue; }
       if (h.kind === 'npc') { hurtNpc(h.obj, def.dmg * (h.head ? 2.6 : 1) * (h.obj.kind === 'merc' && !h.head ? .9 : 1), true, h.head, player.pos); blood(hp); anyHit = true; }
       else if (h.kind === 'truck') { hurtTruck(h.obj, def.truck || def.dmg * (def.kind === 'pkm' ? .45 : .3), true); puff(hp, { color: 0xffe0a0, size: .3, life: .08, add: true }); }
       else if (h.kind === 'tree') { heatTree(h.obj, def.dmg); puff(hp, { color: 0x5c6a32, size: .4, life: .4, grow: 1.5, op: .9, vel: new THREE.Vector3(0, -1, 0) }); }
@@ -2800,10 +3097,12 @@ function heavyFire(t, byPlayer) {
   const mp = t.muzzle.getWorldPosition(new THREE.Vector3());
   const d = new THREE.Vector3(0, 0, 1).applyQuaternion(t.gun.getWorldQuaternion(_q));
   if (byPlayer) camDir(d);
+  if (t.kind === 'rkt') return truckRocket(t, mp, d, byPlayer);
   d.add(new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(HEAVY.spread)).normalize();
   const o = byPlayer ? camera.position.clone() : mp.clone();
   const h = castRay(o, d, HEAVY.range, byPlayer ? 'ally' : 'enemy');
   const hp = o.clone().addScaledVector(d, h.t);
+  if (byPlayer) shootDrones(o, d, Math.min(h.t, HEAVY.range), true);
   const zu = t.kind === 'zu';
   // glowing red tracer; the 23 mm leaves a thick burning streak and a second faint glow around it
   tracer(mp, hp, zu ? .16 : .08, 0xff3010, zu ? .12 : .08); if (zu) tracer(mp, hp, .4, 0x801008, .1);
@@ -2825,6 +3124,17 @@ function heavyFire(t, byPlayer) {
   if (byPlayer) { shake = Math.max(shake, .12); alertNear(t.pos, 140); player.shots++; }
 }
 
+// rocket technical: one rocket from the pod (a small scatter; salvos come from repeated shots)
+function truckRocket(t, mp, d, byPlayer) {
+  t.tube = ((t.tube || 0) + 1) % 12;
+  mp.add(new THREE.Vector3(-.3 + (t.tube % 4) * .2, -.2 + (t.tube / 4 | 0) * .2, 0).applyQuaternion(t.gun.getWorldQuaternion(_q)));
+  d = d.clone().add(new THREE.Vector3(rnd(-1, 1), rnd(-.4, 1), rnd(-1, 1)).multiplyScalar(byPlayer ? .012 : .035)).normalize();
+  const pr = fireRocket(mp, d, byPlayer, 70, 170, 5.5); pr.owner = t; pr.grav = 2.2;
+  for (let i = 0; i < 5; i++) puff(_v.copy(mp).addScaledVector(d, -1.2 - i * .4), { color: 0xcfc4b2, size: rnd(.8, 1.5), life: rnd(.8, 1.6), grow: 2, op: .5 });
+  puff(mp, { color: 0xffa040, size: 1.2, life: .1, add: true });
+  sfx('gun', byPlayer ? 0 : camera.position.distanceTo(mp), 1.1, [560, .3, 1]);
+  if (byPlayer) { shake = Math.max(shake, .15); alertNear(t.pos, 200); player.shots++; }
+}
 // ================= PROJECTILES =================
 const projectiles = [];
 const rocketGeo = new THREE.CylinderGeometry(.05, .05, .6, 8); rocketGeo.rotateX(PI / 2);
@@ -2884,7 +3194,7 @@ function updateProjectiles(dt) {
     if (!hit) for (const s of solids) if (pos.x > s.x0 && pos.x < s.x1 && pos.z > s.z0 && pos.z < s.z1 && pos.y > s.y0 && pos.y < s.y1) { hit = true; break; }
     if (!hit && !p.bomb) {
       if (!(p.guided && p.tgt && p.tgt.wheels)) for (const n of npcs) if (n.alive && n.team === (p.byPlayer ? 'enemy' : 'ally') && _v.set(n.pos.x, n.pos.y + 1, n.pos.z).distanceTo(pos) < 1.1) { hit = true; break; }
-      for (const t of trucks) if (!t.wrecked && t !== player.vehicle && _v.copy(t.pos).setY(t.pos.y + 1.1).distanceTo(pos) < 2.3) { hit = true; p.direct = t; break; }
+      for (const t of trucks) if (!t.wrecked && t !== player.vehicle && t !== p.owner && _v.copy(t.pos).setY(t.pos.y + 1.1).distanceTo(pos) < 2.3) { hit = true; p.direct = t; break; }
     }
     if (hit) {
       if (pos.y < hAt(pos.x, pos.z)) pos.copy(prev);
@@ -3004,7 +3314,7 @@ function aimGround() {
 }
 function callAir(type) {
   $('air').classList.add('hide');
-  if (player.airCd > 0) return;
+  if (player.airCd > 0) return say('الإسناد الجوي جاهز بعد ' + Math.ceil(player.airCd) + ' ثانية');
   const tgt = aimGround();
   if (!tgt) return say('صوّب على الأرض لتحديد الهدف');
   if (tgt.distanceTo(player.pos) < 25) return say('الهدف قريب جدًا منك!');
@@ -3165,15 +3475,18 @@ function updateNpc(n, dt) {
       n.yaw = yaw;
     } else turnTo(n, yaw, dt, 10);
     if (n.react <= 0 && n.fireCd <= 0 && !(n.flee > 0)) {
-      npcFire(n, !!n.truck);
-      if (--n.burst <= 0) { n.burst = n.truck ? 6 + (Math.random() * 5 | 0) : 2 + (Math.random() * 3 | 0); n.fireCd = n.team === 'ally' ? rnd(.6, 1.4) : rnd(1.8, 3.6); }
-      else n.fireCd = 60 / (n.truck ? HEAVY.rpm : n.rpm);
+      const rk = n.truck && n.truck.kind === 'rkt';
+      if (rk) { const tr = n.truck, mp = tr.muzzle.getWorldPosition(new THREE.Vector3()); tgtPos(n.target, _b); const dd = mp.distanceTo(_b);
+        const dir = _b.clone().sub(mp); dir.y += dd * dd * 1.1 / (2 * 70 * 70) * 2.2 / 1.1; truckRocket(tr, mp, dir.normalize(), false); }
+      else npcFire(n, !!n.truck);
+      if (--n.burst <= 0) { n.burst = rk ? 4 : n.truck ? 6 + (Math.random() * 5 | 0) : 2 + (Math.random() * 3 | 0); n.fireCd = rk ? rnd(5, 8) : n.team === 'ally' ? rnd(.6, 1.4) : rnd(1.8, 3.6); }
+      else n.fireCd = rk ? .35 : 60 / (n.truck ? HEAVY.rpm : n.rpm);
     }
   } else if (n.yawGoal != null && n.walk > 0) turnTo(n, n.yawGoal, dt, 6);
   // animate
   n.phase = (n.phase || 0) + dt * n.walk * 2.2;
   const sw = n.walk > 0 ? Math.sin(n.phase) * .6 : 0;
-  n.legs[0].rotation.x = sw; n.legs[1].rotation.x = -sw;
+  n.legs[0].rotation.x = sw; n.legs[1].rotation.x = -sw; if (n.rig) n.rig.apply();
   n.g.position.copy(n.pos); n.g.rotation.set(0, n.yaw, 0);
 }
 function allyMove(n, dt) {
@@ -3224,7 +3537,7 @@ function enemyMove(n, dt) {
 function nearestTruck() {
   let best = null, bd = 4.8;
   for (const t of trucks) {
-    if (t.wrecked || t.team === 'enemy' || t.civ) continue;
+    if (t.wrecked || t.team === 'enemy' || t.civ || t.launcher) continue;
     const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
     if (d < bd) { bd = d; best = t; }
   }
@@ -3232,7 +3545,7 @@ function nearestTruck() {
 }
 function enterVehicle(t) {
   player.vehicle = t; t.team = 'ally'; vm.visible = false; player.ads = false;
-  $('wn').textContent = t.kind === 'zu' ? 'معدل 23' : 'دوشكا 12.7'; $('heat').classList.remove('hide');
+  $('wn').textContent = t.kind === 'zu' ? 'معدل 23' : t.kind === 'rkt' ? 'راجمة صواريخ' : 'دوشكا 12.7'; $('heat').classList.remove('hide');
   say('أنت على الرشاش الثقيل. حرّك العصا للقيادة');
 }
 function exitVehicle() {
@@ -3271,7 +3584,7 @@ function updateTruck(t, dt) {
     // turret follows camera
     const want = Math.atan2(Math.sin(player.yaw + PI - t.yaw), Math.cos(player.yaw + PI - t.yaw));
     t.aimYaw = want; t.aimPitch = -player.pitch;
-    if (input.fire && t.fireCd <= 0 && t.heat < 1) { heavyFire(t, true); t.fireCd = 60 / (t.kind === 'zu' ? 330 : HEAVY.rpm); t.heat += .028; if (t.heat >= 1) { t.heat = 1.6; say('الرشاش حامي! انتظر'); } }
+    if (input.fire && t.fireCd <= 0 && t.heat < 1) { heavyFire(t, true); t.fireCd = 60 / (t.kind === 'zu' ? 330 : t.kind === 'rkt' ? 110 : HEAVY.rpm); t.heat += .028; if (t.heat >= 1) { t.heat = 1.6; say('الرشاش حامي! انتظر'); } }
   } else if (t.boss && !t.wrecked) bossDrive(t, dt);
   else if (t.drive && t.team === 'enemy' && t.gunner && t.gunner.alive) aiDrive(t, dt);
   else if (Math.abs(t.speed) > .05) { t.speed *= 1 - dt * 1.6; moveVehicle(t, dt); }
@@ -3332,9 +3645,11 @@ tbtn('bW', () => cycleWeapon());
 // tapping the weapon name / ammo box also switches weapon
 $('wn').parentElement.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); cycleWeapon(); }, { passive: false });
 tbtn('bE', () => toggleVehicle());
-tbtn('bS', () => { if (player.airCd > 0) say('الإسناد الجوي جاهز بعد ' + Math.ceil(player.airCd) + ' ثانية'); else $('air').classList.toggle('hide'); });
+tbtn('bS', () => { if (player.airCd > 0 && player.droneCd > 0 && !(launchers.some(o => o.team === 'ally' && !o.wrecked) && player.misCd <= 0)) say('الإسناد الجوي جاهز بعد ' + Math.ceil(player.airCd) + ' ثانية'); else $('air').classList.toggle('hide'); });
 tbtn('aH', () => callAir('heli'));
 tbtn('aJ', () => callAir('jet'));
+tbtn('aM', () => callMissile());
+tbtn('aD', () => callDrone());
 tbtn('bQ', () => cycleSquad());
 tbtn('bP', () => pauseGame());
 tbtn('bG', () => throwGrenade());
@@ -3365,8 +3680,10 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') jump();
   if (/^Digit[1-3]$/.test(e.code) && +e.code[5] <= player.weapons.length) setWeapon(+e.code[5] - 1);
   if (e.code === 'KeyE') toggleVehicle();
-  if (e.code === 'KeyF') { if (player.airCd > 0) say('الإسناد الجوي جاهز بعد ' + Math.ceil(player.airCd) + ' ثانية'); else $('air').classList.toggle('hide'); }
+  if (e.code === 'KeyF') { if (player.airCd > 0 && player.droneCd > 0 && !(launchers.some(o => o.team === 'ally' && !o.wrecked) && player.misCd <= 0)) say('الإسناد الجوي جاهز بعد ' + Math.ceil(player.airCd) + ' ثانية'); else $('air').classList.toggle('hide'); }
   if (e.code === 'KeyH') callAir('heli');
+  if (e.code === 'KeyM') callMissile();
+  if (e.code === 'KeyV') { if (player.drone) blowDrone(player.drone); else callDrone(); }
   if (e.code === 'KeyJ') callAir('jet');
   if (e.code === 'KeyQ') cycleSquad();
   if (e.code === 'KeyG') throwGrenade();
@@ -3437,7 +3754,7 @@ function updateHud(dt) {
   $('ch').classList.toggle('hit', crossHitT > 0); crossHitT -= dt;
   const sc = player.ads && curW().def.zoom && !player.vehicle && player.adsK > .9;
   $('scope').classList.toggle('hide', !sc); $('ch').style.opacity = sc ? 0 : (player.ads ? .5 : 1);
-  vm.visible = !sc && !player.vehicle && player.alive;
+  vm.visible = !sc && !player.vehicle && player.alive && !player.drone;
   const nt = !player.vehicle && nearestTruck();
   $('bE').classList.toggle('hide', !(player.vehicle || nt));
   $('bE').textContent = player.vehicle ? 'نزول' : 'ركوب'; $('bW').classList.toggle('hide', !!player.vehicle);
@@ -3540,7 +3857,7 @@ function endGame(win) {
   rotor(false); canvas.style.filter = '';
 }
 function startGame() {
-  audioInit(); loadClips(); loadSnd(); startZamil(); suvReady.then(spawnBoss);
+  audioInit(); loadClips(); loadSnd(); startZamil(); suvReady.then(spawnBoss); iskReady.then(spawnLaunchers);
   try { if (window.speechSynthesis) { pickVoice(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
   $('menu').classList.add('hide'); $('end').classList.add('hide'); $('pause').classList.add('hide');
   $('hud').classList.remove('hide');
@@ -3617,12 +3934,16 @@ function frame(now) {
     if (!touches.has('joy')) { const k = input.keys; input.mx = (k.KeyA || k.ArrowLeft ? -1 : 0) + (k.KeyD || k.ArrowRight ? 1 : 0); input.my = (k.KeyW || k.ArrowUp ? -1 : 0) + (k.KeyS || k.ArrowDown ? 1 : 0); }
     for (const t of trucks) updateTruck(t, dt);
     updateWavers(performance.now() / 1000);
+    const dIn = player.drone ? [input.mx, input.my] : null; if (dIn) { input.mx = 0; input.my = 0; }
     updatePlayer(dt);
+    if (dIn) { input.mx = dIn[0]; input.my = dIn[1]; }
+    updateDrones(dt);
+    if (player.drone) { camera.position.copy(player.drone.pos).add(_v.set(0, .25, 0)); canvas.style.filter = 'saturate(.35) contrast(1.15)'; }
     for (const n of npcs) updateNpc(n, dt);
     updateProjectiles(dt);
     updatePickups(dt);
     updateFires(dt);
-    updateAir(dt);
+    updateAir(dt); updateLaunchers(dt); updateMissiles(dt);
     updateHud(dt);
     if ((mmT += dt) > .1) { mmT = 0; drawMinimap(); }
   }
@@ -3651,7 +3972,7 @@ async function boot() {
   const reader = res.body.getReader(); const chunks = []; let got = 0;
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; bar.style.width = (total ? got / total * 100 : Math.min(95, got / 1600)) + '%'; $('lt').textContent = `جاري تحميل ${LV.load}… ${(got / 1024) | 0} ك.ب`; }
   const data = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
-  await Promise.race([Promise.all([shasReady, hiluxReady]), new Promise(r => setTimeout(r, 15000))]);
+  await Promise.race([Promise.all([shasReady, hiluxReady, rifReady]), new Promise(r => setTimeout(r, 15000))]);
   prepareTerrain(data);
   buildTerrain();
   checkpoint = buildVillage();
@@ -3662,7 +3983,7 @@ async function boot() {
   $('load').classList.add('hide');
   $('menu').classList.remove('hide');
   state = 'menu';
-  window.__game = { aircraft, makeJet, makeHeli, street, LV, village, roadA, roadB, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera, throwGrenade, useMed, collapseHouse, projectiles, pickups, speak, sites, seaY: () => seaY, explode, startFlee };
+  window.__game = { drones, spawnDrone, callDrone, blowDrone, aircraft, makeJet, makeHeli, launchers, missiles, launchMissile, callMissile, street, LV, village, roadA, roadB, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera, throwGrenade, useMed, collapseHouse, projectiles, pickups, speak, sites, seaY: () => seaY, explode, startFlee };
 }
 // keep the chosen loadout across page updates
 window.claude?.hot?.snapshot?.(() => ({ loadout }));
