@@ -1580,11 +1580,13 @@ const MERC_POSE = [['mixamorigRightArm', [0, 0, 1], 1.35], ['mixamorigRightArm',
   ['mixamorigLeftArm', [0, 0, 1], -1.25], ['mixamorigLeftArm', [1, 0, 0], -.95], ['mixamorigLeftArm', [0, 1, 0], -.25], ['mixamorigLeftForeArm', [0, 1, 0], -.55], ['mixamorigLeftForeArm', [1, 0, 0], -.45]];
 const RIG = {
   ally: { model: () => rifModel, pose: RIF_POSE, thigh: ['L_Thigh', 'R_Thigh'], calf: ['L_Calf', 'R_Calf'] },
+  smug: { model: () => mercModel, pose: MERC_POSE, thigh: ['mixamorigLeftUpLeg', 'mixamorigRightUpLeg'], calf: ['mixamorigLeftLeg', 'mixamorigRightLeg'], tint: 0x7f8f62 },
   merc: { model: () => mercModel, pose: MERC_POSE, thigh: ['mixamorigLeftUpLeg', 'mixamorigRightUpLeg'], calf: ['mixamorigLeftLeg', 'mixamorigRightLeg'] }
 };
 let rifCount = 0;
 function makeRifleman(outfit, kind = 'ally') {
   const R = RIG[kind], g = new THREE.Group(), m = SU.clone(R.model()); g.add(m); g.updateMatrixWorld(true);
+  if (R.tint) { R.mats = R.mats || {}; m.traverse(o => { if (o.isMesh && /^(Top|Bottom|Hat)mat/.test(o.material.name)) { const k = o.material.name; if (!R.mats[k]) { R.mats[k] = o.material.clone(); R.mats[k].color.setHex(R.tint); } o.material = R.mats[k]; } }); }
   const bones = {}; m.traverse(o => { if (o.isBone) bones[o.name.replace(/_\d+$/, '').replace(/^Bip001_/, '')] = o; if (o.isMesh && o.material.name === 'rifle_man' && rifMats[outfit]) o.material = rifMats[outfit]; });
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ax = new THREE.Vector3();
   const rw = (b, axis, ang) => { b.getWorldQuaternion(qa); b.parent.getWorldQuaternion(qb); b.quaternion.copy(qb.invert().multiply(new THREE.Quaternion().setFromAxisAngle(ax.set(...axis), ang).multiply(qa))); b.updateMatrixWorld(true); };
@@ -1607,6 +1609,7 @@ function makeRifleman(outfit, kind = 'ally') {
 function makeChar(kind) {
   if (kind === 'ally' && rifModel) return makeRifleman(1 + (rifCount++ % 3));
   if (kind === 'merc' && mercModel) return makeRifleman(-1, 'merc');
+  if (kind === 'smug' && mercModel) return makeRifleman(-1, 'smug');
   const C = DRESS[kind], g = new THREE.Group(), pick = a => a[Math.random() * a.length | 0];
   const skin = mat(pick(SKIN)), beard = mat(pick(BEARD)), boot = mat(kind === 'smug' ? 0x3a2a1c : 0x241c15);
   const civil = kind === 'smug', jacket = civil ? mat(pick(JACKET)) : C.body, thobe = mat(pick(THOBE));
