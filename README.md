@@ -22,3 +22,4 @@
 - Suicide drones: "FPV-dron_NonStop" by Viktor_ (https://sketchfab.com/Viktor.Zhuravlev), licensed under CC BY 4.0. Changes: mesh simplified, textures downsized.
 - Squad soldiers: "BPRE Rifleman" by Kihan_lee (https://sketchfab.com/dlrlgks1013), licensed under CC BY 4.0. Changes: mesh simplified, posed with a rifle in code, shirt and trousers recoloured.
 - SkeletonUtils.js from three.js r170 (MIT).
+- Mercenaries: "Soldier" by doctortex (https://sketchfab.com/doctortex), licensed under CC BY 4.0. Changes: mesh simplified, textures downsized, posed with a rifle in code.

@@ -1567,18 +1567,33 @@ const rifReady = Promise.all([import('./lib/loaders/GLTFLoader.js'), import('./l
 }, undefined, () => ok(false)))).catch(() => false);
 const RIF_POSE = [['R_UpperArm', [0, 0, 1], 1.05], ['R_UpperArm', [1, 0, 0], -.35], ['R_UpperArm', [0, 1, 0], .1], ['R_Forearm', [1, 0, 0], -1.45], ['R_Forearm', [0, 1, 0], .15],
   ['L_UpperArm', [0, 0, 1], -.95], ['L_UpperArm', [1, 0, 0], -.95], ['L_UpperArm', [0, 1, 0], -.25], ['L_Forearm', [0, 1, 0], -.55], ['L_Forearm', [1, 0, 0], -.45]];
+// mercenaries: "Soldier" by doctortex (sketchfab.com/doctortex), CC BY 4.0; mesh simplified, textures downsized, posed in code
+let mercModel = null;
+const mercReady = Promise.all([import('./lib/loaders/GLTFLoader.js'), import('./lib/utils/SkeletonUtils.js')]).then(([{ GLTFLoader }, su]) => new Promise(ok => new GLTFLoader().load('models/merc.glb', gl => {
+  SU = su; const root = gl.scene;
+  root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.material.transparent = false; o.material.depthWrite = true; } });
+  const m = new THREE.Group(); m.add(root); m.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(m); root.scale.multiplyScalar(1.82 / (bb.max.y - bb.min.y));
+  mercModel = root; ok(true);
+}, undefined, () => ok(false)))).catch(() => false);
+const MERC_POSE = [['mixamorigRightArm', [0, 0, 1], 1.35], ['mixamorigRightArm', [1, 0, 0], -.35], ['mixamorigRightArm', [0, 1, 0], .1], ['mixamorigRightForeArm', [1, 0, 0], -1.45], ['mixamorigRightForeArm', [0, 1, 0], .15],
+  ['mixamorigLeftArm', [0, 0, 1], -1.25], ['mixamorigLeftArm', [1, 0, 0], -.95], ['mixamorigLeftArm', [0, 1, 0], -.25], ['mixamorigLeftForeArm', [0, 1, 0], -.55], ['mixamorigLeftForeArm', [1, 0, 0], -.45]];
+const RIG = {
+  ally: { model: () => rifModel, pose: RIF_POSE, thigh: ['L_Thigh', 'R_Thigh'], calf: ['L_Calf', 'R_Calf'] },
+  merc: { model: () => mercModel, pose: MERC_POSE, thigh: ['mixamorigLeftUpLeg', 'mixamorigRightUpLeg'], calf: ['mixamorigLeftLeg', 'mixamorigRightLeg'] }
+};
 let rifCount = 0;
-function makeRifleman(outfit) {
-  const g = new THREE.Group(), m = SU.clone(rifModel); g.add(m); g.updateMatrixWorld(true);
+function makeRifleman(outfit, kind = 'ally') {
+  const R = RIG[kind], g = new THREE.Group(), m = SU.clone(R.model()); g.add(m); g.updateMatrixWorld(true);
   const bones = {}; m.traverse(o => { if (o.isBone) bones[o.name.replace(/_\d+$/, '').replace(/^Bip001_/, '')] = o; if (o.isMesh && o.material.name === 'rifle_man' && rifMats[outfit]) o.material = rifMats[outfit]; });
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ax = new THREE.Vector3();
   const rw = (b, axis, ang) => { b.getWorldQuaternion(qa); b.parent.getWorldQuaternion(qb); b.quaternion.copy(qb.invert().multiply(new THREE.Quaternion().setFromAxisAngle(ax.set(...axis), ang).multiply(qa))); b.updateMatrixWorld(true); };
-  for (const [n, a, v] of RIF_POSE) if (bones[n]) rw(bones[n], a, v);
+  for (const [n, a, v] of R.pose) if (bones[n]) rw(bones[n], a, v);
   // legs: swing about the body's side axis, expressed in each bone's own frame
   const leg = n => { const b = bones[n]; if (!b) return null; const q = b.getWorldQuaternion(new THREE.Quaternion()).invert(); return { b, rest: b.quaternion.clone(), axis: new THREE.Vector3(1, 0, 0).applyQuaternion(q) }; };
-  const L = [leg('L_Thigh'), leg('R_Thigh')], K = [leg('L_Calf'), leg('R_Calf')];
+  const L = R.thigh.map(leg), K = R.calf.map(leg);
   const legs = [new THREE.Object3D(), new THREE.Object3D()], tq = new THREE.Quaternion();
-  const rig = { apply() { for (let i = 0; i < 2; i++) { const a = legs[i].rotation.x; if (L[i]) L[i].b.quaternion.copy(L[i].rest).multiply(tq.setFromAxisAngle(L[i].axis, a)); if (K[i]) K[i].b.quaternion.copy(K[i].rest).multiply(tq.setFromAxisAngle(K[i].axis, -Math.max(0, a) * .9)); } } };
+  const rig = { apply() { for (let i = 0; i < 2; i++) { const a = legs[i].rotation.x; if (L[i]) L[i].b.quaternion.copy(L[i].rest).multiply(tq.setFromAxisAngle(L[i].axis, a)); if (K[i]) K[i].b.quaternion.copy(K[i].rest).multiply(tq.setFromAxisAngle(K[i].axis, Math.max(0, -a) * 1.1)); } } };
   // rifle held across the chest
   const gun = new THREE.Group(); gun.position.set(-.07, 1.27, .36); g.add(gun);
   const gm = mat(0x1d1b19), wood = mat(0x6b3a1e);
@@ -1591,6 +1606,7 @@ function makeRifleman(outfit) {
 }
 function makeChar(kind) {
   if (kind === 'ally' && rifModel) return makeRifleman(1 + (rifCount++ % 3));
+  if (kind === 'merc' && mercModel) return makeRifleman(-1, 'merc');
   const C = DRESS[kind], g = new THREE.Group(), pick = a => a[Math.random() * a.length | 0];
   const skin = mat(pick(SKIN)), beard = mat(pick(BEARD)), boot = mat(kind === 'smug' ? 0x3a2a1c : 0x241c15);
   const civil = kind === 'smug', jacket = civil ? mat(pick(JACKET)) : C.body, thobe = mat(pick(THOBE));
@@ -3972,7 +3988,7 @@ async function boot() {
   const reader = res.body.getReader(); const chunks = []; let got = 0;
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; bar.style.width = (total ? got / total * 100 : Math.min(95, got / 1600)) + '%'; $('lt').textContent = `جاري تحميل ${LV.load}… ${(got / 1024) | 0} ك.ب`; }
   const data = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
-  await Promise.race([Promise.all([shasReady, hiluxReady, rifReady]), new Promise(r => setTimeout(r, 15000))]);
+  await Promise.race([Promise.all([shasReady, hiluxReady, rifReady, mercReady]), new Promise(r => setTimeout(r, 15000))]);
   prepareTerrain(data);
   buildTerrain();
   checkpoint = buildVillage();
