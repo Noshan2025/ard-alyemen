@@ -1501,24 +1501,79 @@ const DRESS = {
   smug: { body: tm(plaidTex('#3c3a36', '#55524c', '#2a2826')), legs: tm(plaidTex('#2f4a6b', '#e6e1d6', '#151515')), vest: mat(0x2a2622), head: tm(plaidTex('#c9b48a', '#7a3a24', '#3c2a1a')), helmet: false, skirt: true },
   merc: { body: tm(camoTex(['#5b6142', '#3e432c', '#7b7a55', '#2d2f22'], 8)), vest: mat(0x6f6248), head: mat(0x4a5035), helmet: true },
 };
+// human figure: tapered legs and boots, hips, chest wider than the waist, shoulders, neck, a face with beard and eyes,
+// two-part arms holding a detailed rifle. Skin tone, beard and clothing colours vary per person.
+const SKIN = [0x8a5a3c, 0x7a4e33, 0x9a6845, 0x6b432b, 0xa0714d], BEARD = [0x1a1410, 0x241b14, 0x2e241c, 0x3a3a38];
+const THOBE = [0xe9e4d8, 0xd8d0bf, 0xcfc8b8], JACKET = [0x3b3c3f, 0x2d2a28, 0x4a4239, 0x34383d, 0x5a5247];
+const SPH = new THREE.SphereGeometry(1, 12, 10), HELM = new THREE.SphereGeometry(1, 12, 8, 0, PI * 2, 0, PI * .55), CYL = new THREE.CylinderGeometry(1, 1, 1, 10);
+function blob(geo, m, sx, sy, sz, x, y, z, parent) { const o = new THREE.Mesh(geo, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
 function makeChar(kind) {
-  const C = DRESS[kind], g = new THREE.Group();
+  const C = DRESS[kind], g = new THREE.Group(), pick = a => a[Math.random() * a.length | 0];
+  const skin = mat(pick(SKIN)), beard = mat(pick(BEARD)), boot = mat(kind === 'smug' ? 0x3a2a1c : 0x241c15);
+  const civil = kind === 'smug', jacket = civil ? mat(pick(JACKET)) : C.body, thobe = mat(pick(THOBE));
   const legs = [];
-  for (const sx of [-.13, .13]) {
-    const l = new THREE.Group(); l.position.set(sx, .9, 0); g.add(l);
-    box(.2, .86, .22, C.skirt ? mat(0x5a4532) : C.body, 0, -.43, 0, l); box(.22, .16, .3, mat(C.skirt ? 0x3a2a1c : 0x2a2017), 0, -.84, .04, l);
+  for (const sx of [-.12, .12]) {
+    const l = new THREE.Group(); l.position.set(sx, .92, 0); g.add(l);
+    if (civil) { blob(SPH, skin, .06, .05, .06, 0, -.86, .02, l); box(.12, .05, .26, mat(0x4a3424), 0, -.89, .05, l); } // bare ankles and sandals under the ma'awaz
+    else {
+      box(.19, .46, .21, C.body, 0, -.22, 0, l);            // thigh
+      box(.16, .42, .18, C.body, 0, -.62, .01, l);          // shin
+      box(.17, .14, .28, boot, 0, -.86, .05, l);            // boot
+      box(.18, .05, .3, mat(0x14100c), 0, -.93, .05, l);    // sole
+    }
     legs.push(l);
   }
-  if (C.skirt) { box(.52, .62, .34, C.legs, 0, .66, 0, g); box(.54, .1, .36, mat(0x3b2a1a), 0, .98, 0, g); const j = box(.07, .26, .05, mat(0xb08a3c), .02, .9, .2, g); j.rotation.z = .5; } // ma'awaz, belt and jambiya
-  box(.5, .62, .3, C.body, 0, 1.22, 0, g);
-  box(.56, .42, .36, C.vest, 0, 1.24, 0, g);
-  if (kind !== 'smug') for (const sx of [-.15, 0, .15]) box(.12, .14, .06, mat(kind === 'merc' ? 0x4e4836 : 0x5a5a3c), sx, 1.16, .2, g); // magazine pouches
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.13, 12, 10), mat(0x8a5a3c)); head.position.y = 1.63; head.castShadow = true; g.add(head);
-  if (C.helmet) { const hm = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 8, 0, PI * 2, 0, PI / 2), C.head); hm.position.y = 1.66; hm.castShadow = true; g.add(hm); box(.2, .05, .04, mat(0x1a1a1a), 0, 1.7, .13, g); }
-  else { const sh = new THREE.Mesh(new THREE.SphereGeometry(.155, 12, 8, 0, PI * 2, 0, PI * .62), C.head); sh.position.y = 1.64; sh.castShadow = true; g.add(sh); box(.24, .1, .1, C.head, 0, 1.56, .1, g); if (kind === 'ally') box(.1, .3, .05, C.head, -.1, 1.42, -.14, g); }
-  box(.13, .13, .5, C.body, .2, 1.36, .2, g).rotation.y = -.3;
-  box(.13, .13, .45, C.body, -.16, 1.33, .3, g).rotation.y = .5;
-  box(.07, .13, .85, mat(0x1d1b19), .06, 1.38, .52, g);
+  if (civil) {
+    // ma'awaz (wrap skirt) or thobe, belt with jambiya, tailored jacket on top
+    const skirtM = Math.random() < .5 ? C.legs : thobe;
+    const sk = new THREE.Mesh(new THREE.CylinderGeometry(.24, .29, .86, 12), skirtM); sk.position.y = .5; sk.castShadow = true; g.add(sk);
+    box(.48, .08, .3, mat(0x3b2a1a), 0, .96, 0, g);
+    const j = box(.07, .26, .05, mat(0xb08a3c), .03, .9, .19, g); j.rotation.z = .5;
+  } else box(.46, .22, .27, C.body, 0, .98, 0, g);          // hips
+  // torso: waist then broader chest, shoulders rounded
+  box(.42, .3, .25, civil ? thobe : C.body, 0, 1.18, 0, g);
+  box(.52, .3, .29, civil ? jacket : C.body, 0, 1.43, 0, g);
+  for (const sx of [-.27, .27]) blob(SPH, civil ? jacket : C.body, .1, .09, .12, sx, 1.53, 0, g);
+  if (civil) { box(.13, .5, .02, thobe, 0, 1.3, .15, g); for (const sx of [-.2, .2]) box(.05, .6, .3, jacket, sx, 1.3, 0, g); } // shirt front between the jacket lapels
+  else {
+    box(.55, .44, .33, C.vest, 0, 1.33, 0, g);               // plate carrier / chest rig
+    for (const sx of [-.16, 0, .16]) box(.12, .15, .06, mat(kind === 'merc' ? 0x4e4836 : 0x5a5a3c), sx, 1.22, .19, g); // magazine pouches
+    box(.4, .06, .05, mat(0x2a2a22), 0, 1.5, .17, g);
+  }
+  // neck and head
+  const nk = new THREE.Mesh(CYL, skin); nk.scale.set(.065, .12, .065); nk.position.y = 1.62; g.add(nk);
+  const hd = new THREE.Group(); hd.position.y = 1.76; g.add(hd);
+  blob(SPH, skin, .11, .135, .12, 0, 0, 0, hd);
+  blob(SPH, skin, .03, .045, .03, 0, -.01, .12, hd);                         // nose
+  for (const sx of [-.045, .045]) { box(.03, .012, .01, mat(0x0d0b0a), sx, .03, .113, hd); box(.05, .012, .01, beard, sx, .06, .112, hd); } // eyes, brows
+  for (const sx of [-.11, .11]) blob(SPH, skin, .02, .035, .025, sx, .005, 0, hd); // ears
+  if (Math.random() < .85) { blob(SPH, beard, .105, .08, .1, 0, -.075, .03, hd); box(.07, .014, .01, beard, 0, -.03, .118, hd); } // beard and moustache
+  if (C.helmet) {
+    blob(SPH, C.head, .135, .12, .145, 0, .02, -.005, hd).geometry = HELM;
+    box(.08, .05, .04, mat(0x1a1a1a), 0, .1, .135, hd);                        // NVG mount
+    for (const sx of [-.1, .1]) box(.012, .1, .02, mat(0x2a2a22), sx, -.04, .03, hd); // chin straps
+  } else {
+    // shemagh wrapped as a turban, loose tail over the shoulder
+    const wr = new THREE.Mesh(new THREE.TorusGeometry(.105, .045, 8, 16), C.head); wr.rotation.x = PI / 2; wr.position.y = .07; wr.castShadow = true; hd.add(wr);
+    blob(SPH, C.head, .11, .06, .115, 0, .1, 0, hd);
+    box(.09, .28, .04, C.head, -.09, -.17, -.1, hd).rotation.z = .15;
+  }
+  // arms in a firing grip: upper arm, forearm, hand
+  const arm = (sx, ry, rx, len2, hx, hz) => {
+    const sh = new THREE.Group(); sh.position.set(sx, 1.5, .02); sh.rotation.set(rx, ry, 0); g.add(sh);
+    const sleeve = civil ? jacket : C.body;
+    box(.12, .12, .3, sleeve, 0, 0, .15, sh);
+    const el = new THREE.Group(); el.position.set(0, 0, .3); el.rotation.y = -ry * 1.4; sh.add(el);
+    box(.1, .1, len2, sleeve, 0, 0, len2 / 2, el);
+    blob(SPH, skin, .05, .045, .06, 0, 0, len2 + .03, el);
+  };
+  arm(.25, -.35, .25, .26); arm(-.24, .5, .18, .3);
+  // rifle: receiver, barrel, curved magazine, stock, grip
+  const gun = new THREE.Group(); gun.position.set(.06, 1.38, .52); g.add(gun);
+  const gm = mat(0x1d1b19), wood = mat(0x6b3a1e);
+  box(.06, .1, .45, gm, 0, 0, 0, gun); box(.025, .025, .38, gm, 0, .02, .4, gun); box(.06, .06, .2, wood, 0, -.01, .2, gun);
+  box(.05, .16, .07, gm, 0, -.11, .07, gun).rotation.x = -.35; box(.05, .1, .05, wood, 0, -.08, -.12, gun).rotation.x = .3;
+  box(.05, .09, .3, wood, 0, -.02, -.36, gun);
   const muzzle = new THREE.Object3D(); muzzle.position.set(.06, 1.4, .98); g.add(muzzle);
   scene.add(g);
   return { g, legs, muzzle };
