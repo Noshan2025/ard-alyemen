@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { GLTFLoader } from './lib/loaders/GLTFLoader.js';
 
 {
 const $ = id => document.getElementById(id);
@@ -2013,7 +2012,8 @@ function spawnCar(c) {
 // ---- the mercenary commander's black SUV: he rides on the roof and runs when you close in ----
 // Land Cruiser 300 model: "2022-toyota-land-cruiser-300-vxr" by 007 (sketchfab.com/tangwang920), CC BY 4.0; interior, engine and badges removed, simplified
 let suvModel = null;
-const suvReady = new Promise(ok => new GLTFLoader().load('models/suv.glb', g => {
+// loaded on demand: where the loader or the model is unavailable the game simply runs without the SUV
+const suvReady = import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/suv.glb', g => {
   const root = g.scene, glass = new THREE.MeshStandardMaterial({ color: 0x0d1418, roughness: .05, metalness: .7 });
   const paint = new THREE.MeshStandardMaterial({ color: 0x101113, roughness: .28, metalness: .55 });
   root.traverse(o => {
@@ -2026,7 +2026,7 @@ const suvReady = new Promise(ok => new GLTFLoader().load('models/suv.glb', g => 
   const bb = new THREE.Box3().setFromObject(root), k = 4.98 / (bb.max.z - bb.min.z);
   root.scale.setScalar(k); root.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k);
   suvModel = new THREE.Group(); suvModel.add(root); ok(true);
-}, undefined, () => ok(false)));
+}, undefined, () => ok(false)))).catch(() => false);
 let boss = null;
 function spawnBoss() {
   if (!suvModel || boss) return;
