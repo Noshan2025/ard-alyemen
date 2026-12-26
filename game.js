@@ -47,6 +47,9 @@ const LEVELS = [
   { id: 'anan', name: 'برط العنان', on: true, file: 'anan.json', hs: .12, tree: 'acacia', treeN: 90, clearR: 60, flatR: 74, road: 210, cp: .35, inner: 12, innerR: 52, roofs: 6, street: 90, pal: 'anan', fog: 0xd6c6aa,
     title: 'طهّر العنان', done: 'تم تطهير العنان', go: 'تقدّم نحو بيوت الطين البرجية', load: 'تضاريس جبال برط', camR: 150, camH: 70,
     sub: 'برط العنان: مدينة الطين القديمة ببيوتها البرجية في جبال برط شمال الجوف. اشتباكات في شارع السوق، ثم بين أبراج الطين.' },
+  { id: 'ghula', name: 'غولة عجيب', on: true, file: 'ghula.json', hs: .2, terr: true, tree: 'acacia', treeN: 90, clearR: 60, flatR: 70, road: 200, cp: .4, inner: 26, innerR: 58, roofs: 12, street: 80, chase: 2, extraTrucks: 3, tough: 1.4, fog: 0xcfc6b4,
+    title: 'طهّر غولة عجيب', done: 'تم تطهير غولة عجيب', go: 'تقدّم بين المزارع نحو القرية', load: 'تضاريس غولة عجيب – ريدة', camR: 150, camH: 60,
+    sub: 'غولة عجيب – ريدة، عمران: قرى حجرية وسط المزارع والصوب الزراعية تحت الجبل، ونقيل الغولة يتلوّى صاعداً الجرف. أشدّ المراحل مقاومة: رجال كثيرون وقنّاصة فوق البيوت وسيارات رشاشات. طارد المهربين والمرتزقة بين البيوت والمزارع.' },
 ];
 let LV = LEVELS[0];
 try { const want = location.hash.slice(1) || localStorage.getItem('yemen_lvl'); const f = LEVELS.find(l => l.id === want && l.on); if (f) LV = f; } catch (e) {}
@@ -787,6 +790,7 @@ function buildVillage() {
   if (LV.id === 'socotra') buildSocotra();
   if (LV.id === 'hazm') buildHazm();
   if (LV.id === 'anan') buildAnan();
+  if (LV.id === 'ghula') buildGhula();
   buildStreet();
   const tries = LV.id !== 'haraz' ? 0 : 400; let placed = 0;
   for (let i = 0; i < tries && placed < 16; i++) {
@@ -1469,6 +1473,7 @@ function spawnNpc(team, kind, x, z, opts = {}) {
     acc: team === 'ally' ? 1 : kind === 'merc' ? 1 : .8, dmg: team === 'ally' ? 28 : kind === 'merc' ? 7 : 6,
     rpm: kind === 'merc' ? 700 : 600, name: team === 'ally' ? opts.name : kind === 'merc' ? 'مرتزق' : 'مهرّب', flee: 0, cryT: 0
   };
+  if (team === 'enemy' && LV.tough) { n.hp *= LV.tough; n.acc *= 1.15; n.dmg = Math.round(n.dmg * 1.25); }
   n.mhp = n.hp;
   npcs.push(n); return n;
 }
@@ -1859,6 +1864,65 @@ function updateWavers(t) {
     const pa = w.f.geometry.attributes.position;
     for (let i = 0; i < pa.count; i++) { const bx = w.base[i * 3], by = w.base[i * 3 + 1]; pa.setZ(i, Math.sin(bx * .9 - t * 4 + by * .2) * bx * .09); pa.setY(i, by - bx * .03); }
     pa.needsUpdate = true; w.f.geometry.computeVertexNormals();
+  }
+}
+// ---- Ghulat Ajeeb (Raydah, Amran): stone villages among fields and greenhouses below the escarpment, the Ghula pass ----
+function layPath(pts, hw, tex, lift = .18) {
+  const pos = [], uv = [], idx = []; let acc = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b.x - a.x, dz = b.y - a.y, l = Math.hypot(dx, dz) || 1, px = -dz / l, pz = dx / l;
+    if (i) acc += pts[i].distanceTo(pts[i - 1]);
+    for (const k of [-1, 0, 1]) { const x = pts[i].x + px * hw * k, z = pts[i].y + pz * hw * k; pos.push(x, Math.max(hAt(x, z), hAt(pts[i].x, pts[i].y) - .4) + lift, z); uv.push((k + 1) / 2, acc / 8); }
+  }
+  for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < 2; j++) { const k = i * 3 + j; idx.push(k, k + 3, k + 1, k + 1, k + 3, k + 4); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }));
+  m.receiveShadow = true; m.userData.dyn = true; scene.add(m);
+}
+function buildGhula() {
+  const cx = village.x, cz = village.z, J = jawfStyles().jawf;
+  // the village: old stone tower houses and newer block houses
+  for (let i = 0, n = 0; i < 1500 && n < 26; i++) {
+    const a = rnd(0, PI * 2), r = rnd(10, LV.flatR - 8), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, w = rnd(6.5, 9), d = rnd(6.5, 9);
+    if (segDist(x, z, roadA, roadB)[0] < 8 + Math.max(w, d) / 2 || inStreet(x, z, 3) || houses.some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 2.5 && Math.abs(o.z - z) < (o.d + d) / 2 + 2.5)) continue;
+    buildHouse(x, z, w, d, 2 + (Math.random() * 3 | 0), Math.random() < .6 ? (Math.random() < .7 ? 0 : 2) : J[(Math.random() * J.length) | 0]); n++;
+  }
+  // hamlets, fields and greenhouses across the plain
+  const ghM = new THREE.MeshStandardMaterial({ color: 0xe9ece6, roughness: .35, transparent: true, opacity: .85, side: THREE.DoubleSide });
+  for (let i = 0, f = 0, hh = 0, gh = 0; i < 3000 && (f < 40 || hh < 24 || gh < 14); i++) {
+    const a = rnd(0, PI * 2), r = rnd(LV.flatR + 6, 280), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+    if (Math.abs(x) > PLAY - 15 || Math.abs(z) > PLAY - 15 || segDist(x, z, roadA, roadB)[0] < 10 || inStreet(x, z, 4)) continue;
+    const sl = Math.abs(hAt(x + 6, z) - hAt(x - 6, z)) + Math.abs(hAt(x, z + 6) - hAt(x, z - 6));
+    if (sl > 3) continue;
+    const k = Math.random();
+    if (k < .55 && f < 40) { fieldPatch(x, z, rnd(16, 34), rnd(12, 26), rnd(0, PI), Math.random() < .5 ? 0 : 1); f++; }
+    else if (k < .8 && gh < 14) { // plastic greenhouse tunnels
+      if (houses.some(o => Math.hypot(o.x - x, o.z - z) < 16)) continue;
+      const ang = rnd(0, PI), y = hAt(x, z), L = rnd(14, 24), tg = new THREE.CylinderGeometry(2.6, 2.6, L, 12, 1, true, 0, PI);
+      tg.rotateZ(PI / 2); const t = new THREE.Mesh(tg, ghM); t.rotation.y = ang; t.position.set(x, y - .2, z); t.castShadow = true; scene.add(t); gh++;
+    } else if (hh < 24) {
+      if (houses.some(o => Math.hypot(o.x - x, o.z - z) < 14)) continue;
+      buildHouse(x, z, rnd(6.5, 9), rnd(6.5, 9), 2 + (Math.random() * 2 | 0), Math.random() < .5 ? 0 : J[(Math.random() * J.length) | 0]); hh++;
+    }
+  }
+  // Naqil al-Ghula: switchbacks up the steepest face near the village
+  let best = null, bs = 0;
+  for (let k = 0; k < 48; k++) for (const r of [120, 160, 200]) {
+    const a = k / 48 * PI * 2, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+    if (Math.abs(x) > PLAY - 40 || Math.abs(z) > PLAY - 40) continue;
+    const gxv = hAt(x + 8, z) - hAt(x - 8, z), gzv = hAt(x, z + 8) - hAt(x, z - 8), g = Math.hypot(gxv, gzv);
+    if (g > bs) { bs = g; best = { x, z, ux: gxv / g, uz: gzv / g }; }
+  }
+  if (best && bs > 4) {
+    const pts = [], px = -best.uz, pz = best.ux;
+    let x = best.x - best.ux * 40, z = best.z - best.uz * 40;
+    for (let leg = 0; leg < 7; leg++) {
+      const sd = leg % 2 ? -1 : 1;
+      for (let t = 0; t <= 1; t += .1) pts.push(new THREE.Vector2(x + px * sd * (t - .5) * 50 + best.ux * t * 10, z + pz * sd * (t - .5) * 50 + best.uz * t * 10));
+      x += best.ux * 12; z += best.uz * 12;
+      for (let t = 0; t <= 1; t += .25) { const a = (t - .5) * PI; pts.push(new THREE.Vector2(x - best.ux * 2 + px * sd * 25 + px * sd * Math.cos(a) * 5, z - best.uz * 2 + pz * sd * 25 + pz * sd * Math.cos(a) * 5)); }
+    }
+    layPath(pts, 3.4, asphaltTex);
   }
 }
 // ---- Al-Jawf: Al-Hazm (concrete desert town on the Marib road) and Barat al-Anan (mud tower houses) ----
