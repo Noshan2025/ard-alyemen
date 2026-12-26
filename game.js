@@ -2037,6 +2037,22 @@ const shasReady = import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) =>
   shasModel = new THREE.Group(); shasModel.add(root); ok(true);
 }, undefined, () => ok(false)))).catch(() => false);
 // old camo Hilux technical: "TOYOTA DO AFEGANISTÃO (LOW POLY)" by lm9241221 (sketchfab.com/lm9241221), CC BY 4.0; its fixed gun and ground disc removed
+// first-person AKM: "AK-47" by Lokeig (sketchfab.com/lokeig), CC BY-NC 4.0 (free, non-commercial use only); normal map dropped
+let akModel = null;
+import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/ak.glb', gl => {
+  const r = gl.scene; r.rotation.y = PI / 2;                     // the model's barrel points along +x; the view model's points along -z
+  r.traverse(o => { if (o.isMesh) { o.castShadow = false; o.material.side = THREE.FrontSide; } });
+  akModel = new THREE.Group(); akModel.add(r); akModel.updateMatrixWorld(true);
+  if (player.weapons?.length && curW().def.kind === 'ak') buildViewModel('ak');
+})).catch(() => {});
+// first-person SVD: "SVD 63 - Dragunov" by Lokeig (sketchfab.com/lokeig), CC BY-NC 4.0 (free, non-commercial use only); spare scope removed, textures downsized
+let svdModel = null;
+import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/svd.glb', gl => {
+  const r = gl.scene; r.rotation.y = -PI / 2;                    // barrel along -x in the model
+  r.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  svdModel = new THREE.Group(); svdModel.add(r); svdModel.updateMatrixWorld(true);
+  if (player.weapons?.length && curW().def.kind === 'sn') buildViewModel('sn');
+})).catch(() => {});
 let hiluxModel = null;
 const hiluxReady = import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/hilux.glb', g => {
   const root = g.scene, bb = new THREE.Box3().setFromObject(root), k = 5.0 / (bb.max.z - bb.min.z);
@@ -2483,6 +2499,14 @@ const vm = new THREE.Group(); vm.scale.setScalar(.5); camera.add(vm);
 let vmGun = null, vmMuzzle = new THREE.Object3D(), vmFlash;
 vmFlash = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0xffc070, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false }));
 vmFlash.renderOrder = 999;
+// replace the drawn rifle in g with a textured model fitted to the same length and position; returns the new muzzle z
+function fitGunModel(g, model, top, grow = 1) {
+  const bb = new THREE.Box3().setFromObject(g);
+  for (const c of [...g.children]) g.remove(c);
+  const m = model.clone(true), mb = new THREE.Box3().setFromObject(m), k = (bb.max.z - bb.min.z) * grow / (mb.max.z - mb.min.z);
+  m.scale.multiplyScalar(k); m.position.set(-(mb.min.x + mb.max.x) / 2 * k, (bb.max.y - top) - mb.max.y * k, bb.max.z - mb.max.z * k);
+  g.add(m); return bb.max.z - (mb.max.z - mb.min.z) * k;
+}
 function buildViewModel(kind) {
   if (vmGun) vm.remove(vmGun);
   const g = new THREE.Group(), dk = new THREE.MeshStandardMaterial({ color: 0x1f1e1c, roughness: .55, metalness: .5 }), wood = new THREE.MeshStandardMaterial({ color: 0x7a4a26, roughness: .7 }), tan = new THREE.MeshStandardMaterial({ color: 0x8f7b58, roughness: .8 });
@@ -2499,6 +2523,7 @@ function buildViewModel(kind) {
     B(.1, .12, .2, dk, -.11, .06, -.05); C(.035, .12, dk, -.11, .07, .1); B(.05, .14, .06, dk, 0, -.12, .02); B(.04, .16, .04, dk, .06, -.18, -.35); mz = -.82;
   } else if (kind === 'ak' || kind === 'm4') {
     mz = kind === 'ak' ? buildAK(g) : buildM4(g);
+    if (kind === 'ak' && akModel) fitGunModel(g, akModel, .015);
     hands(g, -.02, -.14, .42, -.04);
   } else {
     const long = kind === 'amr' ? .95 : kind === 'sn' ? .75 : kind === 'pkm' ? .6 : kind === 'sg' ? .55 : .45;
@@ -2512,6 +2537,7 @@ function buildViewModel(kind) {
     if (kind === 'sn') { C(.03, .32, dk, 0, .1, -.1); B(.06, .1, .45, new THREE.MeshStandardMaterial({ color: 0x5b5236 }), 0, -.02, -.25); B(.05, .12, .3, new THREE.MeshStandardMaterial({ color: 0x5b5236 }), 0, -.02, .26); }
     B(.03, .1, .04, dk, 0, -.08, .05);
     mz = -.3 - long - .02;
+    if (kind === 'sn' && svdModel) mz = fitGunModel(g, svdModel, -.03, 1.25);
   }
   // arms
   if (kind !== 'ak' && kind !== 'm4') {

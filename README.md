@@ -10,3 +10,5 @@
 - GLTFLoader and BufferGeometryUtils from three.js (MIT).
 - Land Cruiser 79 pickup model: "Toyota Land Cruiser 2016 شاص 76" by DR1KING100K (https://sketchfab.com/DR1KING100K), licensed under CC BY 4.0. Changes: rims, badge and textures removed, mesh simplified, repainted.
 - Hilux technical model: "TOYOTA DO AFEGANISTÃO (LOW POLY)" by lm9241221 (https://sketchfab.com/lm9241221), licensed under CC BY 4.0. Changes: fixed gun and ground disc removed, textures downsized.
+- First-person AKM: "AK-47" by Lokeig (https://sketchfab.com/lokeig), licensed under CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/). Non-commercial use only. Changes: normal map dropped, textures downsized.
+- First-person SVD: "SVD 63 - Dragunov" by Lokeig (https://sketchfab.com/lokeig), licensed under CC BY-NC 4.0. Non-commercial use only. Changes: second rifle, spare scope, magazine and rounds removed, textures downsized.
