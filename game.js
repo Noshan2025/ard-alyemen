@@ -38,7 +38,7 @@ const LEVELS = [
   { id: 'marib', name: 'مأرب', on: true, file: 'marib.json', hs: .14, dunes: 4, mound: 0, street: 150, chase: 2, median: 'palm', tree: 'acacia', treeN: 45, clearR: 60, flatR: 62, road: 230, cp: .4, inner: 10, innerR: 48, roofs: 5, sites: true, pal: 'marib', fog: 0xe3c491, extraTrucks: 3,
     title: 'طهّر مأرب', done: 'تم تطهير مأرب', go: 'تقدّم في الشارع نحو ميدان العلم', load: 'تضاريس مأرب', camR: 140, camH: 55,
     sub: 'مأرب: مدينة حديثة بشوارعها المزروعة بالنخيل وميدان العلم، وحولها المزارع وعرش بلقيس ومحرم بلقيس. سيارات رشاشات تطاردك في الشارع؛ استخدم الكونكورس الحراري ضدها.' },
-  { id: 'socotra', name: 'سقطرى', on: true, file: 'socotra.json', hs: .2, sea: true, coast: 150, tree: 'dragon', treeN: 120, clearR: 40, flatR: 72, road: 180, cp: .4, inner: 11, innerR: 52, roofs: 4, pal: 'socotra', fog: 0xc4cfd2,
+  { id: 'socotra', name: 'سقطرى', on: true, file: 'socotra.json', hs: .2, sea: true, coast: 150, tree: 'dragon', treeN: 1300, forest: true, fogFar: 900, clearR: 40, flatR: 72, road: 180, cp: .4, inner: 11, innerR: 52, roofs: 4, pal: 'socotra', fog: 0xcfe2ea,
     title: 'طهّر سقطرى', done: 'تم تطهير سقطرى', go: 'تقدّم نحو القرية الساحلية', load: 'تضاريس سقطرى', camR: 140, camH: 55,
     sub: 'سقطرى: جزيرة أشجار دم الأخوين تحت جبال حجهر. المهربون على الساحل وقواربهم في البحر، طهّر القرية الساحلية والمرتفعات.' },
   { id: 'hazm', name: 'الجوف – الحزم', on: true, file: 'hazm.json', hs: .3, tree: 'acacia', treeN: 70, clearR: 70, flatR: 92, road: 250, cp: .25, inner: 14, innerR: 66, roofs: 6, extraTrucks: 2, chase: 2, street: 160, pal: 'jawf', fog: 0xe0caa0,
@@ -331,8 +331,12 @@ function buildTerrain() {
     if (LV.pal === 'marib') { t.setRGB(.86 + n2 * .05, .72 + n2 * .05, .5 + n2 * .04, THREE.SRGBColorSpace); c.lerp(t, dc < LV.flatR + 6 ? .35 : .8); }
     if (LV.pal === 'jawf') { t.setRGB(.82 + n2 * .05, .7 + n2 * .05, .52 + n2 * .04, THREE.SRGBColorSpace); c.lerp(t, dc < LV.flatR + 6 ? .3 : .65); }
     if (LV.pal === 'anan' && slope > .12) { t.setRGB(.42 + n2 * .08, .37 + n2 * .06, .32 + n2 * .05, THREE.SRGBColorSpace); c.lerp(t, clamp((slope - .12) * 3, 0, .85)); }
-    if (LV.pal === 'socotra') { t.setRGB(.6 + n2 * .06, .58 + n2 * .05, .52 + n2 * .05, THREE.SRGBColorSpace); c.lerp(t, .6); if (n > .55 && slope < .3) { t.setRGB(.42, .5, .3, THREE.SRGBColorSpace); c.lerp(t, clamp((n - .55) * 3, 0, .6)); } }
-    if (LV.sea && y < seaY + 2.2) { t.setRGB(.88, .82, .68, THREE.SRGBColorSpace); c.lerp(t, clamp((seaY + 2.2 - y) / 1.2, 0, .95)); } // beach
+    if (LV.pal === 'socotra') { t.setRGB(.6 + n2 * .06, .58 + n2 * .05, .52 + n2 * .05, THREE.SRGBColorSpace); c.lerp(t, .6);
+      if (slope > .08) { t.setRGB(.74 + n2 * .1, .73 + n2 * .1, .7 + n2 * .08, THREE.SRGBColorSpace); c.lerp(t, clamp((slope - .08) * 4, 0, .85)); } // grey-white limestone
+      if (y > seaY + 5 && vnoise(x * .025 + 4, z * .025) > .38) { t.setRGB(.46 + n2 * .1, .5 + n2 * .1, .34, THREE.SRGBColorSpace); c.lerp(t, .35); }
+      if (n > .55 && slope < .3) { t.setRGB(.42, .5, .3, THREE.SRGBColorSpace); c.lerp(t, clamp((n - .55) * 3, 0, .6)); } }
+    if (LV.sea && y < seaY + 2.2) { if (LV.pal === 'socotra') t.setRGB(.97, .95, .9, THREE.SRGBColorSpace); else t.setRGB(.9, .84, .7, THREE.SRGBColorSpace); c.lerp(t, clamp((seaY + 2.2 - y) / 1.2, 0, .95)); } // beach
+    if (LV.sea && y < seaY) { const dp = clamp((seaY - y) / 7, 0, 1); t.setRGB(lerp(.55, .05, dp), lerp(.92, .35, dp), lerp(.86, .55, dp), THREE.SRGBColorSpace); c.lerp(t, .9); } // turquoise shallows over white sand, deep blue further out
     const [rd] = segDist(x, z, roadA, roadB);
     if (rd < 4.5) { if (LV.wallR) t.setRGB(.5, .48, .45, THREE.SRGBColorSpace); else t.setRGB(.74, .62, .47, THREE.SRGBColorSpace); c.lerp(t, clamp((4.5 - rd) / 2, 0, .9)); }
     col.set([c.r, c.g, c.b], k * 3);
@@ -342,7 +346,7 @@ function buildTerrain() {
   m.receiveShadow = true;
   scene.add(m);
   if (LV.sea) {
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000), new THREE.MeshStandardMaterial({ color: 0x2b6a80, roughness: .18, metalness: .25, transparent: true, opacity: .9 }));
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000), new THREE.MeshStandardMaterial({ color: LV.pal === "aden" ? 0x2aa7bd : 0x27c0cf, emissive: 0x0b5a6a, emissiveIntensity: .55, roughness: .22, metalness: 0, transparent: true, opacity: .72, depthWrite: false }));
     w.rotation.x = -PI / 2; w.position.y = seaY; w.receiveShadow = true; scene.add(w);
   }
 }
@@ -1047,20 +1051,20 @@ function crownGeo() {
 }
 const BURNT = new THREE.Color(0x15110d), _col = new THREE.Color();
 function buildNature() {
-  const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x8c7a66, roughness: 1, flatShading: true }), 420);
+  const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: LV.pal === 'socotra' ? 0xcac6bc : 0x8c7a66, roughness: 1, flatShading: true }), 420);
   const TN = LV.treeN || 170;
   trunkIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(LV.tree === 'palm' ? .16 : .12, LV.tree === 'palm' ? .24 : .2, 1, 6), new THREE.MeshStandardMaterial({ color: LV.tree === 'palm' ? 0x6b5640 : LV.tree === 'dragon' ? 0x8f8578 : 0x4e3a28, roughness: 1 }), TN);
   crownIM = new THREE.InstancedMesh(crownGeo(), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, side: LV.tree ? THREE.DoubleSide : THREE.FrontSide }), TN);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
   let ri = 0;
-  const clear = (x, z) => Math.hypot(x - village.x, z - village.z) > (LV.clearR || (LV.wallR ? LV.wallR + 9 : 50)) && hAt(x, z) > seaY + .8 && (!LV.treeLow || hAt(x, z) < village.y + LV.treeLow) && (!LV.grove || vnoise(x * .03 + 9, z * .03) > .42) && segDist(x, z, roadA, roadB)[0] > 7 && !inStreet(x, z, 4) && !houses.some(o => Math.abs(o.x - x) < o.w / 2 + 2 && Math.abs(o.z - z) < o.d / 2 + 2);
+  const clear = (x, z) => Math.hypot(x - village.x, z - village.z) > (LV.clearR || (LV.wallR ? LV.wallR + 9 : 50)) && hAt(x, z) > seaY + .8 && (!LV.treeLow || hAt(x, z) < village.y + LV.treeLow) && (!LV.grove || vnoise(x * .03 + 9, z * .03) > .42) && (!LV.forest || (hAt(x, z) > seaY + 5 && vnoise(x * .025 + 4, z * .025) > .38)) && segDist(x, z, roadA, roadB)[0] > 7 && !inStreet(x, z, 4) && !houses.some(o => Math.abs(o.x - x) < o.w / 2 + 2 && Math.abs(o.z - z) < o.d / 2 + 2);
   for (const [gx3, gz3] of gardens) for (let k = 0; k < 2 && trees.length < Math.min(60, TN); k++) {
     const x = gx3 + rnd(-3, 3), z = gz3 + rnd(-3, 3), y = hAt(x, z);
     const t = { x, y, z, k: rnd(.9, 1.3), i: trees.length, burn: 0, burnt: false, heat: 0, char: 0, tint: new THREE.Color().setHSL(rnd(.2, .28), rnd(.35, .5), rnd(.22, .3)) };
     trees.push(t); setTree(t);
   }
-  for (let i = 0; i < 9000 && (ri < 420 || trees.length < TN); i++) {
-    const x = rnd(-420, 420), z = rnd(-420, 420);
+  for (let i = 0; i < (LV.forest ? 40000 : 9000) && (ri < 420 || trees.length < TN); i++) {
+    const ext = LV.forest && trees.length > 200 ? 330 : 420, x = rnd(-ext, ext), z = rnd(-ext, ext);
     if (!clear(x, z)) continue;
     const y = hAt(x, z), sl = Math.abs(hAt(x + 2, z) - hAt(x - 2, z)) + Math.abs(hAt(x, z + 2) - hAt(x, z - 2));
     if (ri < 420 && (sl > 1.2 || Math.random() < .25)) {
@@ -3047,6 +3051,7 @@ async function boot() {
   resize();
   const bar = $('bar').firstElementChild;
   $('obj').textContent = LV.title;
+  scene.fog.far = LV.fogFar || 620;
   if (LV.fog) { FOGC.set(LV.fog); scene.fog.color.copy(FOGC); sky.material.uniforms.hor.value.copy(FOGC); }
   const res = await fetch(LV.file);
   const total = +res.headers.get('content-length') || 0;
