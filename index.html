@@ -16,7 +16,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{color-scheme:dark;--a:#e8a33a;--r:#c8371e;--ink:#f4eadb;--pad:env(safe-area-inset-left,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -120,8 +120,8 @@ window.addEventListener('unhandledrejection',function(e){window.__showErr(String
 (function(){try{var c=document.createElement('canvas');if(!(c.getContext('webgl2')||c.getContext('webgl')))setTimeout(function(){window.__showErr('الجهاز أو المتصفح لا يدعم WebGL');},500);}catch(e){}})();
 setTimeout(function(){if(!window.__game)window.__showErr('اللعبة لم تحمّل بعد 25 ثانية. افتحها في سفاري، وتأكد أن iOS محدّث (16.4 أو أحدث)');},25000);
 </script>
-<script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.1/dist/es-module-shims.js"></script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script async src="./lib/es-module-shims.js"></script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
 <body>
 <canvas id="c"></canvas>
