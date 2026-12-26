@@ -1692,6 +1692,17 @@ function makeTruck(color) {
   box(.22, .34, .14, mat(0x3f5a2a), .72, 1.13, -2.3, g);
   // swoosh stripe in red-brown, as painted on many Yemeni pickups
   for (const sx of [-1, 1]) for (const [z, l, r] of [[1.2, 1.3, .1], [.1, 1.1, -.05], [-1.3, 1.6, 0]]) { const st = box(.02, .08, l, mat(0x8e2a1c), sx * 1.005, .98 + r * 2, z, g); st.rotation.x = r; }
+  // the real Land Cruiser 79 model replaces the drawn body when it has loaded; the guns below stay the same
+  // about a third of them are the old battered camo Hilux with a roll bar instead
+  const useHilux = hiluxModel && (!shasModel || Math.random() < .35);
+  if (useHilux || shasModel) {
+    for (const c of [...g.children]) g.remove(c);
+    wheels.length = 0;
+    const m = (useHilux ? hiluxModel : shasModel).clone(true), M = shasMats;
+    if (useHilux) m.traverse(o => { if (o.isMesh) { if (o.material.name === 'FrontColor') o.material = M._; o.castShadow = true; } });
+    else m.traverse(o => { if (o.isMesh) { o.material = o.material.name === 'body' ? body : (M[o.material.name] || M._); o.castShadow = true; } });
+    g.add(m);
+  }
   const kind = Math.random() < .4 ? 'zu' : 'dshk', gm = mat(0x23251f), olive = mat(0x5d6148);
   let turret, gun, mz;
   if (kind === 'dshk') {
@@ -2011,6 +2022,27 @@ function spawnCar(c) {
 }
 // ---- the mercenary commander's black SUV: he rides on the roof and runs when you close in ----
 // Land Cruiser 300 model: "2022-toyota-land-cruiser-300-vxr" by 007 (sketchfab.com/tangwang920), CC BY 4.0; interior, engine and badges removed, simplified
+// Land Cruiser 79 pickup: "Toyota Land Cruiser 2016 شاص 76" by DR1KING100K (sketchfab.com/DR1KING100K), CC BY 4.0; rims, badge and textures removed, simplified, repainted
+let shasModel = null;
+const shasMats = (() => {
+  const S = (c, r = .6, m = .1) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  const glass = S(0x1b2630, .08, .6), tyre = S(0x1a1a1a, .95, 0), trim = S(0x2b2b2b, .7, .1), metal = S(0x9a9a95, .35, .7);
+  return { _: trim, window_glass: glass, back_glass: glass, glass, material_10: tyre, vehicle_generic_5tyrewallblack: tyre, vehicle_generic_434tyrewallblack: S(0xe2e2dc, .5, .3),
+    dinghyblack: S(0x2a2a27, .85, .05), chrome: metal, SILVER: metal, iT_mattmetal__PAINT_4: metal, red_3dad: S(0xa01010, .4, .1), RED_7ZAM: S(0xa01010, .4, .1),
+    HEADLIGHT_ORANGE: S(0xe08a20, .4, .1), material: S(0x8a7a5c, .9, 0), carpaint: S(0xc9b48c) };
+})();
+const shasReady = import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/shas.glb', g => {
+  const root = g.scene, bb = new THREE.Box3().setFromObject(root), k = 5.3 / (bb.max.z - bb.min.z);
+  root.scale.setScalar(k); root.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k + .04);
+  shasModel = new THREE.Group(); shasModel.add(root); ok(true);
+}, undefined, () => ok(false)))).catch(() => false);
+// old camo Hilux technical: "TOYOTA DO AFEGANISTÃO (LOW POLY)" by lm9241221 (sketchfab.com/lm9241221), CC BY 4.0; its fixed gun and ground disc removed
+let hiluxModel = null;
+const hiluxReady = import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/hilux.glb', g => {
+  const root = g.scene, bb = new THREE.Box3().setFromObject(root), k = 5.0 / (bb.max.z - bb.min.z);
+  root.scale.setScalar(k); root.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k);
+  hiluxModel = new THREE.Group(); hiluxModel.add(root); ok(true);
+}, undefined, () => ok(false)))).catch(() => false);
 let suvModel = null;
 // loaded on demand: where the loader or the model is unavailable the game simply runs without the SUV
 const suvReady = import('./lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/suv.glb', g => {
@@ -3487,6 +3519,7 @@ async function boot() {
   const reader = res.body.getReader(); const chunks = []; let got = 0;
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; bar.style.width = (total ? got / total * 100 : Math.min(95, got / 1600)) + '%'; $('lt').textContent = `جاري تحميل ${LV.load}… ${(got / 1024) | 0} ك.ب`; }
   const data = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
+  await Promise.race([Promise.all([shasReady, hiluxReady]), new Promise(r => setTimeout(r, 15000))]);
   prepareTerrain(data);
   buildTerrain();
   checkpoint = buildVillage();
