@@ -53,7 +53,7 @@ const LEVELS = [
   { id: 'anan', name: 'برط العنان', on: true, zamil: 'voice/anan_shila.mp3', zamilName: 'شيلة برط العنان', file: 'anan.json', hs: .12, tree: 'acacia', treeN: 90, clearR: 60, flatR: 74, road: 210, cp: .35, inner: 12, innerR: 52, roofs: 6, street: 90, pal: 'anan', fog: 0xd6c6aa,
     title: 'طهّر العنان', done: 'تم تطهير العنان', go: 'تقدّم نحو بيوت الطين البرجية', load: 'تضاريس جبال برط', camR: 150, camH: 70,
     sub: 'برط العنان: مدينة الطين القديمة ببيوتها البرجية في جبال برط شمال الجوف. اشتباكات في شارع السوق، ثم بين أبراج الطين.' },
-  { id: 'ghula', name: 'غولة عجيب', on: true, file: 'ghula.json', hs: .2, terr: true, tree: 'acacia', treeN: 90, clearR: 60, flatR: 70, road: 200, cp: .4, inner: 26, innerR: 58, roofs: 12, street: 80, chase: 2, extraTrucks: 3, tough: 1.4, zamil: 'voice/ghula_zamil.mp3', zamilName: 'زامل غولة عجيب', fog: 0xcfc6b4,
+  { id: 'ghula', name: 'غولة عجيب', on: true, file: 'ghula.json', hs: .2, terr: true, tree: 'acacia', treeN: 90, clearR: 60, flatR: 70, road: 200, cp: .4, inner: 26, innerR: 58, roofs: 12, street: 80, chase: 2, extraTrucks: 3, tough: 1.4, fog: 0xcfc6b4,
     title: 'طهّر غولة عجيب', done: 'تم تطهير غولة عجيب', go: 'تقدّم بين المزارع نحو القرية', load: 'تضاريس غولة عجيب', camR: 150, camH: 60,
     sub: 'غولة عجيب: قرى حجرية وسط المزارع والصوب الزراعية تحت الجبل، ونقيل الغولة يتلوّى صاعداً الجرف. أشدّ المراحل مقاومة: رجال كثيرون وقنّاصة فوق البيوت وسيارات رشاشات. طارد المهربين والمرتزقة بين البيوت والمزارع.' },
 ];
