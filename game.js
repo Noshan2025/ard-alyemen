@@ -1329,6 +1329,8 @@ function explode(p, radius, dmg, byPlayer, bld) {
 let AC, master, noise;
 function audioInit() {
   try {
+    // iPhone: let game sound play even when the ring/silent switch is on silent
+    if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
     if (!AC) {
       AC = new (window.AudioContext || window.webkitAudioContext)();
       master = AC.createGain(); master.gain.value = .55; master.connect(AC.destination);
