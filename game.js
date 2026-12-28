@@ -29,7 +29,7 @@ const LEVELS = [
   { id: 'haraz', name: 'جبال حراز', note: 'متاحة', on: true, file: 'haraz.json', terr: true, flatR: 62, road: 185, cp: .45, inner: 9, innerR: 46, roofs: 3,
     title: 'طهّر منطقة حراز', done: 'تم تطهير حراز', go: 'تقدّم على الطريق نحو القرية', load: 'تضاريس حراز', camR: 95, camH: 32,
     sub: 'جبال حراز: قرى حجرية معلّقة فوق المدرجات. قُد فرقتك، استولِ على سيارات الرشاشات الثقيلة، واطلب الإسناد الجوي لتطهير المنطقة من المهربين والمرتزقة.' },
-  { id: 'sanaa', name: 'صنعاء القديمة', note: 'متاحة', on: true, file: 'sanaa.json', flatR: 132, road: 210, cp: .3, inner: 16, innerR: 92, roofs: 6, wallR: 106,
+  { id: 'sanaa', name: 'صنعاء القديمة', note: 'متاحة', on: true, file: 'sanaa.json', osm: 'osm/sanaa.json', flatR: 132, road: 210, cp: .3, inner: 16, innerR: 92, roofs: 6, wallR: 106,
     title: 'طهّر صنعاء القديمة', done: 'تم تطهير صنعاء القديمة', go: 'تقدّم نحو باب اليمن', load: 'تضاريس صنعاء', camR: 175, camH: 75,
     sub: 'صنعاء القديمة: ادخل من باب اليمن مع فرقتك، طهّر السوق والأزقة وأسطح البيوت والسور من المهربين والمرتزقة.' },
   { id: 'taiz', name: 'تعز وجبل صبر', note: 'متاحة', on: true, file: 'taiz.json', hs: .12, median: 'tree', street: 140, terr: true, flatR: 82, road: 200, cp: .4, inner: 13, innerR: 66, roofs: 5, castle: true,
@@ -1008,11 +1008,45 @@ function stall(x, z, rot) {
   for (let i = 0; i < 4; i++) box(.45, .45, .45, mat([0xc9a46a, 0x8a5a2b, 0xd8c7a0][i % 3]), -1 + i * .65, 1.12, .5, g);
   addSolid(x, z, 1.4, 1.4, g.position.y, g.position.y + .95);
 }
+// ---- real street network from OpenStreetMap (© OpenStreetMap contributors, ODbL), baked to game units around the town centre ----
+let OSM = null, osmSeg = null;
+function osmSegments() {
+  if (osmSeg || !OSM) return osmSeg || [];
+  osmSeg = [];
+  for (const r of OSM.roads) { const h = Math.max(1.7, r.w * .55); for (let i = 1; i < r.p.length; i++) osmSeg.push([village.x + r.p[i - 1][0], village.z + r.p[i - 1][1], village.x + r.p[i][0], village.z + r.p[i][1], h, r]); }
+  return osmSeg;
+}
+function osmClear(x, z) { // distance from (x,z) to the edge of the nearest real street (negative = on the street)
+  let best = 1e9;
+  for (const [ax, az, bx, bz, h] of osmSegments()) {
+    const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? clamp(((x - ax) * dx + (z - az) * dz) / L, 0, 1) : 0;
+    const d = Math.hypot(x - ax - dx * t, z - az - dz * t) - h; if (d < best) best = d;
+  }
+  return best;
+}
+function osmStreets(maxR) { // cobbled ribbons along the real streets, draped over the ground
+  const P = [], N = [], U = [], cx = village.x, cz = village.z;
+  for (const [ax, az, bx, bz, h] of osmSegments()) {
+    if (Math.hypot(ax - cx, az - cz) > maxR && Math.hypot(bx - cx, bz - cz) > maxR) continue;
+    let dx = bx - ax, dz = bz - az; const L = Math.hypot(dx, dz); if (L < .01) continue; dx /= L; dz /= L;
+    const sx = ax - dx * h * .6, sz = az - dz * h * .6, len = L + h * 1.2, n = Math.max(1, Math.ceil(len / 3)), px = -dz * h, pz = dx * h;
+    for (let i = 0; i < n; i++) {
+      const t0 = i / n * len, t1 = (i + 1) / n * len, q = [];
+      for (const [t, sd] of [[t0, -1], [t0, 1], [t1, 1], [t1, -1]]) { const x = sx + dx * t + px * sd, z = sz + dz * t + pz * sd; q.push([x, hAt(x, z) + .1, z, t / 3.2, (sd + 1) * h / 3.2]); }
+      for (const k of [0, 1, 2, 0, 2, 3]) { const v = q[k]; P.push(v[0], v[1], v[2]); N.push(0, 1, 0); U.push(v[3], v[4]); }
+    }
+  }
+  if (!P.length) return;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: paveYellow, color: 0xb2a38c, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  m.receiveShadow = true; m.userData.dyn = true; scene.add(m);
+}
 function buildSanaa() {
   const R = LV.wallR, cx = village.x, cz = village.z;
   const u = new THREE.Vector2(roadA.x - cx, roadA.y - cz).normalize(), pp = new THREE.Vector2(-u.y, u.x);
   const gateA = Math.atan2(u.y, u.x);
-  const mos = { x: cx - u.x * 24 + pp.x * 6, z: cz - u.y * 24 + pp.y * 6 };
+  const mos = OSM ? { x: cx + 28, z: cz + 70 } : { x: cx - u.x * 24 + pp.x * 6, z: cz - u.y * 24 + pp.y * 6 }; // with the real map: the Great Mosque where it really stands
   // Great Mosque hall + minarets
   const my = hAt(mos.x, mos.z) - .4;
   texBox(20, 6, 14, groundMats[1], roofMat, mos.x, my + 3, mos.z, 7, 3.4); addSolid(mos.x, mos.z, 10, 7, my, my + 6);
@@ -1028,22 +1062,37 @@ function buildSanaa() {
     stall(x, z, -a + PI / 2);
   }
   // tower houses on a jittered grid with alleys; the Saila (road) runs from the gate to the square
-  const sp = 11.2, used = [];
-  for (let gz = -R; gz <= R; gz += sp) for (let gx2 = -R; gx2 <= R; gx2 += sp) {
+  const sp = OSM ? 10.4 : 11.2, used = [], placed = [];
+  const blocked = (x, z, hw, hd) => segDist(x, z, roadA, roadB)[0] < 8 + Math.max(hw, hd) || (Math.abs(x - mos.x) < 11 + hw && Math.abs(z - mos.z) < 8 + hd)
+    || [[mos.x - 12.5, mos.z - 4], [mos.x + 12.5, mos.z + 5], [m3.x, m3.z]].some(([a, b]) => Math.hypot(x - a, z - b) < 4 + Math.max(hw, hd))
+    || placed.some(p => Math.abs(p[0] - x) < p[2] + hw + .5 && Math.abs(p[1] - z) < p[3] + hd + .5);
+  const put = (x, z, w, d, fl, st) => { buildHouse(x, z, w, d, fl, st); placed.push([x, z, w / 2, d / 2]); used.push(1); };
+  if (OSM) { // with the real map: tower houses front onto both sides of every real street and alley, like the old city's lanes
+    for (const [ax, az, bx, bz, h] of osmSegments()) {
+      const L = Math.hypot(bx - ax, bz - az); if (L < 2) continue;
+      const dx = (bx - ax) / L, dz = (bz - az) / L;
+      for (let t = rnd(1, 4); t < L; t += rnd(6.8, 8.4)) for (const sd of [-1, 1]) {
+        const hw = rnd(2.7, 3.9), hd = rnd(2.7, 3.9), off = h + Math.max(hw, hd) + .3;
+        const x = ax + dx * t - dz * off * sd, z = az + dz * t + dx * off * sd, r = Math.hypot(x - cx, z - cz);
+        if (r > R - 8 || r < 19 || osmClear(x, z) < Math.max(hw, hd) * 1.05 || blocked(x, z, hw, hd)) continue;
+        put(x, z, hw * 2, hd * 2, 4 + (Math.random() * 4 | 0), 2);
+      }
+    }
+  }
+  for (let gz = -R; gz <= R; gz += sp) for (let gx2 = -R; gx2 <= R; gx2 += sp) { // then fill what is left of each block
     const x = cx + gx2 + rnd(-1, 1), z = cz + gz + rnd(-1, 1), r = Math.hypot(x - cx, z - cz);
     if (r > R - 9 || r < 19) continue;
-    if (segDist(x, z, roadA, roadB)[0] < 9.5) continue;
-    if (Math.abs(x - mos.x) < 17 && Math.abs(z - mos.z) < 13) continue;
-    if ([[mos.x - 12.5, mos.z - 4], [mos.x + 12.5, mos.z + 5], [m3.x, m3.z]].some(([a, b]) => Math.hypot(x - a, z - b) < 9)) continue;
-    if (vnoise(x * .035 + 9, z * .035) > .72) { gardens.push([x, z]); continue; }
-    const w = rnd(6.6, 8.6), d = rnd(6.6, 8.6);
-    const st = 2;
-    buildHouse(x, z, w, d, 4 + (Math.random() * 4 | 0), st); used.push(1);
+    let w = rnd(6.6, 8.6), d = rnd(6.6, 8.6);
+    if (OSM) { const cl = osmClear(x, z); if (cl < 2.8) continue; const m = Math.min(1, (cl - .2) * 2 / Math.max(w, d)); w *= m; d *= m; }
+    else if (vnoise(x * .035 + 9, z * .035) > .72) { gardens.push([x, z]); continue; }
+    if (blocked(x, z, w / 2, d / 2)) continue;
+    put(x, z, w, d, 4 + (Math.random() * 4 | 0), 2);
   }
   // a few lower houses outside the walls
-  for (let i = 0, n = 0; i < 300 && n < 14; i++) {
-    const a = rnd(0, PI * 2), r = rnd(R + 24, 250), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+  for (let i = 0, n = 0; i < (OSM ? 3000 : 300) && n < (OSM ? 70 : 14); i++) {
+    const a = rnd(0, PI * 2), r = rnd(R + 24, OSM ? 175 : 250), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
     if (Math.abs(x) > PLAY - 15 || Math.abs(z) > PLAY - 15 || segDist(x, z, roadA, roadB)[0] < 14) continue;
+    if (OSM) { const cl = osmClear(x, z); if (cl < 4.5 || cl > 12) continue; } // the newer city outside the walls lines the real streets
     if (houses.some(o => Math.hypot(o.x - x, o.z - z) < 16)) continue;
     buildHouse(x, z, rnd(7, 10), rnd(7, 10), 2 + (Math.random() * 2 | 0), Math.random() * 3 | 0); n++;
   }
@@ -1077,6 +1126,7 @@ function buildSanaa() {
   }
   wallIM.count = wi; towIM.count = ti; merIM.count = mi; bandIM.count = bi; capIM.count = ci;
   pavedDisc(cx, cz, R - 2);
+  if (OSM) osmStreets(R + 60);
   for (const im of [wallIM, towIM, merIM, bandIM, capIM]) { im.castShadow = im.receiveShadow = true; scene.add(im); }
   // Bab al-Yemen: two stone towers, a decorated gatehouse over the arch
   const G = new THREE.Vector2(cx + u.x * R, cz + u.y * R), gy = hAt(G.x, G.y) - .4;
@@ -4106,6 +4156,7 @@ async function boot() {
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; bar.style.width = (total ? got / total * 100 : Math.min(95, got / 1600)) + '%'; $('lt').textContent = `جاري تحميل ${LV.load}… ${(got / 1024) | 0} ك.ب`; }
   const data = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
   await Promise.race([Promise.all([shasReady, hiluxReady, rifReady, mercReady]), new Promise(r => setTimeout(r, 15000))]);
+  if (LV.osm) try { OSM = await (await fetch(LV.osm)).json(); } catch (e) { OSM = null; }
   prepareTerrain(data);
   buildTerrain();
   checkpoint = buildVillage();
