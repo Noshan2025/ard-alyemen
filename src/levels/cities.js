@@ -524,6 +524,7 @@ function mergeStatic(list) {
     }
     g.dispose(); m.geometry.dispose(); m.removeFromParent();
   }
+  const small = [];
   const cat = arrs => { let L = 0; for (const x of arrs) L += x.length; const o = new Float32Array(L); let k = 0; for (const x of arrs) { o.set(x, k); k += x.length; } return o; };
   for (const [mt, b] of buckets) {
     const g = new THREE.BufferGeometry();
@@ -533,8 +534,17 @@ function mergeStatic(list) {
     g.computeBoundingSphere();
     for (const [hid, s, c] of b.parts) houses[hid].parts.push({ geo: g, s, c });
     const m = new THREE.Mesh(g, mt); m.castShadow = m.receiveShadow = true; scene.add(m);
+    if (b.vc < 30000) { m.castShadow = false; small.push(b); } // its shadow goes into the shared caster below
+  }
+  // one shadow caster for all the small material buckets: dozens of shadow-pass draw calls become one.
+  // It is invisible in the main pass (no colour, no depth) and only renders into the shadow map.
+  if (small.length > 1) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(cat(small.flatMap(b => b.p)), 3)); g.computeBoundingSphere();
+    let base = 0; for (const b of small) { for (const [hid, s, c] of b.parts) houses[hid].parts.push({ geo: g, s: base + s, c }); base += b.vc; } // collapses follow into the shadow
+    const m = new THREE.Mesh(g, SHADOW_ONLY); m.castShadow = true; m.receiveShadow = false; m.userData.shadowOnly = true; scene.add(m);
   }
 }
+const SHADOW_ONLY = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 // ---- Taiz: old city at the foot of Jabal Sabir, Al-Ashrafiya, Bab Musa, Al-Qahira castle ----
 const castleTops = [];
 function buildTaiz() {

@@ -159,7 +159,7 @@ function makeRifleman(outfit, kind = 'ally') {
   m.traverse(o => { if (o.isSkinnedMesh) { o.computeBoundingSphere(); o.boundingSphere.radius = Math.max(o.boundingSphere.radius * 1.4, 1.4); o.frustumCulled = true; } });
   const muzzle = new THREE.Object3D(); muzzle.position.set(-.07, 1.29, .82); g.add(muzzle);
   scene.add(g);
-  return { g, legs, muzzle, rig };
+  return { g, legs, muzzle, rig, gun };
 }
 function makeChar(kind) {
   if (kind === 'ally' && rifModel) return makeRifleman(1 + (rifCount++ % 3));
