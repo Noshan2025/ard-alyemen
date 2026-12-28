@@ -35,10 +35,10 @@ const LEVELS = [
   { id: 'taiz', name: 'تعز وجبل صبر', note: 'متاحة', on: true, file: 'taiz.json', hs: .12, median: 'tree', street: 140, terr: true, flatR: 82, road: 200, cp: .4, inner: 13, innerR: 66, roofs: 5, castle: true,
     title: 'طهّر تعز', done: 'تم تطهير تعز', go: 'تقدّم نحو باب موسى', load: 'تضاريس تعز وجبل صبر', camR: 150, camH: 60,
     sub: 'تعز تحت جبل صبر: ادخل من باب موسى، طهّر السوق والأزقة حول الجامع الأشرفية، واستعد قلعة القاهرة من المرتزقة.' },
-  { id: 'aden', name: 'عدن – كريتر', on: true, file: 'aden.json', hs: .45, jag: 1.3, sea: true, coast: 170, tree: 'palm', clearR: 26, treeN: 110, treeLow: 16, flatR: 92, road: 190, cp: .35, inner: 15, innerR: 74, roofs: 7, castle: true, pal: 'aden', fog: 0xcfc3ae,
+  { id: 'aden', name: 'عدن – كريتر', on: true, file: 'aden.json', osm: 'osm/aden.json', hs: .45, jag: 1.3, sea: true, coast: 170, tree: 'palm', clearR: 26, treeN: 110, treeLow: 16, flatR: 92, road: 190, cp: .35, inner: 15, innerR: 74, roofs: 7, castle: true, pal: 'aden', fog: 0xcfc3ae,
     title: 'طهّر كريتر', done: 'تم تطهير عدن', go: 'تقدّم نحو كريتر داخل فوهة البركان', load: 'تضاريس عدن', camR: 165, camH: 70,
     sub: 'عدن – كريتر: مدينة داخل فوهة بركان خامد على البحر. طهّر الأسواق والعمارات ذات الشبابيك الخشبية، وحصن صيرة فوق التل، وقوارب المهربين على الساحل.' },
-  { id: 'shibam', name: 'شبام حضرموت', on: true, file: 'shibam.json', hs: .25, tree: 'palm', clearR: 84, treeN: 160, treeLow: 6, grove: true, flatR: 88, road: 210, cp: .35, inner: 16, innerR: 56, roofs: 9, rect: [64, 50], pal: 'shibam', fog: 0xd9bc96,
+  { id: 'shibam', name: 'شبام حضرموت', on: true, file: 'shibam.json', osm: 'osm/shibam.json', at: [-27, -11], hs: .25, tree: 'palm', clearR: 110, treeN: 160, treeLow: 6, grove: true, flatR: 125, road: 210, cp: .35, inner: 16, innerR: 56, roofs: 9, rect: [96, 66], pal: 'shibam', fog: 0xd9bc96,
     title: 'طهّر شبام', done: 'تم تطهير شبام', go: 'تقدّم نحو بوابة السور', load: 'تضاريس وادي حضرموت', camR: 150, camH: 80,
     sub: 'شبام حضرموت: مدينة الأبراج الطينية داخل سورها في وادي حضرموت. القناصة فوق الأسطح العالية، فاستخدم القناص 12.7 والإسناد الجوي.' },
   { id: 'marib', name: 'مأرب', on: true, file: 'marib.json', hs: .14, dunes: 4, mound: 0, street: 150, chase: 2, median: 'palm', tree: 'acacia', treeN: 45, clearR: 60, flatR: 62, road: 230, cp: .4, inner: 10, innerR: 48, roofs: 5, sites: true, pal: 'marib', fog: 0xe3c491, extraTrucks: 3,
@@ -309,6 +309,7 @@ function prepareTerrain(data) {
     for (let k = 0; k < 16; k++) { const a = k / 16 * PI * 2; for (const r of [14, 30]) { const d = hAt(x + Math.cos(a) * r, z + Math.sin(a) * r) - c; s += d * d; } }
     if (s < best) { best = s; village.set(x, LV.sea ? Math.max(c, seaY + 1.8) : c, z); }
   }
+  if (LV.at) village.set(LV.at[0], hAt(LV.at[0], LV.at[1]), LV.at[1]); // the town stands where the real one does
   // start point: direction with gentlest path
   let bc = 1e9, bdir = 0;
   for (let k = 0; k < 16; k++) {
@@ -685,9 +686,22 @@ function buildAden() {
   whiteMosque(ax, az, 18, 13, [[0, 0, 3.6], [-5.5, 0, 2.2], [5.5, 0, 2.2]], true);
   souq(cx, cz, ga, [ax, az]);
   const R = LV.flatR - 8, sp = 11.5;
-  for (let gz = -R; gz <= R; gz += sp) for (let gx2 = -R; gx2 <= R; gx2 += sp) {
+  if (OSM) { // Crater's buildings on their real footprints, its real streets paved
+    osmStreets(R + 70);
+    for (const b of OSM.blds) {
+      let A = 0, mx = 0, mz = 0; for (let i = 0; i < b.length; i++) { const [x1, z1] = b[i], [x2, z2] = b[(i + 1) % b.length]; A += x1 * z2 - x2 * z1; mx += x1; mz += z1; }
+      const sz = clamp(Math.sqrt(Math.abs(A) / 2) * 1.05, 4.5, 13), x = cx + mx / b.length, z = cz + mz / b.length, r = Math.hypot(x - cx, z - cz);
+      if (r < 15 || r > R + 60 || hAt(x, z) < seaY + 1.5 || segDist(x, z, roadA, roadB)[0] < 6 + sz / 2 || osmClear(x, z) < sz * .45) continue;
+      if (Math.abs(x - ax) < 11 + sz / 2 && Math.abs(z - az) < 9 + sz / 2) continue;
+      const w = sz * rnd(.9, 1.1), d = sz * rnd(.9, 1.1);
+      if (houses.some(o => Math.abs(o.x - x) < (o.w + w) / 2 + .6 && Math.abs(o.z - z) < (o.d + d) / 2 + .6)) continue;
+      buildHouse(x, z, w, d, 3 + (Math.random() * 4 | 0), S.aden[Math.random() * S.aden.length | 0]);
+    }
+  }
+  for (let gz = -R; gz <= R; gz += sp) for (let gx2 = -R; gx2 <= R; gx2 += sp) { // the grid fills in what the map leaves out
     const x = cx + gx2 + rnd(-.8, .8), z = cz + gz + rnd(-.8, .8), r = Math.hypot(x - cx, z - cz);
     if (r > R || r < 17 || segDist(x, z, roadA, roadB)[0] < 9.5 || hAt(x, z) < seaY + 1.5) continue;
+    if (OSM && (osmClear(x, z) < 4.5 || houses.some(o => Math.abs(o.x - x) < o.w / 2 + 5.5 && Math.abs(o.z - z) < o.d / 2 + 5.5))) continue;
     if (Math.abs(x - ax) < 15 && Math.abs(z - az) < 14) continue;
     buildHouse(x, z, rnd(8, 10), rnd(8, 10), 3 + (Math.random() * 4 | 0), S.aden[Math.random() * S.aden.length | 0]);
   }
@@ -716,7 +730,7 @@ function buildAden() {
 }
 // ---- Shibam: the walled mud-brick tower city in Wadi Hadhramaut ----
 function buildShibam() {
-  const S = regionStyles(), cx = village.x, cz = village.z, HX = 64, HZ = 50;
+  const S = regionStyles(), cx = village.x, cz = village.z, HX = LV.rect[0], HZ = LV.rect[1];
   const u = new THREE.Vector2(roadA.x - cx, roadA.y - cz).normalize(), pp = new THREE.Vector2(-u.y, u.x);
   const txx = HX / Math.max(1e-3, Math.abs(u.x)), tzz = HZ / Math.max(1e-3, Math.abs(u.y)), tg = Math.min(txx, tzz);
   const G = { x: cx + u.x * tg, z: cz + u.y * tg, perp: txx < tzz ? [0, 1] : [1, 0] };
@@ -726,7 +740,21 @@ function buildShibam() {
   const px = cx + u.x * (tg - 20) + pp.x * 16, pz = cz + u.y * (tg - 20) + pp.y * 16;
   buildHouse(px, pz, 15, 12, 6, { ...S.shibam, topN: 3 });
   const sp = 9.0, pick = () => { const r = Math.random(); return r < .3 ? S.shibam : r < .5 ? S.shibamT : r < .68 ? S.shibamW : r < .86 ? S.shibamB : S.shibamM; };
-  for (let gz = -HZ + 6; gz <= HZ - 6; gz += sp) for (let gx2 = -HX + 6; gx2 <= HX - 6; gx2 += sp) {
+  if (OSM) { // every tower on its real footprint (505 buildings mapped in OpenStreetMap)
+    const placed = [[ax, az, 7.5, 6], [px, pz, 8, 6.5]];
+    for (const b of OSM.blds) {
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of b) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      const w = clamp(x1 - x0 - .5, 3, 14), d = clamp(z1 - z0 - .5, 3, 14), x = cx + (x0 + x1) / 2, z = cz + (z0 + z1) / 2;
+      const ox = Math.abs(x - cx), oz = Math.abs(z - cz), inside = ox < HX - 2.5 && oz < HZ - 2.5;
+      if (!inside && (ox > HX + 40 || oz > HZ + 40 || (ox < HX + 3 && oz < HZ + 3))) continue;
+      if (segDist(x, z, roadA, roadB)[0] < 4 + Math.max(w, d) / 2 || Math.hypot(x - cx, z - cz) < 8) continue;
+      if (placed.some(p => Math.abs(p[0] - x) < p[2] + w / 2 - .3 && Math.abs(p[1] - z) < p[3] + d / 2 - .3)) continue;
+      placed.push([x, z, w / 2, d / 2]);
+      const edge = Math.max(ox / HX, oz / HZ);
+      buildHouse(x, z, w, d, inside ? 5 + (Math.random() * (edge > .8 ? 3 : 5) | 0) : 2 + (Math.random() * 3 | 0), pick());
+    }
+  }
+  else for (let gz = -HZ + 6; gz <= HZ - 6; gz += sp) for (let gx2 = -HX + 6; gx2 <= HX - 6; gx2 += sp) {
     const x = cx + gx2 + rnd(-.4, .4), z = cz + gz + rnd(-.4, .4);
     if (Math.hypot(x - cx, z - cz) < 12 || segDist(x, z, roadA, roadB)[0] < 7) continue;
     if (Math.abs(x - ax) < 12 && Math.abs(z - az) < 11) continue;
@@ -1994,7 +2022,7 @@ function streetPt(s, lat, out = new THREE.Vector2()) {
 }
 function setupStreet() {
   street.L = roadA.distanceTo(roadB);
-  street.s1 = street.L - (LV.wallR ? LV.wallR + 14 : LV.rect ? 64 : LV.innerR + 12);
+  street.s1 = street.L - (LV.wallR ? LV.wallR + 14 : LV.rect ? Math.max(LV.rect[0], LV.rect[1]) : LV.innerR + 12);
   street.s0 = Math.max(24, street.s1 - (LV.street || 120));
   street.on = street.s1 - street.s0 > 40;
   street.ang = Math.atan2(roadB.x - roadA.x, roadB.y - roadA.y);
