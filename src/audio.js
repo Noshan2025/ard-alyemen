@@ -12,9 +12,45 @@ function audioInit() {
       master = AC.createGain(); master.gain.value = .55; master.connect(AC.destination);
       noise = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
       const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      buildVerb();
     }
     AC.resume();
   } catch (e) {}
+}
+// ---- valley acoustics, all synthesised (no files): a convolution reverb whose impulse is a dusty decaying tail
+// plus a few slap-back echoes off the mountain walls at 0.3 / 0.7 / 1.2 s ----
+let verb = null;
+function buildVerb() {
+  const sr = AC.sampleRate, len = sr * 2.8 | 0, ir = AC.createBuffer(2, len, sr);
+  for (let c = 0; c < 2; c++) {
+    const d = ir.getChannelData(c);
+    for (let i = 0; i < len; i++) { const tt = i / sr; d[i] = (Math.random() * 2 - 1) * Math.exp(-tt * 2.6) * .35 * Math.min(1, tt * 40); }
+    for (const [dt, a] of [[.31 + c * .04, .5], [.72 - c * .05, .33], [1.22 + c * .07, .2], [1.9, .1]]) { // the slaps, a little different left and right
+      const s0 = dt * sr | 0; for (let i = 0; i < sr * .06 && s0 + i < len; i++) d[s0 + i] += (Math.random() * 2 - 1) * a * Math.exp(-i / (sr * .012));
+    }
+  }
+  const cv = AC.createConvolver(); cv.buffer = ir;
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; // rock and distance eat the highs of the echoes
+  const g = AC.createGain(); g.gain.value = .55;
+  cv.connect(lp); lp.connect(g); g.connect(master); verb = cv;
+}
+// send a sound to the valley: farther sounds are more echo than direct
+function toVerb(node, dist) { if (verb) { const s = AC.createGain(); s.gain.value = clamp(.18 + dist / 160, .18, .85); node.connect(s); s.connect(verb); } }
+const SPEED_OF_SOUND = 343;
+// a bullet passing close by: the supersonic crack (a sharp snap) and the whine of the round tearing past
+function crack(d, heavy) {
+  if (!AC || AC.state !== 'running') return;
+  const t = AC.currentTime;
+  const s = AC.createBufferSource(); s.buffer = noise; const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2200;
+  const g = AC.createGain(); g.gain.setValueAtTime(heavy ? 1.1 : .8, t); g.gain.exponentialRampToValueAtTime(.001, t + .018);
+  s.connect(hp); hp.connect(g); g.connect(master); toVerb(g, 40); s.start(t, rnd(0, 1.5)); s.stop(t + .03);
+  if (Math.random() < .5 && playSample('whiz', rnd(.45, .7), rnd(.9, 1.2))) return;
+  const w = AC.createBufferSource(); w.buffer = noise; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 9;
+  bp.frequency.setValueAtTime(rnd(2600, 3400), t); bp.frequency.exponentialRampToValueAtTime(rnd(500, 800), t + .16);
+  const wg = AC.createGain(); wg.gain.setValueAtTime(.001, t); wg.gain.exponentialRampToValueAtTime(.7, t + .03); wg.gain.exponentialRampToValueAtTime(.001, t + .18);
+  const pan = AC.createStereoPanner ? AC.createStereoPanner() : null;
+  w.connect(bp); bp.connect(wg); if (pan) { pan.pan.setValueAtTime(rnd(-1, 1), t); pan.pan.linearRampToValueAtTime(rnd(-1, 1), t + .18); wg.connect(pan); pan.connect(master); } else wg.connect(master);
+  w.start(t, rnd(0, 1.5)); w.stop(t + .2);
 }
 // recorded gunfire: real shots, a passing-bullet whizz and a distant battle bed (synth is the fallback)
 const SND = { shot: ['voice/shot1.mp3', 'voice/shot2.mp3', 'voice/shot3.mp3', 'voice/shot4.mp3'], whiz: ['voice/whiz1.mp3'], amb: ['voice/battle_amb.mp3'] }, sndBuf = {};
@@ -22,11 +58,11 @@ function loadSnd() {
   if (!AC) return;
   for (const k in SND) for (const u of SND[k]) if (!(u in sndBuf)) { sndBuf[u] = null; fetch(u).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(d => { sndBuf[u] = d; }).catch(() => { delete sndBuf[u]; }); }
 }
-function playSample(kind, vol, rate = 1, lp = 20000) {
+function playSample(kind, vol, rate = 1, lp = 20000, when = 0, dist = -1) {
   const ready = SND[kind].filter(u => sndBuf[u]); if (!ready.length) return false;
   const src = AC.createBufferSource(); src.buffer = sndBuf[ready[Math.random() * ready.length | 0]]; src.playbackRate.value = rate;
   const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; const g = AC.createGain(); g.gain.value = vol;
-  src.connect(f); f.connect(g); g.connect(master); src.start(); return src;
+  src.connect(f); f.connect(g); g.connect(master); if (dist >= 0) toVerb(g, dist); src.start(AC.currentTime + when); return src;
 }
 let ambSrc = null;
 function battleAmb(on) {
@@ -38,13 +74,16 @@ function battleAmb(on) {
 function whiz() { if (AC && AC.state === 'running') playSample('whiz', rnd(.5, .8), rnd(.85, 1.2)); }
 function sfx(type, dist = 0, k = 1, p) {
   if (!AC || AC.state !== 'running') return;
-  const t = AC.currentTime, vol = clamp(k / (1 + dist / 22), 0, 1.5);
-  if (vol < .02) return;
-  // real recorded shot: pitch follows the weapon (heavier gun = deeper), distance muffles it
-  if (type === 'gun' && playSample('shot', vol * p[2] * 1.25, clamp(p[0] / 1300, .55, 1.45) * rnd(.94, 1.06), 16000 / (1 + dist / 25))) return;
+  // sound travels at 343 m/s: far away you see the flash first and hear it a moment later
+  const lag = (type === 'gun' || type === 'boom' || type === 'rumble') && dist > 20 ? dist / SPEED_OF_SOUND : 0;
+  const t = AC.currentTime + lag, vol = clamp(k / (1 + dist / 22), 0, 1.5);
+  if (vol < .02 && type !== 'boom') return;
+  // real recorded shot: pitch follows the weapon (heavier gun = deeper), distance muffles it, the valley throws it back
+  if (type === 'gun' && playSample('shot', vol * p[2] * 1.25, clamp(p[0] / 1300, .55, 1.45) * rnd(.94, 1.06), 16000 / (1 + dist / 25), lag, dist)) return;
   const src = AC.createBufferSource(); src.buffer = noise; src.playbackRate.value = rnd(.9, 1.1);
   const f = AC.createBiquadFilter(), g = AC.createGain();
-  src.connect(f); f.connect(g); g.connect(master);
+  src.connect(f); f.connect(g); g.connect(master); if (type === 'gun' || type === 'boom' || type === 'rumble') toVerb(g, dist);
+  if (type === 'boom') bassRumble(t, dist, k);
   let dur;
   if (type === 'gun') { f.type = 'lowpass'; f.frequency.value = p[0] / (1 + dist / 80); dur = p[1] * (1 + dist / 120); g.gain.setValueAtTime(vol * p[2], t); }
   else if (type === 'boom') { f.type = 'lowpass'; f.frequency.value = 380; dur = 1.6; g.gain.setValueAtTime(vol * 1.6, t); }
@@ -60,6 +99,17 @@ function sfx(type, dist = 0, k = 1, p) {
     og.gain.setValueAtTime(vol * (type === 'boom' ? 1.4 : .6), t); og.gain.exponentialRampToValueAtTime(.001, t + (type === 'boom' ? .9 : .14));
     o.connect(og); og.connect(master); o.start(t); o.stop(t + 1);
   }
+}
+// the ground shake of a blast: a sub-bass thump that rolls on, heavier (relative to the crack) the farther it is
+function bassRumble(t, dist, k) {
+  const v = clamp(k * 1.3 / (1 + dist / 120), .05, 1.4);
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine';
+  o.frequency.setValueAtTime(rnd(48, 58), t); o.frequency.exponentialRampToValueAtTime(26, t + 2.2);
+  g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(v, t + .05); g.gain.exponentialRampToValueAtTime(.001, t + 2.4);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + 2.5);
+  const n = AC.createBufferSource(); n.buffer = noise; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 110;
+  const ng = AC.createGain(); ng.gain.setValueAtTime(v * 1.6, t + .04); ng.gain.exponentialRampToValueAtTime(.001, t + 3);
+  n.connect(lp); lp.connect(ng); ng.connect(master); toVerb(ng, dist + 60); n.start(t, rnd(0, 1)); n.stop(t + 3.1);
 }
 // a short human cry: a voiced sawtooth through vowel formants, pitch falling
 function cry(dist, k, death, ally) {
@@ -84,18 +134,15 @@ const LINES = {
   ready: ['أبشر يا شيخ!', 'اشتد يا شيخ!', 'أبشر! اشتد يا شيخ!', 'أبشر أبشر!'],
   down: ['أنا مصاب! إسعاف!', 'أصابوني يا قائد!'],
   heal: ['الحمد لله، تعافيت'],
+  cover: ['غطّوني يا رجال!'], follow: ['الحقوني يا رجال!'], coverR: ['مغطّينك! تقدّم!'], medic: ['اصمد! أنا جايك!'], revived: ['قوم يا بطل! قاتل!'],
 };
 let arVoice = null, voiceT = 0, subT = 0;
 function pickVoice() { try { const vs = speechSynthesis.getVoices(); arVoice = vs.find(v => /^ar[-_](YE|SA)/i.test(v.lang)) || vs.find(v => /^ar/i.test(v.lang)) || null; } catch (e) {} }
 try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
 // the commander's own recorded voice (Yemeni dialect) for the attack and flee calls
-const CLIPS = {
-  attack: [['voice/attack3.mp3', 'فوقهم يا رجال! فوقهم! ولا يبقى واحد يا حمران العيون!'], ['voice/attack3.mp3', 'فوقهم يا رجال! فوقهم! ولا يبقى واحد يا حمران العيون!'], ['voice/attack1.mp3', 'فوقهم يا رجال! فوقهم! ولا يبقى منهم واحد!'], ['voice/attack2.mp3', 'فوقهم يا رجال! فوقهم!']],
-  sq0: [['voice/sq_sayel.mp3', 'أبشر يا شيخ واشتد!']],
-  sq1: [['voice/sq_theeb.mp3', 'أبشر أبشر!']],
-  sq2: [['voice/sq_nimr.mp3', 'فوقهم كلهم! أبشر أبشر!']],
-  flee: [['voice/flee1.mp3', 'شردوا! شردوا!'], ['voice/flee2.mp3', 'شردوا! لاذوا بالفرار!'], ['voice/flee3.mp3', 'شردوا! تركوا معداتهم خلفهم!'], ['voice/flee4.mp3', 'وها هم يفرون من رجال الرجال!']],
-};
+// battle calls in Yemeni dialect (ar-YE Saleh voice through a light field-radio filter). Keys: the leader's calls by name,
+// squadmates' calls as name_slot (each squadmate has his own pitch)
+const CLIPS = {"attack": [["voice/ye/attack1.mp3", "فوقهم يا رجال! فوقهم! لا يبقى منهم واحد!"], ["voice/ye/attack2.mp3", "هجوم يا رجال! هجوم! يا حمران العيون!"], ["voice/ye/attack3.mp3", "اقتحموا يا رجال! فوقهم فوقهم!"]], "cover": [["voice/ye/cover1.mp3", "غطّوني يا رجال! غطّوني!"], ["voice/ye/cover2.mp3", "ارموا عليهم، وأنا أتقدّم!"]], "follow": [["voice/ye/follow1.mp3", "الحقوني يا رجال! معي معي!"], ["voice/ye/follow2.mp3", "تحرّكوا معي، ولا تتفرّقوا!"]], "down": [["voice/ye/down1.mp3", "انضربت يا رجال! إسعاف! إسعاف!"], ["voice/ye/down2.mp3", "أصبت! أصبت! إسعاف بسرعة!"]], "nade": [["voice/ye/nade1.mp3", "قنبلة! انبطحوا!"], ["voice/ye/nade2.mp3", "انتبهوا! قنبلة!"]], "flee": [["voice/ye/flee1.mp3", "شردوا! شردوا يا رجال! الحقوهم!"], ["voice/ye/flee2.mp3", "شوفوهم هربوا! لا تخلّوهم!"], ["voice/ye/flee3.mp3", "شردوا وتركوا سلاحهم خلفهم!"]], "yes_0": [["voice/ye/yes_0_1.mp3", "أبشر يا شيخ!"], ["voice/ye/yes_0_2.mp3", "حاضرين، على أمرك!"]], "yes_1": [["voice/ye/yes_1_1.mp3", "أبشر يا شيخ!"], ["voice/ye/yes_1_2.mp3", "حاضرين، على أمرك!"]], "yes_2": [["voice/ye/yes_2_1.mp3", "أبشر يا شيخ!"], ["voice/ye/yes_2_2.mp3", "حاضرين، على أمرك!"]], "ready_0": [["voice/ye/ready_0_1.mp3", "أبشر أبشر! فوقهم!"], ["voice/ye/ready_0_2.mp3", "اشتد يا شيخ! احنا معك!"]], "ready_1": [["voice/ye/ready_1_1.mp3", "أبشر أبشر! فوقهم!"], ["voice/ye/ready_1_2.mp3", "اشتد يا شيخ! احنا معك!"]], "ready_2": [["voice/ye/ready_2_1.mp3", "أبشر أبشر! فوقهم!"], ["voice/ye/ready_2_2.mp3", "اشتد يا شيخ! احنا معك!"]], "coverR_0": [["voice/ye/coverR_0_1.mp3", "مغطّينك! تقدّم!"]], "coverR_1": [["voice/ye/coverR_1_1.mp3", "مغطّينك! تقدّم!"]], "coverR_2": [["voice/ye/coverR_2_1.mp3", "مغطّينك! تقدّم!"]], "down_0": [["voice/ye/down_0_1.mp3", "أنا مصاب! إسعاف!"]], "down_1": [["voice/ye/down_1_1.mp3", "أنا مصاب! إسعاف!"]], "down_2": [["voice/ye/down_2_1.mp3", "أنا مصاب! إسعاف!"]], "medic_0": [["voice/ye/medic_0_1.mp3", "اصمد! أنا جايك!"]], "medic_1": [["voice/ye/medic_1_1.mp3", "اصمد! أنا جايك!"]], "medic_2": [["voice/ye/medic_2_1.mp3", "اصمد! أنا جايك!"]], "revived_0": [["voice/ye/revived_0_1.mp3", "قوم يا بطل! أنت بخير، قاتل!"]], "revived_1": [["voice/ye/revived_1_1.mp3", "قوم يا بطل! أنت بخير، قاتل!"]], "revived_2": [["voice/ye/revived_2_1.mp3", "قوم يا بطل! أنت بخير، قاتل!"]]};
 const clipBuf = {};
 let voiceSrc = null;
 function loadClips() {
@@ -123,6 +170,7 @@ function duckZamil() { if (!zamil || zamil.ducked) return; zamil.ducked = true; 
 function stopZamil() { if (!zamil) return; try { zamil.src.stop(); } catch (e) {} zamil = null; }
 function playClip(kind) {
   const ready = (CLIPS[kind] || []).filter(([u]) => clipBuf[u]);
+  if (!ready.length) loadClips(); // first call before the clips were fetched: fetch now, the device voice covers this once
   if (!ready.length || !AC || AC.state !== 'running') return null;
   const [u, text] = ready[Math.random() * ready.length | 0];
   try { voiceSrc?.stop(); } catch (e) {}
@@ -132,8 +180,10 @@ function playClip(kind) {
   return text;
 }
 function speak(kind, who = 'أنت', pitch = 1) {
-  if (who === 'أنت') { const t = playClip(kind); if (t) { $('vsub').textContent = who + ': ' + t; subT = 3.2; return; } }
-  const L = LINES[kind], text = L[Math.random() * L.length | 0];
+  const mate = who !== 'أنت' && later.npcs.find(n => n.name === who && n.team === 'ally');
+  const t = playClip(mate ? kind + '_' + mate.slot : kind);
+  if (t) { $('vsub').textContent = who + ': ' + t; subT = 3.2; return; }
+  const L = LINES[kind] || LINES.yes, text = L[Math.random() * L.length | 0];
   $('vsub').textContent = who + ': ' + text; subT = 2.6;
   try {
     if (!window.speechSynthesis) return;
@@ -150,9 +200,9 @@ function squadReady() {
   const a = later.npcs.filter(n => n.team === 'ally' && n.alive && !n.downed).sort(() => Math.random() - .5);
   const L = LINES.ready.slice().sort(() => Math.random() - .5);
   a.forEach((n, i) => setTimeout(() => {
-    const k = 'sq' + n.slot, ready = (CLIPS[k] || []).filter(([u]) => clipBuf[u]);
+    const k = 'ready_' + n.slot, ready = (CLIPS[k] || []).filter(([u]) => clipBuf[u]);
     if (ready.length && AC && AC.state === 'running') {
-      const [u, text] = ready[0]; const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = clipBuf[u]; g.gain.value = 1.5;
+      const [u, text] = ready[Math.random() * ready.length | 0]; const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = clipBuf[u]; g.gain.value = 1.5;
       src.connect(g); g.connect(master); src.start(); $('vsub').textContent = n.name + ': ' + text; subT = 2.6; return;
     }
     $('vsub').textContent = n.name + ': ' + L[i % L.length]; subT = 2.4;
@@ -177,7 +227,7 @@ function rotor(on) {
 
 export function __set_subT(v) { return (subT = v); }
 
-export { AC, master, noise, audioInit, SND, sndBuf, loadSnd, playSample, ambSrc, battleAmb, whiz, sfx, cry, LINES, arVoice, voiceT, subT, pickVoice, CLIPS, clipBuf, voiceSrc, loadClips, zamil, zamilBuf, startZamil, duckZamil, stopZamil, playClip, speak, squadReady, allyReply, rotorNode, rotor };
+export { AC, master, noise, audioInit, SND, sndBuf, loadSnd, playSample, ambSrc, battleAmb, whiz, sfx, cry, LINES, arVoice, voiceT, subT, pickVoice, CLIPS, clipBuf, voiceSrc, loadClips, zamil, zamilBuf, startZamil, duckZamil, stopZamil, playClip, speak, squadReady, allyReply, rotorNode, rotor, crack };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   sfx: { get: () => sfx, enumerable: true },

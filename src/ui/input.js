@@ -1,6 +1,6 @@
 // src/ui/input.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { $, TX, TY, VW, canvas, isTouch, later } from '../core.js';
+import { $, TX, TY, VW, canvas, isTouch, later, SET } from '../core.js';
 import { allyReply, audioInit, speak, squadReady } from '../audio.js';
 import { blowDrone, callDrone, callMissile, launchers } from '../vehicles/enemy.js';
 import { curW, player, setWeapon, throwGrenade, useMed } from '../weapons/player.js';
@@ -12,7 +12,7 @@ const input = { mx: 0, my: 0, lookX: 0, lookY: 0, fire: false, sprint: false, ke
 const touches = new Map();
 const joy = $('joy'), joyK = joy.firstElementChild;
 const tz = $('tz');
-function lookSens() { const z = player.ads ? (player.vehicle ? .45 : curW().def.zoom ? 1 / curW().def.zoom : .6) : 1; return z; }
+function lookSens() { const z = player.ads ? (player.vehicle ? .45 : curW().def.zoom ? 1 / curW().def.zoom : .6) : 1; return z * SET.sens; }
 tz.addEventListener('touchstart', e => {
   e.preventDefault(); audioInit();
   for (const t of e.changedTouches) {
@@ -55,6 +55,7 @@ tbtn('bA', () => { player.ads = !player.ads; $('bA').classList.toggle('act', pla
 tbtn('bR', () => startReload());
 tbtn('bJ', () => jump());
 tbtn('bW', () => cycleWeapon());
+tbtn('bH', () => togglePistol());
 // tapping the weapon name / ammo box also switches weapon
 $('wn').parentElement.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); cycleWeapon(); }, { passive: false });
 tbtn('bE', () => toggleVehicle());
@@ -75,6 +76,8 @@ function showStance() { const s = player.stance || 0; for (let i = 0; i < 3; i++
 $('stance').addEventListener('click', () => setStance(((player.stance || 0) + 1) % 3 || 0));
 $('stance').addEventListener('touchend', e => { e.preventDefault(); setStance(((player.stance || 0) + 1) % 3); }, { passive: false });
 function cycleWeapon() { setWeapon((player.w + 1) % player.weapons.length); }
+// pistol in / back to the long gun you had: one tap (mobile) or 4 / B (PC)
+function togglePistol() { const pi = player.weapons.findIndex(w => w.def.side); if (pi < 0) return; setWeapon(player.w === pi ? (player.lastW ?? 0) : pi); }
 function toggleVehicle() { if (player.vehicle) exitVehicle(); else { const t = nearestTruck(); if (t) enterVehicle(t); } }
 // three quick squad orders: Q (or the squad button) opens them, 1 / 2 / 3 or a tap picks one
 const ORDERS = ['لحاق بي', 'غطِّني', 'هجوم'], ORD_BTN = ['الفرقة<br>لحاق', 'الفرقة<br>تغطية', 'الفرقة<br>هجوم'];
@@ -82,7 +85,8 @@ let sqmT = 0;
 function squadMenu(open = $('sqm').classList.contains('hide')) { $('sqm').classList.toggle('hide', !open); sqmT = open ? 6 : 0; for (const id of ['bG', 'bM']) $(id).style.visibility = open && isTouch ? 'hidden' : ''; for (let i = 0; i < 3; i++) $('sq' + i).classList.toggle('on', i === player.sqMode); }
 function setOrder(i) {
   player.sqMode = i; squadMenu(false);
-  if (i === 2) { speak('attack'); squadReady(); player.voiceCd = 6; } else allyReply();
+  if (i === 2) { speak('attack'); squadReady(); } else { speak(i ? 'cover' : 'follow'); allyReply(i ? 'coverR' : 'yes'); }
+  player.voiceCd = 6;
   later.say('الفرقة: ' + ORDERS[i]); $('bQ').innerHTML = ORD_BTN[i];
 }
 function cycleSquad() { setOrder((player.sqMode + 1) % 3); }
@@ -110,7 +114,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyC') setStance(1);
   if (e.code === 'KeyZ' || e.code === 'ControlLeft') setStance(2);
   if (/^Digit[1-3]$/.test(e.code) && !$('sqm').classList.contains('hide')) setOrder(+e.code[5] - 1);
-  else if (/^Digit[1-3]$/.test(e.code) && +e.code[5] <= player.weapons.length) setWeapon(+e.code[5] - 1);
+  else if (/^Digit[1-4]$/.test(e.code) && +e.code[5] <= player.weapons.length) setWeapon(+e.code[5] - 1);
+  if (e.code === 'KeyB') togglePistol();
   if (e.code === 'KeyE') toggleVehicle();
   if (e.code === 'KeyX') later.switchSeat();
   if (e.code === 'KeyF') { if (player.airCd > 0 && player.droneCd > 0 && !(launchers.some(o => o.team === 'ally' && !o.wrecked) && player.misCd <= 0)) later.say('الإسناد الجوي جاهز بعد ' + Math.ceil(player.airCd) + ' ثانية'); else $('air').classList.toggle('hide'); }

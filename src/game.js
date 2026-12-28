@@ -1,6 +1,6 @@
 // src/game.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { $, FOGC, LEVELS, LV, PI, SIDE, VH, VW, WEAPONS, camera, canvas, clamp, flash, isTouch, lerp, loadout, postCam, postMat, postScene, renderer, rnd, rt, scene, sideOn, sky, sun, sunDir, __set_loadout, __set_SIDE, later } from './core.js';
+import { $, FOGC, LEVELS, LV, PI, SET, saveSet, SIDE, VH, VW, WEAPONS, camera, canvas, clamp, flash, isTouch, lerp, loadout, postCam, postMat, postScene, renderer, rnd, rt, scene, sideOn, sky, sun, sunDir, __set_loadout, __set_SIDE, later } from './core.js';
 import { PLAY, buildTerrain, castle, hAt, houses, prepareTerrain, roadA, roadB, seaY, solids, village } from './levels/terrain.js';
 import { OSM, buildNature, buildVillage, collapseHouse, posts, sites, trees, updateFires, __set_OSM } from './levels/cities.js';
 import { _v, castRay } from './weapons/rays.js';
@@ -135,8 +135,9 @@ function updatePlayer(dt) {
   // view model pose
   const rl = player.reloading > 0 ? Math.sin(clamp(1 - player.reloading / def.reload, 0, 1) * PI) : 0;
   const sway = Math.sin(performance.now() / 160) * Math.hypot(player.vel.x, player.vel.z) * .0025;
-  vm.position.set(lerp(.16, 0, player.adsK) + sway, lerp(-.17, def.kind === 'sn' ? -.085 : -.095, player.adsK) - rl * .15 + Math.abs(sway) * .5, lerp(-.5, -.36, player.adsK) + recoil * .8);
-  vm.rotation.set(recoil * 1.2 + rl * .6, rl * .4, rl * .3);
+  const pst = def.kind === 'pst'; // pistol: held out on straight arms, front post lined up in the rear notch
+  vm.position.set(lerp(pst ? .12 : .16, 0, player.adsK) + sway, lerp(-.17, pst ? -.047 : def.kind === 'sn' ? -.085 : -.095, player.adsK) - rl * .15 + Math.abs(sway) * .5, lerp(-.5, pst ? -.42 : -.36, player.adsK) + recoil * .8);
+  vm.rotation.set(recoil * (pst ? 2.8 : 1.2) + rl * .6, rl * .4, rl * .3); // a pistol's muzzle flips up harder and settles
   if (flashT > 0) { __set_flashT(flashT - (dt)); if (flashT <= 0) vmFlash.visible = false; }
 }
 
@@ -183,7 +184,20 @@ $('em').onclick = toMenu; $('pm').onclick = toMenu;
 $('pc').onclick = () => { $('pause').classList.add('hide'); state = 'play'; };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 
+// graphics level: 'lite' renders at 1x pixels without sun shadows (three recompiles the shaders by itself)
+function applyGfx() {
+  renderer.setPixelRatio(SET.lite ? 1 : Math.min(devicePixelRatio, isTouch ? 1.5 : 2)); sun.castShadow = !SET.lite; resize();
+  $('gfx0').classList.toggle('on', !SET.lite); $('gfx1').classList.toggle('on', SET.lite);
+}
+function buildSettings() {
+  const r = $('sens'); r.value = SET.sens; $('sensV').textContent = SET.sens.toFixed(1);
+  r.oninput = () => { SET.sens = +r.value; $('sensV').textContent = SET.sens.toFixed(1); saveSet(); };
+  $('gfx0').onclick = () => { SET.lite = false; saveSet(); applyGfx(); };
+  $('gfx1').onclick = () => { SET.lite = true; saveSet(); applyGfx(); };
+  applyGfx();
+}
 function buildMenu() {
+  if (!buildMenu.done) { buildMenu.done = true; buildSettings(); }
   $('lvls').innerHTML = LEVELS.map(l => `<button class="lv ${l.on ? 'on' : ''} ${l === LV ? 'sel' : ''}" data-id="${l.id}" ${l.on ? '' : 'disabled'}>${l.name}<small>${l === LV ? '✓ المرحلة المختارة' : l.on ? 'اضغط للانتقال' : l.note}</small></button>`).join('');
   for (const b of $('lvls').children) b.onclick = () => {
     const l = LEVELS.find(x => x.id === b.dataset.id);
@@ -194,7 +208,7 @@ function buildMenu() {
   };
   $('msub').textContent = LV.sub;
   const draw = () => {
-    $('wps').innerHTML = Object.entries(WEAPONS).map(([k, w]) => `<button class="wp ${loadout.includes(k) ? 'on' : ''}" data-k="${k}">${w.name}</button>`).join('');
+    $('wps').innerHTML = Object.entries(WEAPONS).filter(([, w]) => !w.side).map(([k, w]) => `<button class="wp ${loadout.includes(k) ? 'on' : ''}" data-k="${k}">${w.name}</button>`).join('');
     for (const b of $('wps').children) b.onclick = () => {
       const k = b.dataset.k;
       if (loadout.includes(k)) { if (loadout.length > 1) __set_loadout(loadout.filter(x => x !== k)); }
@@ -304,7 +318,7 @@ $('sideBtn').addEventListener('touchend', e => { e.preventDefault(); __set_SIDE(
 // and only those close by draw shadows ----
 const _ce = new THREE.Vector3(), _cq = new THREE.Quaternion(), _cq2 = new THREE.Quaternion(), _ceu = new THREE.Euler();
 function cullDyn() {
-  const cp = camera.position, z = 70 / camera.fov, sh = isTouch ? 35 : 55;
+  const cp = camera.position, z = 70 / camera.fov * (SET.lite ? .72 : 1), sh = isTouch ? 35 : 55;
   const set = (o, root, far, shR) => {
     if (!o._cm) { o._cm = []; root.traverse(m => { if (m.isMesh || m.isSprite) o._cm.push(m); }); o._cs = o._cm.map(m => m.castShadow); }
     const d = root.position.distanceTo(cp), st = d > far ? 2 : d > shR ? 1 : 0;

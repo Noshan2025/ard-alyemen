@@ -19,6 +19,7 @@ const WEAPONS = {
   amr: { name: 'قنّاص عيار 50', dmg: 420, rpm: 35, mag: 5, reserve: 45, spread: .001, auto: false, reload: 3.6, range: 900, kind: 'amr', zoom: 6, truck: 160, snd: [420, .45, 1.6] },
   kon: { name: 'كونكورس حراري', dmg: 650, rpm: 20, mag: 1, reserve: 9, spread: .002, auto: false, reload: 2.2, range: 700, kind: 'kon', rocket: true, guided: true, zoom: 2.4, snd: [380, .55, 1.3] },
   law: { name: 'لاو M72', dmg: 240, rpm: 30, mag: 1, reserve: 10, spread: .004, auto: false, reload: 1.4, range: 400, kind: 'law', rocket: true, snd: [540, .33, 1] },
+  pst: { name: 'مسدس غلوك', dmg: 34, rpm: 420, mag: 17, reserve: 170, spread: .013, auto: false, reload: 1.3, range: 70, kind: 'pst', side: true, snd: [2300, .07, .55] }, // sidearm for close quarters inside houses
   rpg: { name: 'آر بي جي', dmg: 280, rpm: 30, mag: 1, reserve: 14, spread: .004, auto: false, reload: 1.6, range: 450, kind: 'rpg', rocket: true, snd: [500, .35, 1] },
 };
 // ---- sideways mode: some in-app browsers (Instagram on iPhone) never rotate; the page then turns itself 90 degrees ----
@@ -63,11 +64,16 @@ try { const want = location.hash.slice(1) || localStorage.getItem('yemen_lvl'); 
 const HEAVY = { name: 'رشاش ثقيل', dmg: 75, rpm: 520, spread: .02, range: 400, snd: [600, .2, 1.4] };
 
 let loadout = ['ak', 'pkm', 'rpg'];
+// player settings: look sensitivity and graphics level (lite = phones that struggle: 1x pixels, no sun shadows, shorter view of distant figures)
+const SET = { sens: 1, lite: false };
+try { const o = JSON.parse(localStorage.getItem('yemen_set') || 'null'); if (o) { SET.sens = clamp(+o.sens || 1, .4, 2.2); SET.lite = !!o.lite; } } catch (e) {}
+function saveSet() { try { localStorage.setItem('yemen_set', JSON.stringify(SET)); } catch (e) {} }
 try { const s = JSON.parse(localStorage.getItem('yemen_loadout') || 'null'); if (Array.isArray(s) && s.length === 3 && s.every(k => WEAPONS[k])) loadout = s; } catch (e) {}
 
 // ================= RENDERER =================
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
+renderer.localClippingEnabled = true; // the driver's view through the Hilux cab
 renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = isTouch ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; // phones: plain filtered shadows
@@ -249,4 +255,4 @@ function mergeByMaterial(root, skip = [], flat = false) {
   return root;
 }
 
-export { mergeByMaterial, lowPoly, later, $, isTouch, rnd, clamp, lerp, PI, WEAPONS, SIDE, sideOn, VW, VH, TX, TY, LEVELS, LV, HEAVY, loadout, canvas, renderer, scene, FOGC, camera, sunDir, hemi, sun, rt, postCam, postScene, postMat, flash, skyTex, sky, canvasTex, canvasTexHi, groundTex, groundNor };
+export { SET, saveSet, mergeByMaterial, lowPoly, later, $, isTouch, rnd, clamp, lerp, PI, WEAPONS, SIDE, sideOn, VW, VH, TX, TY, LEVELS, LV, HEAVY, loadout, canvas, renderer, scene, FOGC, camera, sunDir, hemi, sun, rt, postCam, postScene, postMat, flash, skyTex, sky, canvasTex, canvasTexHi, groundTex, groundNor };

@@ -5,7 +5,7 @@ import { hAt } from '../levels/terrain.js';
 import { heatTree } from '../levels/cities.js';
 import { _v, castRay } from './rays.js';
 import { arcTracer, blood, dust, explode, muzzleSmoke, puff, shake, sup, tracer, __set_shake } from '../fx.js';
-import { battleAmb, cry, duckZamil, sfx, speak, squadReady, whiz } from '../audio.js';
+import { battleAmb, crack, cry, duckZamil, sfx, speak, squadReady, whiz } from '../audio.js';
 import { npcs } from '../characters.js';
 import { _q, hurtTruck } from '../vehicles/trucks.js';
 import { blowDrone, shootDrones } from '../vehicles/enemy.js';
@@ -88,7 +88,9 @@ function npcFire(n, heavy) {
   const d = mp.distanceTo(_b);
   const hit = Math.random() < npcHitChance(n, t, d) * (heavy ? 1.1 : 1);
   const end = _d.copy(_b);
-  if (!hit) { end.add(new THREE.Vector3(rnd(-1, 1), rnd(-.6, 1), rnd(-1, 1)).multiplyScalar(1 + d * .03)); if (t === player && d > 12 && Math.random() < .35) setTimeout(whiz, Math.min(400, d * 1.2)); if (t === player && d > 6) sup.v = Math.min(1, sup.v + (heavy ? .3 : .14)); }
+  if (!hit) { end.add(new THREE.Vector3(rnd(-1, 1), rnd(-.6, 1), rnd(-1, 1)).multiplyScalar(1 + d * .03));
+    // the round reaches you before its report does: crack + whine and the suppression land together, at the bullet's arrival
+    if (t === player && d > 6 && (Math.random() < .75 || heavy)) setTimeout(() => { crack(d, heavy); sup.v = Math.min(1, sup.v + (heavy ? .3 : .14)); }, Math.min(450, d * 1.1)); }
   if (heavy) arcTracer(arcPts(mp, end, BAL.heavy[0]), BAL.heavy[0] * .6, .07); else tracer(mp, end, .03, 0xffd27a);
   if (heavy) muzzleSmoke(mp, _v.subVectors(end, mp).normalize().clone(), true);
   if (heavy && n.truck.kind === 'zu' && !hit) explode(end.clone().setY(Math.max(end.y, hAt(end.x, end.z))), 2, 0, false, false);
@@ -156,7 +158,7 @@ function playerFire() {
   alertNear(player.pos, 80);
 }
 let recoil = 0, flashT = 0;
-const KICK = { ak: [.036, .013, .3], m4: [.028, .009, .24], pkm: [.032, .011, .34], sg: [.09, .03, .5], sn: [.1, .032, .55], amr: [.17, .06, .9] };
+const KICK = { pst: [.055, .018, .16], ak: [.036, .013, .3], m4: [.028, .009, .24], pkm: [.032, .011, .34], sg: [.09, .03, .5], sn: [.1, .032, .55], amr: [.17, .06, .9] };
 // ---- ballistics: rounds fly at their muzzle speed and drop under gravity; sights are zeroed, so a round crosses the aim line at the zero range ----
 const GRAV = 9.8 * 1.5, BAL = { ak: [715, 100], m4: [910, 100], pkm: [825, 150], sg: [400, 30], sn: [830, 200], amr: [850, 300], heavy: [840, 150] };
 const _bp = new THREE.Vector3(), _bv = new THREE.Vector3(), _bd = new THREE.Vector3();

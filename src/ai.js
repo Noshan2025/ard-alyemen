@@ -4,6 +4,7 @@ import { HEAVY, PI, clamp, lerp, rnd, later } from './core.js';
 import { PLAY, hAt, seaY, solids } from './levels/terrain.js';
 import { _v, los } from './weapons/rays.js';
 import { npcs } from './characters.js';
+import { speak } from './audio.js';
 import { truckMount } from './vehicles/trucks.js';
 import { player } from './weapons/player.js';
 import { _a, _b, alertNear, npcFire, tgtPos, truckRocket } from './weapons/combat.js';
@@ -85,7 +86,7 @@ function medicDuty(n, dt) {
   n.walk = 0; n.revT = (n.revT || 0) + dt; turnTo(n, Math.atan2(pp.x - n.pos.x, pp.z - n.pos.z), dt, 6);
   if (n.revT > 3.5) {
     n.revT = 0; n.patient = null; n.crawl = false;
-    if (isP) { player.downed = false; player.bleed = 0; player.hp = 35; player.hurtT = 0; later.say(n.name + ' أسعفك! قاتل'); }
+    if (isP) { player.downed = false; player.bleed = 0; player.hp = 35; player.hurtT = 0; speak('revived', n.name); }
     else { pat.downed = false; pat.hp = 60; pat.rev = 0; pat.deadT = 0; later.feed(n.name + ' أسعف ' + pat.name); }
   }
   return true;
@@ -98,7 +99,7 @@ function pickMedics() {
     if (npcs.some(m => m.patient === h)) continue;
     let best = null, bd = 1e9; const hp = h.pos;
     for (const m of npcs) if (m !== h && m.team === 'ally' && m.alive && !m.downed && !m.patient && !m.truck) { const d = m.pos.distanceTo(hp); if (d < bd) { bd = d; best = m; } }
-    if (best) { best.patient = h; if (h === player) later.feed(best.name + ': اصمد، أنا قادم إليك!'); }
+    if (best) { best.patient = h; if (h === player) setTimeout(() => speak('medic', best.name), 1200); }
   }
 }
 function updateNpc(n, dt) {

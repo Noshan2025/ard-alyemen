@@ -32,7 +32,7 @@ function spawnLevel() {
   player.yaw = Math.atan2(-dir.x, -dir.y); player.pitch = 0;
   Object.assign(player, { stance: 0, eyeH: 1.62, hp: 100, alive: true, vehicle: null, airCd: 0, misCd: 0, droneCd: 0, shots: 0, hits: 0, kills: 0, sqMode: 0, downed: false, bleed: 0, ads: false, reloading: 0, fireCd: 0, gren: 4, med: 2, healT: 0, lastShot: -99, voiceCd: 0, fleeCd: 0 });
   $('bQ').innerHTML = 'الفرقة<br>لحاق'; $('bleed').classList.add('hide'); $('sqm').classList.add('hide');
-  player.weapons = loadout.map(k => ({ def: WEAPONS[k], mag: WEAPONS[k].mag, res: Infinity }));
+  player.weapons = [...loadout, 'pst'].map(k => ({ def: WEAPONS[k], mag: WEAPONS[k].mag, res: Infinity })); player.lastW = 0; // the pistol always rides along as the 4th
   setWeapon(0);
   // allies
   allyNames.forEach((nm, i) => spawnNpc('ally', 'ally', startPos.x - dir.x * (3 + i * 2) + dir.y * (i - 1) * 3, startPos.z - dir.y * (3 + i * 2) - dir.x * (i - 1) * 3, { slot: i, name: nm }));

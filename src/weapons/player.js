@@ -168,6 +168,21 @@ function buildViewModel(kind) {
   } else if (kind === 'kon') { // Konkurs launch tube with the thermal sight block
     C(.075, 1.1, new THREE.MeshStandardMaterial({ color: 0x4a5236, roughness: .7 }), 0, .02, -.25);
     B(.1, .12, .2, dk, -.11, .06, -.05); C(.035, .12, dk, -.11, .07, .1); B(.05, .14, .06, dk, 0, -.12, .02); B(.04, .16, .04, dk, .06, -.18, -.35); mz = -.82;
+  } else if (kind === 'pst') { // Glock-style sidearm, polymer frame, both hands on the grip; the sight line sits at y = .047
+    const poly = new THREE.MeshStandardMaterial({ color: 0x23231f, roughness: .8 }), slide = new THREE.MeshStandardMaterial({ color: 0x2c2d2e, roughness: .4, metalness: .7 });
+    B(.03, .032, .19, slide, 0, .024, -.08);                 // slide
+    B(.026, .012, .17, poly, 0, -.001, -.075);               // frame rail
+    C(.006, .012, dk, 0, .024, -.178);                        // muzzle
+    B(.024, .085, .045, poly, 0, -.05, .0).rotation.x = .3;   // grip, raked back
+    B(.004, .02, .035, poly, 0, -.018, -.045);                // trigger guard front
+    B(.022, .004, .04, poly, 0, -.03, -.035);                 // trigger guard bottom
+    B(.005, .01, .005, dk, 0, .045, -.168);                   // front sight post
+    B(.008, .009, .006, dk, -.006, .044, .004); B(.008, .009, .006, dk, .006, .044, .004); // rear notch
+    B(.02, .02, .03, poly, 0, -.1, .012);                     // magazine base
+    B(.05, .05, .09, glove, 0, -.055, .03).rotation.x = .3;   // shooting hand
+    B(.045, .045, .08, glove, -.03, -.06, .02).rotation.set(.3, .25, 0); // support hand
+    B(.045, .045, .42, sleeve, .07, -.165, .21).rotation.set(.53, .35, 0); B(.045, .045, .42, sleeve, -.07, -.165, .21).rotation.set(.53, -.35, 0); // forearms reaching up to the grip
+    mz = -.19;
   } else if (kind === 'ak' || kind === 'm4') {
     mz = kind === 'ak' ? buildAK(g) : buildM4(g);
     if (kind === 'ak' && akModel) fitGunModel(g, akModel, .015);
@@ -191,7 +206,7 @@ function buildViewModel(kind) {
     if (kind === 'law' && lawModel) mz = fitGunModel(g, lawModel, -.07, 1.45);
   }
   // arms
-  if (kind !== 'ak' && kind !== 'm4') {
+  if (kind !== 'ak' && kind !== 'm4' && kind !== 'pst') {
   B(.07, .07, .3, sleeve, .07, -.12, .3).rotation.x = .2;
   B(.06, .06, .09, glove, .02, -.08, .08);
   B(.07, .07, .4, sleeve, -.09, -.13, -.05).rotation.set(.15, -.3, 0);
@@ -206,6 +221,7 @@ function buildViewModel(kind) {
 function curW() { return player.weapons[player.w]; }
 function setWeapon(i) {
   if (player.vehicle) { later.say('انزل من السيارة لتبديل السلاح'); return; }
+  if (player.weapons[player.w] && !player.weapons[player.w].def.side) player.lastW = player.w;
   player.w = i; player.reloading = 0; player.ads = false;
   buildViewModel(curW().def.kind);
   $('wn').textContent = curW().def.name;

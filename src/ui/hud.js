@@ -77,7 +77,7 @@ function updateHud(dt) {
   vm.visible = !sc && !player.vehicle && player.alive && !player.downed && !player.drone;
   const nt = !player.vehicle && nearestTruck();
   $('bE').classList.toggle('hide', !(player.vehicle || nt));
-  $('bE').textContent = player.vehicle ? 'نزول' : 'ركوب'; $('bX').classList.toggle('hide', !player.vehicle); $('bW').classList.toggle('hide', !!player.vehicle); $('bG').classList.toggle('hide', !!player.vehicle || !!player.downed); $('bM').classList.toggle('hide', !!player.vehicle || !!player.downed);
+  $('bE').textContent = player.vehicle ? 'نزول' : 'ركوب'; $('bX').classList.toggle('hide', !player.vehicle); $('bW').classList.toggle('hide', !!player.vehicle); $('bG').classList.toggle('hide', !!player.vehicle || !!player.downed); $('bH').classList.toggle('hide', !!player.vehicle || !!player.downed); $('bM').classList.toggle('hide', !!player.vehicle || !!player.downed);
   if (!isTouch && nt && msgT <= 0) say('اضغط E لركوب سيارة الرشاش');
   $('bS').style.opacity = player.airCd > 0 ? .45 : 1;
   $('bS').innerHTML = player.airCd > 0 ? Math.ceil(player.airCd) : 'إسناد<br>جوي';

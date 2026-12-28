@@ -30,10 +30,19 @@ function enterVehicle(t) {
 }
 // from the driver's seat the model's double-sided body panels would hide the cab: show only their outer faces meanwhile
 const ONE_SIDE = new WeakMap();
+// the Hilux model's own cab (roll bar, windscreen frame, dash) sits right in front of the driver's eyes: while you drive it,
+// a box around the driver's view (truck space: |x|<1.05, 1.28<y<2.6, -0.75<z<1.2) is cut out of the model, so the road ahead is clear
+const CLIP_L = [[1, 0, 0, -1.05], [-1, 0, 0, -1.05], [0, -1, 0, 1.28], [0, 1, 0, -2.6], [0, 0, -1, -.75], [0, 0, 1, -1.2]].map(([x, y, z, c]) => new THREE.Plane(new THREE.Vector3(x, y, z), c));
+const CLIP_W = CLIP_L.map(p => p.clone()), CLIPPED = new WeakMap();
+function cabClip(t) { t.g.updateMatrixWorld(); for (let i = 0; i < 6; i++) CLIP_W[i].copy(CLIP_L[i]).applyMatrix4(t.g.matrixWorld); }
 function cabView(t, on) {
   if (!t.hi) return;
-  if (on && !t._orig) { t._orig = new Map(); t.hi.traverse(o => { if (o.isMesh && o.material.side === THREE.DoubleSide) { t._orig.set(o, o.material);
-    if (!ONE_SIDE.has(o.material)) { const m = o.material.clone(); m.side = THREE.FrontSide; ONE_SIDE.set(o.material, m); } o.material = ONE_SIDE.get(o.material); } }); }
+  const cut = t.body === 'hilux';
+  if (on && !t._orig) { t._orig = new Map(); t.hi.traverse(o => { if (!o.isMesh) return;
+    if (cut) { t._orig.set(o, o.material); if (!CLIPPED.has(o.material)) { const m = o.material.clone(); m.side = THREE.FrontSide; m.clippingPlanes = CLIP_W; m.clipIntersection = true; CLIPPED.set(o.material, m); } o.material = CLIPPED.get(o.material); }
+    else if (o.material.side === THREE.DoubleSide) { t._orig.set(o, o.material);
+    if (!ONE_SIDE.has(o.material)) { const m = o.material.clone(); m.side = THREE.FrontSide; ONE_SIDE.set(o.material, m); } o.material = ONE_SIDE.get(o.material); } });
+    if (cut) cabClip(t); }
   else if (!on && t._orig) { if (!t.wrecked) for (const [o, m] of t._orig) o.material = m; t._orig = null; }
 }
 function showSeat(t) {
@@ -81,6 +90,7 @@ function updateTruck(t, dt) {
     if (blocked) t.speed *= -.2; else { t.pos.x = nx; t.pos.z = nz; }
     for (const w of t.wheels) w.rotation.x += t.speed * dt / .42;
     t.steerA = (t.steerA || 0) + (st * 2.4 - (t.steerA || 0)) * Math.min(1, dt * 8);
+    if (t._orig && t.body === 'hilux') cabClip(t);
     if (t.cab) { t.cab.steer.rotation.z = t.steerA; t.cab.needle.rotation.z = -2.2 + Math.min(1, Math.abs(t.speed) / 17) * 3.2; }
     // turret follows camera
     const want = Math.atan2(Math.sin(player.yaw + PI - t.yaw), Math.cos(player.yaw + PI - t.yaw));
