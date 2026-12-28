@@ -60,7 +60,8 @@ function updateHud(dt) {
   $('hp').firstElementChild.style.width = player.hp + '%';
   $('hp').firstElementChild.style.background = player.hp > 50 ? '#7bd35a' : player.hp > 25 ? '#ffc23d' : '#ff4a3a';
   const w = curW();
-  if (player.vehicle) { $('am').innerHTML = '∞'; $('heat').firstElementChild.style.width = clamp(player.vehicle.heat, 0, 1) * 100 + '%'; }
+  if (player.vehicle && player.seat === 'drive') { $('spd').firstElementChild.textContent = Math.round(Math.abs(player.vehicle.speed) * 3.6); $('am').innerHTML = ''; }
+  else if (player.vehicle) { $('am').innerHTML = '∞'; $('heat').firstElementChild.style.width = clamp(player.vehicle.heat, 0, 1) * 100 + '%'; }
   else $('am').innerHTML = player.reloading > 0 ? '<small>تلقيم…</small>' : `${w.mag}<small> / ∞</small>`;
   const left = npcs.filter(n => n.team === 'enemy' && n.alive).length;
   $('cnt').textContent = `الأعداء المتبقون: ${left} من ${enemyTotal}`;
@@ -73,13 +74,22 @@ function updateHud(dt) {
   $('ch').classList.toggle('hit', crossHitT > 0); __set_crossHitT(crossHitT - (dt));
   const sc = player.ads && curW().def.zoom && !player.vehicle && player.adsK > .9;
   $('scope').classList.toggle('hide', !sc); if (sc) { const kk = curW().def.kind === 'kon'; $('retS').style.display = kk ? 'none' : ''; $('retK').style.display = kk ? '' : 'none'; } $('ch').style.opacity = sc ? 0 : (player.ads ? .5 : 1);
-  vm.visible = !sc && !player.vehicle && player.alive && !player.drone;
+  vm.visible = !sc && !player.vehicle && player.alive && !player.downed && !player.drone;
   const nt = !player.vehicle && nearestTruck();
   $('bE').classList.toggle('hide', !(player.vehicle || nt));
-  $('bE').textContent = player.vehicle ? 'نزول' : 'ركوب'; $('bW').classList.toggle('hide', !!player.vehicle);
+  $('bE').textContent = player.vehicle ? 'نزول' : 'ركوب'; $('bX').classList.toggle('hide', !player.vehicle); $('bW').classList.toggle('hide', !!player.vehicle); $('bG').classList.toggle('hide', !!player.vehicle || !!player.downed); $('bM').classList.toggle('hide', !!player.vehicle || !!player.downed);
   if (!isTouch && nt && msgT <= 0) say('اضغط E لركوب سيارة الرشاش');
   $('bS').style.opacity = player.airCd > 0 ? .45 : 1;
   $('bS').innerHTML = player.airCd > 0 ? Math.ceil(player.airCd) : 'إسناد<br>جوي';
+  // bleeding out: time left and where the nearest squadmate (the one coming for you) is, relative to where you look
+  const bl = $('bleed');
+  if (player.downed) {
+    bl.classList.remove('hide'); $('blT').textContent = Math.max(0, Math.ceil(player.bleed)) + ' ث'; $('blBar').firstElementChild.style.width = clamp(player.bleed / 18, 0, 1) * 100 + '%';
+    const m = npcs.find(n => n.patient === player) || npcs.filter(n => n.team === 'ally' && n.alive && !n.downed).sort((a, b) => a.pos.distanceTo(player.pos) - b.pos.distanceTo(player.pos))[0];
+    if (m) { const d = m.pos.distanceTo(player.pos), a = Math.atan2(m.pos.x - player.pos.x, m.pos.z - player.pos.z) - player.yaw - Math.PI;
+      $('blMed').innerHTML = `${m.revT > 0 ? 'يسعفك' : 'المسعف'}: ${m.name} — ${d | 0} م <i style="transform:rotate(${(-a).toFixed(2)}rad)">⬆</i>`; }
+    else $('blMed').textContent = 'لا أحد قريب منك';
+  } else bl.classList.add('hide');
   const rv = $('rev');
   if (reviveTarget && reviveTarget.downed && reviveTarget.rev > 0) { rv.classList.remove('hide'); rv.firstElementChild.style.width = reviveTarget.rev / 2.5 * 100 + '%'; } else rv.classList.add('hide');
   reviveTarget = null;

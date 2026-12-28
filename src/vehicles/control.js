@@ -4,7 +4,7 @@ import { $, HEAVY, PI, clamp, rnd, later } from '../core.js';
 import { PLAY, hAt, seaY, solids } from '../levels/terrain.js';
 import { _v } from '../weapons/rays.js';
 import { puff } from '../fx.js';
-import { hurtTruck, placeTruck, trucks } from './trucks.js';
+import { hurtTruck, placeTruck, trucks, makeCab, CAB_FIT } from './trucks.js';
 import { aiDrive, bossDrive, moveVehicle } from './enemy.js';
 import { curW, player, vm } from '../weapons/player.js';
 import { heavyFire } from '../weapons/combat.js';
@@ -18,14 +18,38 @@ function nearestTruck() {
   }
   return best;
 }
+const gunName = t => t.kind === 'zu' ? 'معدل 23' : t.kind === 'rkt' ? 'راجمة صواريخ' : 'دوشكا 12.7';
 function enterVehicle(t) {
   player.vehicle = t; t.team = 'ally'; vm.visible = false; player.ads = false;
-  $('wn').textContent = t.kind === 'zu' ? 'معدل 23' : t.kind === 'rkt' ? 'راجمة صواريخ' : 'دوشكا 12.7'; $('heat').classList.remove('hide');
-  later.say('أنت على الرشاش الثقيل. حرّك العصا للقيادة');
+  // you climb in behind the wheel; X (or the seat button) moves you up to the gun and back
+  player.seat = 'drive'; player.seatK = 0; player._base = null; player.yaw = t.yaw + PI; player.pitch = -.05;
+  if (!t.cab) { const fit = CAB_FIT[t.body] || CAB_FIT.shas; t.cab = makeCab(fit); t.g.add(t.cab.g); t.eye = new THREE.Vector3(.42, fit.ey + fit.dy, -.08 + fit.dz); }
+  t.cab.g.visible = true;
+  showSeat(t);
+  later.say('أنت السائق. X للانتقال إلى الرشاش');
+}
+// from the driver's seat the model's double-sided body panels would hide the cab: show only their outer faces meanwhile
+const ONE_SIDE = new WeakMap();
+function cabView(t, on) {
+  if (!t.hi) return;
+  if (on && !t._orig) { t._orig = new Map(); t.hi.traverse(o => { if (o.isMesh && o.material.side === THREE.DoubleSide) { t._orig.set(o, o.material);
+    if (!ONE_SIDE.has(o.material)) { const m = o.material.clone(); m.side = THREE.FrontSide; ONE_SIDE.set(o.material, m); } o.material = ONE_SIDE.get(o.material); } }); }
+  else if (!on && t._orig) { if (!t.wrecked) for (const [o, m] of t._orig) o.material = m; t._orig = null; }
+}
+function showSeat(t) {
+  const drv = player.seat === 'drive'; cabView(t, drv);
+  $('wn').textContent = drv ? 'السائق' : gunName(t); $('heat').classList.toggle('hide', drv); $('spd').classList.toggle('hide', !drv);
+}
+function switchSeat() {
+  const t = player.vehicle; if (!t || t.wrecked) return;
+  if (player.seat === 'drive') { player.seat = 'gun'; later.say('على الرشاش'); }
+  else { player.seat = 'drive'; player._base = null; player.yaw = t.yaw + PI; player.pitch = -.05; later.say('خلف المقود'); }
+  player.ads = false; showSeat(t);
 }
 function exitVehicle() {
   const t = player.vehicle; if (!t) return;
-  player.vehicle = null; vm.visible = true;
+  player.vehicle = null; vm.visible = true; player.seat = null; $('spd').classList.add('hide');
+  if (t.cab) t.cab.g.visible = false; cabView(t, false);
   const sx = Math.cos(t.yaw) * 2.6, sz = -Math.sin(t.yaw) * 2.6;
   player.pos.set(t.pos.x + sx, hAt(t.pos.x + sx, t.pos.z + sz), t.pos.z + sz);
   t.speed = 0; $('heat').classList.add('hide'); $('wn').textContent = curW().def.name;
@@ -56,10 +80,12 @@ function updateTruck(t, dt) {
     for (const o of trucks) if (o !== t && Math.hypot(o.pos.x - nx, o.pos.z - nz) < 3.6) blocked = true;
     if (blocked) t.speed *= -.2; else { t.pos.x = nx; t.pos.z = nz; }
     for (const w of t.wheels) w.rotation.x += t.speed * dt / .42;
+    t.steerA = (t.steerA || 0) + (st * 2.4 - (t.steerA || 0)) * Math.min(1, dt * 8);
+    if (t.cab) { t.cab.steer.rotation.z = t.steerA; t.cab.needle.rotation.z = -2.2 + Math.min(1, Math.abs(t.speed) / 17) * 3.2; }
     // turret follows camera
     const want = Math.atan2(Math.sin(player.yaw + PI - t.yaw), Math.cos(player.yaw + PI - t.yaw));
-    t.aimYaw = want; t.aimPitch = -player.pitch;
-    if (later.input.fire && t.fireCd <= 0 && t.heat < 1) { heavyFire(t, true); t.fireCd = 60 / (t.kind === 'zu' ? 330 : t.kind === 'rkt' ? 110 : HEAVY.rpm); t.heat += .028; if (t.heat >= 1) { t.heat = 1.6; later.say('الرشاش حامي! انتظر'); } }
+    if (player.seat !== 'drive') { t.aimYaw = want; t.aimPitch = -player.pitch; }
+    if (player.seat !== 'drive' && later.input.fire && t.fireCd <= 0 && t.heat < 1) { heavyFire(t, true); t.fireCd = 60 / (t.kind === 'zu' ? 330 : t.kind === 'rkt' ? 110 : HEAVY.rpm); t.heat += .028; if (t.heat >= 1) { t.heat = 1.6; later.say('الرشاش حامي! انتظر'); } }
   } else if (t.boss && !t.wrecked) bossDrive(t, dt);
   else if (t.drive && t.team === 'enemy' && t.gunner && t.gunner.alive) aiDrive(t, dt);
   else if (Math.abs(t.speed) > .05) { t.speed *= 1 - dt * 1.6; moveVehicle(t, dt); }
@@ -67,7 +93,8 @@ function updateTruck(t, dt) {
   placeTruck(t, dt);
   // dust thrown up behind the wheels on the move
   if (Math.abs(t.speed) > 3 && Math.random() < dt * Math.abs(t.speed) * .6 && later.player.pos.distanceTo(t.pos) < 170) {
-    const s = Math.sin(t.yaw), c = Math.cos(t.yaw), side = Math.random() < .5 ? -1 : 1, bx = t.pos.x - s * 2.1 * Math.sign(t.speed) + c * side * .9, bz = t.pos.z - c * 2.1 * Math.sign(t.speed) - s * side * .9;
+    const back = player.vehicle === t ? 3.4 : 2.1; // our own truck: the dust is thrown out behind, not into the cab
+    const s = Math.sin(t.yaw), c = Math.cos(t.yaw), side = Math.random() < .5 ? -1 : 1, bx = t.pos.x - s * back * Math.sign(t.speed) + c * side * .9, bz = t.pos.z - c * back * Math.sign(t.speed) - s * side * .9;
     puff(_v.set(bx, hAt(bx, bz) + .3, bz), { color: 0xc6a982, size: rnd(.9, 1.7), life: rnd(1.2, 2.2), grow: 2.4, op: .42, vel: new THREE.Vector3(rnd(-.5, .5), rnd(.4, 1), rnd(-.5, .5)) });
   }
   t.turret.rotation.y = t.aimYaw; t.gun.rotation.x = clamp(t.aimPitch, -.6, .35);
@@ -75,8 +102,9 @@ function updateTruck(t, dt) {
 }
 
 
-export { nearestTruck, enterVehicle, exitVehicle, updateTruck };
+export { nearestTruck, enterVehicle, exitVehicle, updateTruck, switchSeat };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
+  switchSeat: { get: () => switchSeat, enumerable: true },
   exitVehicle: { get: () => exitVehicle, enumerable: true },
 });

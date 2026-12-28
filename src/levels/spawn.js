@@ -30,8 +30,8 @@ function spawnLevel() {
   const dir = new THREE.Vector2().subVectors(roadB, roadA).normalize();
   player.pos.copy(startPos); player.pos.y = hAt(startPos.x, startPos.z);
   player.yaw = Math.atan2(-dir.x, -dir.y); player.pitch = 0;
-  Object.assign(player, { stance: 0, eyeH: 1.62, hp: 100, alive: true, vehicle: null, airCd: 0, misCd: 0, droneCd: 0, shots: 0, hits: 0, kills: 0, sqMode: 0, ads: false, reloading: 0, fireCd: 0, gren: 4, med: 2, healT: 0, lastShot: -99, voiceCd: 0, fleeCd: 0 });
-  $('bQ').innerHTML = 'الفرقة<br>لحاق';
+  Object.assign(player, { stance: 0, eyeH: 1.62, hp: 100, alive: true, vehicle: null, airCd: 0, misCd: 0, droneCd: 0, shots: 0, hits: 0, kills: 0, sqMode: 0, downed: false, bleed: 0, ads: false, reloading: 0, fireCd: 0, gren: 4, med: 2, healT: 0, lastShot: -99, voiceCd: 0, fleeCd: 0 });
+  $('bQ').innerHTML = 'الفرقة<br>لحاق'; $('bleed').classList.add('hide'); $('sqm').classList.add('hide');
   player.weapons = loadout.map(k => ({ def: WEAPONS[k], mag: WEAPONS[k].mag, res: Infinity }));
   setWeapon(0);
   // allies

@@ -1,6 +1,6 @@
 // src/characters.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { LV, PI, canvasTex, rnd, scene, later } from './core.js';
+import { mergeByMaterial, LV, PI, canvasTex, rnd, scene, later } from './core.js';
 import { box, hAt } from './levels/terrain.js';
 // ================= CHARACTERS =================
 const matCache = {};
@@ -64,12 +64,67 @@ const rifReady = Promise.all([import('../lib/loaders/GLTF.js'), import('../lib/u
 const RIF_POSE = [['R_UpperArm', [0, 0, 1], 1.05], ['R_UpperArm', [1, 0, 0], -.35], ['R_UpperArm', [0, 1, 0], .1], ['R_Forearm', [1, 0, 0], -1.45], ['R_Forearm', [0, 1, 0], .15],
   ['L_UpperArm', [0, 0, 1], -.95], ['L_UpperArm', [1, 0, 0], -.95], ['L_UpperArm', [0, 1, 0], -.25], ['L_Forearm', [0, 1, 0], -.55], ['L_Forearm', [1, 0, 0], -.45]];
 // mercenaries: "Soldier" by doctortex (sketchfab.com/doctortex), CC BY 4.0; mesh simplified, textures downsized, posed in code
+// ---- one draw per person: the model's separately textured parts are folded into one skinned mesh over a texture atlas
+// (colour and normal maps), built once when the model loads. Tinted copies of chosen parts get their own atlas. ----
+let ATLAS_VARIANTS = {};
+function atlasSkinned(root, tints = []) {
+  const parts = []; root.updateMatrixWorld(true);
+  root.traverse(o => { if (o.isSkinnedMesh) parts.push(o); });
+  if (parts.length < 2) return null;
+  const mats = [...new Set(parts.map(o => o.material))];
+  const ok = mats.every(m => m.map && m.map.image) && parts.every(o => { const u = o.geometry.attributes.uv; if (!u) return false;
+    for (let i = 0; i < u.count; i++) { const x = u.getX(i), y = u.getY(i); if (x < -.01 || x > 1.01 || y < -.01 || y > 1.01) return false; } return true; });
+  if (!ok) return null;
+  const G = Math.ceil(Math.sqrt(mats.length)), C = 512, PAD = 6, W = G * C;
+  const draw = (pick, fill, tint) => { const cv = document.createElement('canvas'); cv.width = cv.height = W; const cx = cv.getContext('2d'); cx.fillStyle = fill; cx.fillRect(0, 0, W, W);
+    mats.forEach((m, i) => { const img = pick(m); if (!img) return; const x = (i % G) * C, y = (i / G | 0) * C;
+      cx.drawImage(img, x, y, C, C);
+      for (const [sx, sy, sw, sh, dx, dy, dw, dh] of [[0, 0, 1, C, x - PAD, y, PAD, C], [C - 1, 0, 1, C, x + C, y, PAD, C], [0, 0, C, 1, x, y - PAD, C, PAD], [0, C - 1, C, 1, x, y + C, C, PAD]]) cx.drawImage(cv, x + sx, y + sy, sw, sh, dx, dy, dw, dh);
+      const t = tint && tint(m); if (t) { cx.globalCompositeOperation = 'multiply'; cx.fillStyle = '#' + t.getHexString(THREE.SRGBColorSpace); cx.fillRect(x, y, C, C); cx.globalCompositeOperation = 'source-over'; }
+    }); return cv; };
+  // cells are drawn at the full cell size with their edge pixels smeared into a gutter; UVs shrink a hair to stay off the seam
+  const m0 = mats[0];
+  const mk = tint => { const t = new THREE.CanvasTexture(draw(m => m.map.image, '#808080', tint)); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const n = new THREE.CanvasTexture(draw(m => m.normalMap && m.normalMap.image, '#8080ff')); n.flipY = false;
+    return new THREE.MeshStandardMaterial({ map: t, normalMap: n, normalScale: m0.normalScale.clone(), roughness: m0.roughness, metalness: m0.metalness, alphaTest: m0.alphaTest, side: m0.side, name: 'atlas' }); };
+  const bones = [], inv = [], bi = new Map();
+  let nv = 0; for (const o of parts) nv += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count;
+  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), SI = new Uint16Array(nv * 4), SW = new Float32Array(nv * 4);
+  const v3 = new THREE.Vector3(), nm = new THREE.Matrix3(), v4 = new THREE.Vector4(); let k = 0;
+  for (const o of parts) {
+    const g = o.geometry, pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv, sa = g.attributes.skinIndex, wa = g.attributes.skinWeight, ix = g.index;
+    const cell = mats.indexOf(o.material), cu = (cell % G) * C, cv = (cell / G | 0) * C, sk = o.skeleton;
+    const map = sk.bones.map((b, j) => { if (!bi.has(b)) { bi.set(b, bones.length); bones.push(b); inv.push(sk.boneInverses[j].clone()); } return bi.get(b); });
+    nm.getNormalMatrix(o.bindMatrix);
+    const cnt = ix ? ix.count : pa.count;
+    for (let i = 0; i < cnt; i++) {
+      const v = ix ? ix.getX(i) : i;
+      v3.fromBufferAttribute(pa, v).applyMatrix4(o.bindMatrix); P[k * 3] = v3.x; P[k * 3 + 1] = v3.y; P[k * 3 + 2] = v3.z;
+      if (na) { v3.fromBufferAttribute(na, v).applyMatrix3(nm).normalize(); N[k * 3] = v3.x; N[k * 3 + 1] = v3.y; N[k * 3 + 2] = v3.z; }
+      U[k * 2] = (cu + .5 + THREE.MathUtils.clamp(ua.getX(v), 0, 1) * (C - 1)) / W; U[k * 2 + 1] = (cv + .5 + THREE.MathUtils.clamp(ua.getY(v), 0, 1) * (C - 1)) / W;
+      v4.fromBufferAttribute(sa, v); SI[k * 4] = map[v4.x]; SI[k * 4 + 1] = map[v4.y]; SI[k * 4 + 2] = map[v4.z]; SI[k * 4 + 3] = map[v4.w];
+      v4.fromBufferAttribute(wa, v); SW.set([v4.x, v4.y, v4.z, v4.w], k * 4);
+      k++;
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+  geo.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4));
+  const mesh = new THREE.SkinnedMesh(geo, mk()); mesh.castShadow = true; mesh.name = 'atlasBody';
+  const host = parts[0].parent; host.add(mesh); host.updateMatrixWorld(true);
+  mesh.bind(new THREE.Skeleton(bones, inv), new THREE.Matrix4());
+  for (const o of parts) o.parent.remove(o);
+  const variants = {}; for (const [key, test, col] of tints) variants[key] = mk(m => test(m.name) ? col : null);
+  ATLAS_VARIANTS = variants; // kept outside userData: clone() deep-copies userData as JSON
+  return mesh;
+}
 let mercModel = null;
 const mercReady = Promise.all([import('../lib/loaders/GLTF.js'), import('../lib/utils/SkeletonUtils.js')]).then(([{ GLTFLoader }, su]) => new Promise(ok => new GLTFLoader().load('models/merc.glb', gl => {
   SU = su; const root = gl.scene;
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.material.transparent = false; o.material.depthWrite = true; } });
   const m = new THREE.Group(); m.add(root); m.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(m); root.scale.multiplyScalar(1.82 / (bb.max.y - bb.min.y));
+  try { atlasSkinned(root, [['smug', n => /^(Top|Bottom|Hat)mat/.test(n), new THREE.Color(0x7f8f62)]]); } catch (e) { console.warn('atlas skipped', e); }
   mercModel = root; ok(true);
 }, undefined, () => ok(false)))).catch(() => false);
 const MERC_POSE = [['mixamorigRightArm', [0, 0, 1], 1.35], ['mixamorigRightArm', [1, 0, 0], -.35], ['mixamorigRightArm', [0, 1, 0], .1], ['mixamorigRightForeArm', [1, 0, 0], -1.45], ['mixamorigRightForeArm', [0, 1, 0], .15],
@@ -82,6 +137,7 @@ const RIG = {
 let rifCount = 0;
 function makeRifleman(outfit, kind = 'ally') {
   const R = RIG[kind], g = new THREE.Group(), m = SU.clone(R.model()); g.add(m); g.updateMatrixWorld(true);
+  if (R.tint) m.traverse(o => { if (o.isSkinnedMesh && o.material.name === 'atlas') { const t = ATLAS_VARIANTS[kind]; if (t) o.material = t; } });
   if (R.tint) { R.mats = R.mats || {}; m.traverse(o => { if (o.isMesh && /^(Top|Bottom|Hat)mat/.test(o.material.name)) { const k = o.material.name; if (!R.mats[k]) { R.mats[k] = o.material.clone(); R.mats[k].color.setHex(R.tint); } o.material = R.mats[k]; } }); }
   const bones = {}; m.traverse(o => { if (o.isBone) bones[o.name.replace(/_\d+$/, '').replace(/^Bip001_/, '')] = o; if (o.isMesh && o.material.name === 'rifle_man' && rifMats[outfit]) o.material = rifMats[outfit]; });
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ax = new THREE.Vector3();
@@ -98,6 +154,9 @@ function makeRifleman(outfit, kind = 'ally') {
   box(.06, .1, .45, gm, 0, 0, 0, gun); box(.025, .025, .38, gm, 0, .02, .4, gun); box(.06, .06, .2, wood, 0, -.01, .2, gun);
   box(.05, .16, .07, gm, 0, -.11, .07, gun).rotation.x = -.35; box(.05, .1, .05, wood, 0, -.08, -.12, gun).rotation.x = .3;
   box(.05, .09, .3, wood, 0, -.02, -.36, gun);
+  mergeByMaterial(gun, [], true);
+  // let the renderer skip people outside the view (a padded sphere, so a raised arm never pops)
+  m.traverse(o => { if (o.isSkinnedMesh) { o.computeBoundingSphere(); o.boundingSphere.radius = Math.max(o.boundingSphere.radius * 1.4, 1.4); o.frustumCulled = true; } });
   const muzzle = new THREE.Object3D(); muzzle.position.set(-.07, 1.29, .82); g.add(muzzle);
   scene.add(g);
   return { g, legs, muzzle, rig };

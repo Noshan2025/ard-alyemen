@@ -7,20 +7,21 @@ import { _v, castRay } from './weapons/rays.js';
 import { explode, shake, sup, tracers, updateDebris, updateFlights, updatePlumes, updateSprites, __set_shake } from './fx.js';
 import { audioInit, battleAmb, loadClips, loadSnd, pickVoice, rotor, sfx, speak, startZamil, stopZamil } from './audio.js';
 import { mercReady, npcs, rifReady } from './characters.js';
-import { gunnerEye, trucks } from './vehicles/trucks.js';
+import { gunnerEye, trucks, driverEye } from './vehicles/trucks.js';
 import { street } from './levels/streets.js';
 import { blowDrone, boss, callDrone, callMissile, drones, hiluxReady, iskReady, launchMissile, launchers, missiles, shasReady, spawnBoss, spawnDrone, spawnLaunchers, suvReady, updateDrones, updateLaunchers, updateMissiles } from './vehicles/enemy.js';
 import { updateWavers } from './levels/regions.js';
 import { curW, pickups, player, setWeapon, throwGrenade, updatePickups, useMed, vm, vmFlash } from './weapons/player.js';
 import { checkpoint, spawnLevel, startTime, __set_checkpoint } from './levels/spawn.js';
-import { breath, camDir, flashT, playerFire, recoil, startFlee, startReload, updateCompass, __set_recoil, __set_flashT } from './weapons/combat.js';
+import { breath, camDir, flashT, hurtPlayer, playerDies, playerFire, recoil, startFlee, startReload, updateCompass, __set_recoil, __set_flashT } from './weapons/combat.js';
 import { projectiles, updateProjectiles } from './weapons/projectiles.js';
 import { aircraft, callAir, makeHeli, makeJet, updateAir } from './weapons/air.js';
-import { updateNpc } from './ai.js';
+import { updateNpc, pickMedics } from './ai.js';
 import { enterVehicle, nearestTruck, updateTruck } from './vehicles/control.js';
 import { input, lookSens, touches } from './ui/input.js';
 import { buildMinimap, drawMinimap, say, updateHud } from './ui/hud.js';
 // ================= PLAYER UPDATE =================
+let medT = 0;
 function updatePlayer(dt) {
   if (!player.alive) { camera.position.y = lerp(camera.position.y, player.pos.y + .4, dt * 3); camera.rotation.z = lerp(camera.rotation.z, .6, dt * 3); return; }
   const k = input.keys, mx = input.mx, my = input.my;
@@ -34,11 +35,28 @@ function updatePlayer(dt) {
   if (player.airCd > 0) player.airCd -= dt;
   player.voiceCd -= dt; player.fleeCd -= dt;
   if (player.healT > 0) { player.healT -= dt; player.hp = Math.min(100, player.hp + dt * 22); }
+  if (player.downed) { // bleeding out on the ground: you can look around, nothing more, until a squadmate reaches you
+    player.bleed -= dt; player.hp = 1; input.fire = false; player.ads = false;
+    sup.v = Math.max(sup.v, .75); $('hurt').style.opacity = .55 + Math.sin(performance.now() / 260) * .12;
+    player.vel.set(0, 0, 0);
+    camera.position.set(player.pos.x, lerp(camera.position.y, player.pos.y + .38, Math.min(1, dt * 4)), player.pos.z);
+    camera.rotation.set(player.pitch * .5, player.yaw, lerp(camera.rotation.z, .32, Math.min(1, dt * 3)), 'YXZ');
+    if (player.bleed <= 0) { $('bleed').classList.add('hide'); playerDies(); }
+    return;
+  }
 
   if (player.vehicle) {
     const t = player.vehicle;
     player.pos.copy(t.pos);
-    gunnerEye(t, camera.position);
+    // seats: driver's eye in the cab turns with the truck; the gunner's eye stays on the world. The move between them is eased.
+    player.seatK = lerp(player.seatK ?? 1, player.seat === 'drive' ? 0 : 1, Math.min(1, dt * 5));
+    if (player.seat === 'drive') {
+      const base = t.yaw + PI; if (player._base != null) player.yaw += base - player._base; player._base = base;
+      const rel = clamp(Math.atan2(Math.sin(player.yaw - base), Math.cos(player.yaw - base)), -1.9, 1.9); player.yaw = base + rel;
+      player.pitch = clamp(player.pitch, -.7, .45);
+    } else player._base = null;
+    const ks = player.seatK * player.seatK * (3 - 2 * player.seatK);
+    gunnerEye(t, camera.position); driverEye(t, _ce); camera.position.lerpVectors(_ce, camera.position, ks);
     player.vel.set(Math.sin(t.yaw) * t.speed, 0, Math.cos(t.yaw) * t.speed);
   } else {
     const stance = player.stance || 0;
@@ -99,6 +117,11 @@ function updatePlayer(dt) {
   if (sup.v > .25) __set_shake(Math.max(shake, sup.v * .45));
   const sw = sup.v * sup.v * .006; breath.sp = lerp(breath.sp || 0, Math.sin(now2 * 7.3) * sw, Math.min(1, dt * 8)); breath.sy = lerp(breath.sy || 0, Math.sin(now2 * 5.1 + 2) * sw, Math.min(1, dt * 8));
   camera.rotation.set(player.pitch + breath.sp + breath.p + rnd(-1, 1) * sh * .03 + recoil * .3, player.yaw + breath.sy + breath.y + rnd(-1, 1) * sh * .03, 0);
+  if (player.vehicle && player.seatK < .999) { // in the cab the view tilts and rolls with the truck
+    const t = player.vehicle, ks = player.seatK * player.seatK * (3 - 2 * player.seatK);
+    _cq.copy(t.g.quaternion).multiply(_cq2.setFromEuler(_ceu.set(player.pitch + rnd(-1, 1) * sh * .02, player.yaw - t.yaw + rnd(-1, 1) * sh * .02, 0, 'YXZ')));
+    camera.quaternion.copy(_cq.slerp(camera.quaternion, ks));
+  }
   if (scoped) { // the scope's shadow drifts with the breathing and the walk, the reticle stays on the aim point
     const st = $('scope').style, bob = Math.sin(now2 * 9) * Math.hypot(player.vel.x, player.vel.z) * 1.6;
     st.setProperty('--sx', (clamp(breath.y * -2600 + player.lookDX * 2, -28, 28)).toFixed(1) + 'px'); st.setProperty('--sy', (clamp(breath.p * 2600 + bob + recoil * 140, -28, 28)).toFixed(1) + 'px');
@@ -216,6 +239,7 @@ function frame(now) {
     if (dIn) { input.mx = dIn[0]; input.my = dIn[1]; }
     updateDrones(dt);
     if (player.drone) { camera.position.copy(player.drone.pos).add(_v.set(0, .25, 0)); canvas.style.filter = 'saturate(.35) contrast(1.15)'; }
+    medT -= dt; if (medT <= 0) { medT = .5; pickMedics(); }
     for (const n of npcs) updateNpc(n, dt);
     updateProjectiles(dt);
     updatePickups(dt);
@@ -235,6 +259,7 @@ function frame(now) {
   sun.position.copy(fp).addScaledVector(sunDir, 250);
   sky.position.copy(camera.position);
   if (state === 'play') updateCompass();
+  cullDyn();
   renderer.setRenderTarget(rt); renderer.render(scene, camera);
   renderer.setRenderTarget(null); postMat.uniforms.time.value = now / 1000; renderer.render(postScene, postCam);
 }
@@ -263,7 +288,7 @@ async function boot() {
   $('load').classList.add('hide');
   $('menu').classList.remove('hide');
   state = 'menu';
-  window.__game = { renderer, sup, posts, input, WEAPONS, boss: () => boss, drones, spawnDrone, callDrone, blowDrone, aircraft, makeJet, makeHeli, launchers, missiles, launchMissile, callMissile, street, LV, village, roadA, roadB, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera, throwGrenade, useMed, collapseHouse, projectiles, pickups, speak, sites, seaY: () => seaY, explode, startFlee };
+  window.__game = { scene, renderer, sup, posts, input, WEAPONS, boss: () => boss, drones, spawnDrone, callDrone, blowDrone, aircraft, makeJet, makeHeli, launchers, missiles, launchMissile, callMissile, street, LV, village, roadA, roadB, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera, throwGrenade, useMed, collapseHouse, projectiles, pickups, speak, sites, seaY: () => seaY, explode, startFlee, hurtPlayer };
 }
 // keep the chosen loadout across page updates
 window.claude?.hot?.snapshot?.(() => ({ loadout }));
@@ -274,6 +299,22 @@ boot().catch(e => { $('lt').textContent = 'تعذّر التحميل: ' + e.mess
 $('sideBtn').addEventListener('click', () => { __set_SIDE(true); resize(); });
 $('sideBtn').addEventListener('touchend', e => { e.preventDefault(); __set_SIDE(true); resize(); }, { passive: false });
 
+
+// ---- mobile-friendly drawing: people and vehicles too far to make out are skipped (the scope's zoom pushes the limit out),
+// and only those close by draw shadows ----
+const _ce = new THREE.Vector3(), _cq = new THREE.Quaternion(), _cq2 = new THREE.Quaternion(), _ceu = new THREE.Euler();
+function cullDyn() {
+  const cp = camera.position, z = 70 / camera.fov, sh = isTouch ? 35 : 55;
+  const set = (o, root, far, shR) => {
+    if (!o._cm) { o._cm = []; root.traverse(m => { if (m.isMesh || m.isSprite) o._cm.push(m); }); o._cs = o._cm.map(m => m.castShadow); }
+    const d = root.position.distanceTo(cp), st = d > far ? 2 : d > shR ? 1 : 0;
+    if (st === o._st) return; o._st = st;
+    o._cm.forEach((m, i) => { m.layers.mask = st === 2 ? 2 : 1; m.castShadow = st === 0 && o._cs[i]; });
+  };
+  for (const n of npcs) if (n.g) set(n, n.g, 230 * z, sh);
+  for (const t of trucks) if (t.g) { set(t, t.g, 380 * z, sh + 10);
+    if (t.hi && t.low) { const near = t.g.position.distanceTo(cp) < 40 * z || later.player.vehicle === t; if (near !== t._near) { t._near = near; t.hi.visible = near; t.low.visible = !near; } } }
+}
 
 export { updatePlayer, state, checkWin, endGame, startGame, pauseGame, toMenu, buildMenu, resize, last, mmT, menuT, frame, boot, restore };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)

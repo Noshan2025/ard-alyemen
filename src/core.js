@@ -70,7 +70,7 @@ const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 2));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = isTouch ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; // phones: plain filtered shadows
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 const scene = new THREE.Scene();
@@ -178,4 +178,75 @@ for (const t of [groundTex, groundNor]) { t.wrapS = t.wrapT = THREE.RepeatWrappi
 export function __set_SIDE(v) { return (SIDE = v); }
 export function __set_loadout(v) { return (loadout = v); }
 
-export { later, $, isTouch, rnd, clamp, lerp, PI, WEAPONS, SIDE, sideOn, VW, VH, TX, TY, LEVELS, LV, HEAVY, loadout, canvas, renderer, scene, FOGC, camera, sunDir, hemi, sun, rt, postCam, postScene, postMat, flash, skyTex, sky, canvasTex, canvasTexHi, groundTex, groundNor };
+// ---- draw-call saver: fold the still meshes under `root` into one mesh per material (moving parts listed in `skip` stay apart) ----
+const _mA = new THREE.Matrix4(), _mI = new THREE.Matrix4(), _p3 = new THREE.Vector3(), _n3 = new THREE.Vector3(), _nm = new THREE.Matrix3();
+const FLAT = new Map();
+const matKey = (m, flat) => {
+  if (!m.isMeshStandardMaterial || m.map || m.normalMap || m.transparent || m.vertexColors || m.name === 'body') return m;
+  if (flat && m.emissive.getHex() === 0) return 'flat|' + Math.round(m.roughness * 5) / 5 + '|' + Math.round(m.metalness * 5) / 5;
+  return [m.type, m.color.getHex(), m.emissive.getHex(), m.roughness, m.metalness, m.side].join('|'); // same look = same bucket
+};
+// a far-away stand-in for a textured model: every part painted the average colour of its texture, merged flat
+const _avgC = new Map();
+function texAvg(t) {
+  if (_avgC.has(t)) return _avgC.get(t);
+  const c = new THREE.Color(1, 1, 1);
+  try { const cv = document.createElement('canvas'); cv.width = cv.height = 4; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(t.image, 0, 0, 4, 4);
+    const d = cx.getImageData(0, 0, 4, 4).data; let r = 0, g = 0, b = 0; for (let i = 0; i < 64; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+    c.setRGB(r / 4080, g / 4080, b / 4080, THREE.SRGBColorSpace); } catch (e) { /* unreadable image: keep white */ }
+  _avgC.set(t, c); return c;
+}
+function lowPoly(proto) {
+  const g = proto.clone(true);
+  g.traverse(o => { if (o.isMesh && o.material.name !== 'body') { const m = o.material, c = m.color.clone(); if (m.map) c.multiply(texAvg(m.map));
+    o.material = new THREE.MeshStandardMaterial({ color: c, roughness: .7, metalness: .1 }); } });
+  mergeByMaterial(g, [], true); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+function mergeByMaterial(root, skip = [], flat = false) {
+  root.updateMatrixWorld(true); _mI.copy(root.matrixWorld).invert();
+  const skipSet = new Set(skip), buckets = new Map(), done = [];
+  const walk = o => {
+    for (const c of o.children) {
+      if (skipSet.has(c) || c.isSkinnedMesh || c.isBone || c.isSprite || c.isInstancedMesh || c.userData.dyn) continue;
+      if (c.isMesh && !c.children.length && !Array.isArray(c.material) && c.visible && c.geometry.attributes.position) {
+        const key = matKey(c.material, flat);
+        if (!buckets.has(key)) buckets.set(key, { list: [], cast: false, recv: false, mt: c.material });
+        const b = buckets.get(key); b.list.push(c); b.cast ||= c.castShadow; b.recv ||= c.receiveShadow; done.push(c);
+      } else if (!c.isMesh) walk(c);
+    }
+  };
+  walk(root);
+  for (const [key, b] of buckets) {
+    if (b.list.length < 2) continue;
+    let mt = b.mt; const vc = typeof key === 'string' && key.startsWith('flat');
+    if (vc) { const r = Math.round(b.list.reduce((a, m) => a + m.material.roughness, 0) / b.list.length * 10) / 10, me = Math.round(b.list.reduce((a, m) => a + m.material.metalness, 0) / b.list.length * 10) / 10;
+      const fk = r + '|' + me; if (!FLAT.has(fk)) FLAT.set(fk, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: r, metalness: me })); mt = FLAT.get(fk); }
+    let nv = 0; for (const m of b.list) nv += m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count;
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), CO = vc ? new Float32Array(nv * 3) : null; let k = 0;
+    for (const m of b.list) {
+      const g = m.geometry, pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv, ix = g.index;
+      _mA.multiplyMatrices(_mI, m.matrixWorld); _nm.getNormalMatrix(_mA); const flip = _mA.determinant() < 0;
+      const cnt = ix ? ix.count : pa.count;
+      for (let i = 0; i < cnt; i++) {
+        const j = flip ? i - (i % 3) + [0, 2, 1][i % 3] : i, v = ix ? ix.getX(j) : j;
+        _p3.fromBufferAttribute(pa, v).applyMatrix4(_mA); P[k * 3] = _p3.x; P[k * 3 + 1] = _p3.y; P[k * 3 + 2] = _p3.z;
+        if (na) { _n3.fromBufferAttribute(na, v).applyMatrix3(_nm).normalize(); N[k * 3] = _n3.x; N[k * 3 + 1] = _n3.y; N[k * 3 + 2] = _n3.z; }
+        if (ua) { U[k * 2] = ua.getX(v); U[k * 2 + 1] = ua.getY(v); }
+        if (CO) { const c = m.material.color; CO[k * 3] = c.r; CO[k * 3 + 1] = c.g; CO[k * 3 + 2] = c.b; }
+        k++;
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+    if (CO) geo.setAttribute('color', new THREE.BufferAttribute(CO, 3));
+    if (!b.list.every(m => m.geometry.attributes.normal)) geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    const mm = new THREE.Mesh(geo, mt); mm.castShadow = b.cast; mm.receiveShadow = b.recv; mm.name = 'merged';
+    for (const m of b.list) m.parent.remove(m);
+    root.add(mm);
+  }
+  return root;
+}
+
+export { mergeByMaterial, lowPoly, later, $, isTouch, rnd, clamp, lerp, PI, WEAPONS, SIDE, sideOn, VW, VH, TX, TY, LEVELS, LV, HEAVY, loadout, canvas, renderer, scene, FOGC, camera, sunDir, hemi, sun, rt, postCam, postScene, postMat, flash, skyTex, sky, canvasTex, canvasTexHi, groundTex, groundNor };

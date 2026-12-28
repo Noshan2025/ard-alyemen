@@ -55,20 +55,29 @@ function hurtPlayer(d, from) {
     if ((Math.sin(fa) * dx + Math.cos(fa) * dz) / L > .55 && Math.random() < .75) { sfx('hit', 0, .5); puff(_v.copy(camera.position).add(new THREE.Vector3(Math.sin(fa) * .9 + rnd(-.3, .3), rnd(-.25, .1), Math.cos(fa) * .9)), { color: 0xffd08a, size: .22, life: .08, add: true }); return; }
   }
   if (v && !v.wrecked && Math.random() < .5) { hurtTruck(v, d * 3, false); return; }
+  if (player.downed) { player.bleed -= d * .12; return; } // hits while down shorten the time left
   player.hp -= d; player.hurtT = 0; sup.v = Math.min(1, sup.v + .35);
   $('hurt').style.opacity = clamp(.35 + d / 30, 0, 1);
-  if (player.hp <= 0) { player.hp = 0; player.alive = false; setTimeout(() => later.endGame(false), 1400); }
+  if (player.hp <= 0) {
+    // like Squad: a fatal hit puts you down bleeding while a squadmate can still reach you; otherwise it is over
+    if (!v && later.npcs.some(n => n.team === 'ally' && n.alive && !n.downed)) {
+      player.hp = 1; player.downed = true; player.bleed = 18; player.stance = 0; player.ads = false;
+      later.say('أُصبت! تنزف… انتظر المسعف'); speak('down', 'أنت', 1); return;
+    }
+    playerDies();
+  }
 }
+function playerDies() { player.hp = 0; player.alive = false; player.downed = false; setTimeout(() => later.endGame(false), 1400); }
 function npcHitChance(n, tgt, d) {
   let c = (n.team === 'ally' ? clamp(.55 - d * .004, .12, .55) : clamp(.36 - d * .0045, .015, .36)) * n.acc;
   const moving = tgt === player ? (Math.hypot(player.vel.x, player.vel.z) > 3 || (player.vehicle && Math.abs(player.vehicle.speed) > 3)) : tgt.walk > 0;
   if (moving) c *= .65;
-  if (tgt === player && player.vehicle) c *= .8;
+  if (tgt === player && player.vehicle) c *= player.seat === 'drive' ? .6 : .8;
   if (tgt === player && !player.vehicle) c *= [1, .75, .5][player.stance || 0];
   return c;
 }
 function tgtPos(t, out) {
-  if (t === player) return out.set(player.pos.x, player.pos.y + (player.vehicle ? 2.6 : [1.3, .85, .3][player.stance || 0]), player.pos.z);
+  if (t === player) return out.set(player.pos.x, player.pos.y + (player.vehicle ? (player.seat === 'drive' ? 1.75 : 2.6) : [1.3, .85, .3][player.stance || 0]), player.pos.z);
   return out.set(t.pos.x, t.pos.y + 1.25, t.pos.z);
 }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -99,6 +108,7 @@ function camDir(out) { return camera.getWorldDirection(out); }
 const breath = { p: 0, y: 0, air: 1, hold: false, tired: 0, rt: 0 };
 let crossHitT = 0;
 function playerFire() {
+  if (player.downed) return;
   if (player.drone) { const d = player.drone; blowDrone(d); return; }
   duckZamil(); battleAmb(true);
   const w = curW(), def = w.def;
@@ -223,7 +233,7 @@ export function __set_crossHitT(v) { return (crossHitT = v); }
 export function __set_recoil(v) { return (recoil = v); }
 export function __set_flashT(v) { return (flashT = v); }
 
-export { hurtNpc, startFlee, CMP_PX, cmpLast, updateCompass, hurtPlayer, npcHitChance, tgtPos, _a, _b, _d, npcFire, alertNear, eyePos, camDir, breath, crossHitT, playerFire, recoil, flashT, startReload, heavyFire, truckRocket, ballistic, arcPts, BAL, KICK };
+export { playerDies, hurtNpc, startFlee, CMP_PX, cmpLast, updateCompass, hurtPlayer, npcHitChance, tgtPos, _a, _b, _d, npcFire, alertNear, eyePos, camDir, breath, crossHitT, playerFire, recoil, flashT, startReload, heavyFire, truckRocket, ballistic, arcPts, BAL, KICK };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   _a: { get: () => _a, enumerable: true },

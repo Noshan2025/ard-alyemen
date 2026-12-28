@@ -1,6 +1,6 @@
 // src/levels/cities.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { LV, PI, camera, canvasTex, canvasTexHi, clamp, lerp, rnd, scene, later } from '../core.js';
+import { LV, PI, camera, canvasTex, canvasTexHi, clamp, lerp, mergeByMaterial, rnd, scene, later } from '../core.js';
 import { STY, doorMat, groundMats, relief, roofMat, soft, stoneFill, upperMats, whiteMat } from './houses.js';
 import { PLAY, addSolid, box, castle, crenels, crown, hAt, houses, roadA, roadB, seaY, segDist, solids, texBox, village, vnoise } from './terrain.js';
 // ---- facades for Aden, Shibam, Marib, Socotra ----
@@ -586,6 +586,7 @@ function buildTaiz() {
   }
   texBox(6.4, 4.5, 5.5, upperMats[3], roofMat, 0, 8.75, 0, 7, 6.2, gate);
   const arch = new THREE.Mesh(new THREE.TorusGeometry(3.05, .26, 6, 20, PI), whiteMat); arch.position.set(0, 3.5, 2.8); gate.add(arch);
+  mergeByMaterial(gate);
   // Al-Qahira castle on its knoll: curtain wall with towers, keep, white crenellations
   buildFort(castle.x, castle.z, castle.y - .5, 30, 22);
 }
@@ -630,6 +631,7 @@ function stall(x, z, rot) {
   box(2.6, .9, .9, wood, 0, .45, .5, g);
   for (let i = 0; i < 4; i++) box(.45, .45, .45, later.mat([0xc9a46a, 0x8a5a2b, 0xd8c7a0][i % 3]), -1 + i * .65, 1.12, .5, g);
   addSolid(x, z, 1.4, 1.4, g.position.y, g.position.y + .95);
+  mergeByMaterial(g, [], true);
 }
 // ---- real street network from OpenStreetMap (© OpenStreetMap contributors, ODbL), baked to game units around the town centre ----
 let OSM = null, osmSeg = null;
@@ -791,6 +793,7 @@ function buildSanaa() {
   const arch = new THREE.Mesh(new THREE.TorusGeometry(3.3, .28, 6, 20, PI), whiteMat); arch.position.set(0, 4.3, 3.3); gate.add(arch);
   const arch2 = arch.clone(); arch2.position.z = -3.3; gate.add(arch2);
   box(.5, 4.4, 6.5, mudMat, -3.2, 2.2, 0, gate); box(.5, 4.4, 6.5, mudMat, 3.2, 2.2, 0, gate);
+  mergeByMaterial(gate);
 }
 
 const trees = [];

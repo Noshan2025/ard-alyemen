@@ -1,6 +1,6 @@
 // src/vehicles/enemy.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { $, PI, WEAPONS, camera, canvas, clamp, isTouch, rnd, scene, later } from '../core.js';
+import { mergeByMaterial, $, PI, WEAPONS, camera, canvas, clamp, isTouch, rnd, scene, later } from '../core.js';
 import { PLAY, box, hAt, roadA, roadB, seaY, solids, startPos, village } from '../levels/terrain.js';
 import { _c, _v, los } from '../weapons/rays.js';
 import { explode, puff, shake, tracer, __set_shake } from '../fx.js';
@@ -22,7 +22,9 @@ const shasMats = (() => {
 const shasReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/shas.glb', g => {
   const root = g.scene, bb = new THREE.Box3().setFromObject(root), k = 5.3 / (bb.max.z - bb.min.z);
   root.scale.setScalar(k); root.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k + .04);
-  shasModel = new THREE.Group(); shasModel.add(root); ok(true);
+  const BODY = new THREE.MeshStandardMaterial({ name: 'body' });
+  root.traverse(o => { if (o.isMesh) o.material = o.material.name === 'body' ? BODY : (shasMats[o.material.name] || shasMats._); });
+  shasModel = new THREE.Group(); shasModel.add(root); mergeByMaterial(shasModel, [], true); ok(true);
 }, undefined, () => ok(false)))).catch(() => false);
 // old camo Hilux technical: "TOYOTA DO AFEGANISTÃO (LOW POLY)" by lm9241221 (sketchfab.com/lm9241221), CC BY 4.0; its fixed gun and ground disc removed
 // first-person AKM: "AK-47" by Lokeig (sketchfab.com/lokeig), CC BY-NC 4.0 (free, non-commercial use only); normal map dropped
@@ -80,7 +82,8 @@ let hiluxModel = null;
 const hiluxReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/hilux.glb', g => {
   const root = g.scene, bb = new THREE.Box3().setFromObject(root), k = 5.0 / (bb.max.z - bb.min.z);
   root.scale.setScalar(k); root.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k);
-  hiluxModel = new THREE.Group(); hiluxModel.add(root); ok(true);
+  root.traverse(o => { if (o.isMesh && o.material.name === 'FrontColor') o.material = shasMats._; });
+  hiluxModel = new THREE.Group(); hiluxModel.add(root); mergeByMaterial(hiluxModel); ok(true);
 }, undefined, () => ok(false)))).catch(() => false);
 let suvModel = null;
 // loaded on demand: where the loader or the model is unavailable the game simply runs without the SUV

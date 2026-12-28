@@ -75,6 +75,9 @@ button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
 #cmpS span{position:absolute;top:13px;transform:translateX(-50%)}#cmpS span.c{font-size:12px;color:#ffd27a;top:12px}
 #cmp i{position:absolute;left:50%;top:0;width:2px;height:11px;background:#ffd27a;transform:translateX(-50%)}
 #cmpD{position:absolute;left:calc(50% + min(170px,30vw) + 8px);bottom:max(9px,calc(env(safe-area-inset-bottom) + 6px));font:700 12px/1 Tajawal,sans-serif;color:#ffd27a;text-shadow:0 1px 2px #000;pointer-events:none;direction:ltr;font-variant-numeric:tabular-nums}
+#spd{position:absolute;right:calc(50% - min(170px,30vw) - 92px);bottom:max(30px,calc(env(safe-area-inset-bottom) + 26px));pointer-events:none;text-align:center;color:#fff;text-shadow:0 1px 3px #000;font:800 26px/1 Tajawal,sans-serif;direction:ltr}
+#spd small{display:block;font-size:11px;font-weight:600;opacity:.8}
+#bX{width:50px;height:50px;right:calc(206px + env(safe-area-inset-right));bottom:calc(190px + env(safe-area-inset-bottom));font-size:12px}
 #stance{position:absolute;left:calc(50% - min(170px,30vw) - 34px);bottom:max(3px,env(safe-area-inset-bottom));width:26px;height:26px;opacity:.8;cursor:pointer;touch-action:none}
 #stance svg{width:100%;height:100%;fill:#fff;filter:drop-shadow(0 1px 1px #000)}
 @media (pointer:coarse){#stance{width:38px;height:38px;left:calc(50% - min(170px,30vw) - 46px);padding:4px;box-sizing:border-box;border-radius:50%;background:rgba(15,12,10,.3)}}
@@ -115,6 +118,16 @@ button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
 #bM{width:52px;height:52px;right:calc(250px + env(safe-area-inset-right));bottom:calc(196px + env(safe-area-inset-bottom));font-size:11px;background:rgba(47,107,58,.6)}
 #rev{position:absolute;top:58%;left:50%;transform:translateX(-50%);width:160px;height:8px;background:rgba(0,0,0,.6);border-radius:4px;overflow:hidden;pointer-events:none}
 #rev i{display:block;height:100%;width:0;background:#7bd35a}
+#bleed{position:absolute;top:60%;left:50%;transform:translateX(-50%);text-align:center;color:#fff;font:700 18px Tajawal,sans-serif;text-shadow:0 1px 4px #000;pointer-events:none}
+#bleed b{color:#ff5a4a;font-size:22px}
+#blBar{width:220px;height:7px;margin:8px auto;background:rgba(0,0,0,.6);border-radius:4px;overflow:hidden}#blBar i{display:block;height:100%;background:#ff4a3a}
+#blMed{font-size:15px;color:#cfe8c4}#blMed i{display:inline-block;font-style:normal;color:#7bd35a;font-size:22px;margin:0 6px}
+#sqm{position:absolute;right:calc(170px + env(safe-area-inset-right));bottom:calc(220px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px}
+#sqm .b{position:static;width:auto;height:40px;padding:0 14px;font-size:14px;display:flex;align-items:center;gap:8px}
+#sqm .b.on{border-color:#ebbf77;color:#ebbf77}
+#sqm kbd{font:700 11px Tajawal,sans-serif;background:rgba(255,255,255,.15);border-radius:3px;padding:1px 5px}
+@media (pointer:coarse){#sqm kbd{display:none}#sqm{flex-direction:row;bottom:auto;top:calc(64px + env(safe-area-inset-top));right:calc(168px + env(safe-area-inset-right))}#sqm .b{height:42px;padding:0 12px}}
+#sqm .b{border-radius:6px}
 
 /* end + pause */
 .ov{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(8,5,2,.78);text-align:center;padding:20px}
@@ -192,9 +205,11 @@ setTimeout(function(){if(!window.__game)window.__showErr('اللعبة لم تح
   <div id="feed"></div>
   <div id="msg"></div>
   <div id="rev" class="hide"><i></i></div>
+  <div id="bleed" class="hide"><b>تنزف</b> <span id="blT">18</span><div id="blBar"><i></i></div><div id="blMed"></div></div>
+  <div id="sqm" class="hide"><button class="b" id="sq0"><kbd>1</kbd>لحاق بي</button><button class="b" id="sq1"><kbd>2</kbd>غطِّني</button><button class="b" id="sq2"><kbd>3</kbd>هجوم</button></div>
   <div id="lock" class="hide"></div>
   <div id="vsub"></div>
-  <div id="cmp"><div id="cmpS"></div><i></i></div><em id="cmpD">000°</em>
+  <div id="cmp"><div id="cmpS"></div><i></i></div><em id="cmpD">000°</em><div id="spd" class="hide"><b>0</b><small>كم/س</small></div>
   <div id="stance" title="واقف"><svg viewBox="0 0 24 24"><g id="st0"><circle cx="12" cy="3.2" r="2.2"/><path d="M9.5 6.5h5l1 7h-1.6l-.4 8.5h-1.9l-.3-6h-.6l-.3 6H8.5l-.4-8.5H6.6z"/></g><g id="st1" style="display:none"><circle cx="10" cy="7.2" r="2.2"/><path d="M7.6 10h4.8l1.6 5 3.6.6.4 6.4h-1.9l-.5-4.6-5-.6-1.5 5.2H7.2l1.3-6.4z"/></g><g id="st2" style="display:none"><circle cx="4" cy="16.4" r="2"/><path d="M6.4 15.2l6.8-.6 3.4.6 5.6.4.2 1.8-6-.1-3.2.6-6.8.2z"/></g></svg></div>
   <div id="stat">
     <div><div id="hp"><i></i></div><div id="heat" class="hide"><i></i></div></div>
@@ -208,6 +223,7 @@ setTimeout(function(){if(!window.__game)window.__showErr('اللعبة لم تح
     <button class="b" id="bJ" aria-label="قفز">قفز</button>
     <button class="b" id="bW" aria-label="تبديل السلاح">سلاح</button>
     <button class="b hide" id="bE" aria-label="ركوب">ركوب</button>
+    <button class="b hide" id="bX" aria-label="تبديل المقعد">مقعد</button>
     <button class="b" id="bS" aria-label="إسناد جوي">إسناد<br>جوي</button>
     <button class="b" id="bQ" aria-label="أمر الفرقة">الفرقة</button>
     <button class="b" id="bG" aria-label="قنبلة يدوية">قنبلة</button>

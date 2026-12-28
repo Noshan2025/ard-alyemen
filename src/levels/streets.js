@@ -1,6 +1,6 @@
 // src/levels/streets.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { LV, PI, canvasTex, canvasTexHi, lerp, rnd, scene, later } from '../core.js';
+import { mergeByMaterial, LV, PI, canvasTex, canvasTexHi, lerp, rnd, scene, later } from '../core.js';
 import { roofMat, whiteMat } from './houses.js';
 import { addSolid, box, crenels, hAt, houses, roadA, roadB, seaY, segDist, solids, texBox } from './terrain.js';
 import { facadeTex, fmat } from './cities.js';
@@ -243,8 +243,12 @@ function makeCar(type, color) {
   const wg = new THREE.CylinderGeometry(wr, wr, .26, 12); wg.rotateZ(PI / 2);
   for (const [x, z] of [[-.88, wz], [.88, wz], [-.88, -wz], [.88, -wz]]) { const w = new THREE.Mesh(wg, dark); w.position.set(x, wr, z); w.castShadow = true; g.add(w); wheels.push(w); }
   const turret = new THREE.Group(), gun = new THREE.Group(), muzzle = new THREE.Object3D(); g.add(turret); turret.add(gun); gun.add(muzzle);
+  mergeByMaterial(g, [turret, ...wheels], true);
+  // near: body + four separate (spinning) wheels; far: one merged copy, a single draw call per colour
+  const hi = new THREE.Group(); for (const c of [...g.children]) if (c !== turret) hi.add(c); g.add(hi);
+  const low = hi.clone(); mergeByMaterial(low, [], true); low.visible = false; g.add(low);
   scene.add(g);
-  return { g, turret, gun, muzzle, wheels, box: [hw + .05, top, hl + .1], top };
+  return { g, turret, gun, muzzle, wheels, hi, low, box: [hw + .05, top, hl + .1], top };
 }
 const CAR_COLORS = { sedan: [0xf2f2f0, 0xc9ccd0, 0x2d4a7a, 0x7a1f1f, 0x1d1d1d], taxi: [0xf2c51c], van: [0xf4f4f2, 0xebe8df], pickup: [0xf4f4f2, 0xd8d2c2, 0x8a1d1d, 0x2b3f63], suv: [0xf4f4f2, 0x26292c, 0xb9ad94, 0x8c8f93] };
 function spawnCar(c) {

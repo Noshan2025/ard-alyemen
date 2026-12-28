@@ -52,6 +52,55 @@ function turnTo(n, yaw, dt, k = 8) {
   let d = yaw - n.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
   n.yaw += d * Math.min(1, dt * k);
 }
+// nearest piece of hard cover (a wall, HESCO, a car-sized block) near (x,z), on the side away from the threat (tx,tz)
+function coverSpot(x, z, tx, tz, r, out) {
+  let best = null, bd = 1e9;
+  for (const s of solids) {
+    if (s.y1 - s.y0 < .9) continue;
+    const cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2;
+    if (Math.abs(cx - x) > r + 6 || Math.abs(cz - z) > r + 6) continue;
+    let ux = cx - tx, uz = cz - tz; const L = Math.hypot(ux, uz) || 1; ux /= L; uz /= L;
+    const hw = (s.x1 - s.x0) / 2, hd = (s.z1 - s.z0) / 2, t = Math.min(hw / (Math.abs(ux) || 1e-3), hd / (Math.abs(uz) || 1e-3)) + .7;
+    const px = cx + ux * t, pz = cz + uz * t, d = Math.hypot(px - x, pz - z);
+    if (d < r && d < bd) { bd = d; best = s; out.set(px, 0, pz); }
+  }
+  return best ? out : null;
+}
+// who the squad is shooting at, or where the player is looking
+function threatXZ(out) {
+  let best = null, bd = 1e9;
+  for (const e of npcs) if (e.team === 'enemy' && e.alive && e.alerted) { const d = e.pos.distanceTo(player.pos); if (d < bd) { bd = d; best = e; } }
+  if (best && bd < 160) return out.set(best.pos.x, 0, best.pos.z);
+  return out.set(player.pos.x - Math.sin(player.yaw) * 60, 0, player.pos.z - Math.cos(player.yaw) * 60);
+}
+const _cv = new THREE.Vector3(), _th = new THREE.Vector3();
+// a healthy squadmate runs to a downed comrade (or the player), crawls the last metres under fire and patches them up
+function medicDuty(n, dt) {
+  const pat = n.patient; if (!pat) return false;
+  const isP = pat === player, ok = isP ? player.downed && player.alive : pat.downed;
+  if (!ok) { n.patient = null; n.crawl = false; return false; }
+  const pp = isP ? player.pos : pat.pos, d = Math.hypot(pp.x - n.pos.x, pp.z - n.pos.z);
+  n.crawl = d < 7 && !!n.target;
+  if (d > 2) { moveNpc(n, pp.x, pp.z, n.crawl ? 1.3 : 6.2, dt); n.yawGoal = Math.atan2(pp.x - n.pos.x, pp.z - n.pos.z); n.revT = 0; return true; }
+  n.walk = 0; n.revT = (n.revT || 0) + dt; turnTo(n, Math.atan2(pp.x - n.pos.x, pp.z - n.pos.z), dt, 6);
+  if (n.revT > 3.5) {
+    n.revT = 0; n.patient = null; n.crawl = false;
+    if (isP) { player.downed = false; player.bleed = 0; player.hp = 35; player.hurtT = 0; later.say(n.name + ' أسعفك! قاتل'); }
+    else { pat.downed = false; pat.hp = 60; pat.rev = 0; pat.deadT = 0; later.feed(n.name + ' أسعف ' + pat.name); }
+  }
+  return true;
+}
+function pickMedics() {
+  const hurt = [];
+  if (player.downed && player.alive) hurt.push(player);
+  for (const m of npcs) if (m.team === 'ally' && m.downed) hurt.push(m);
+  for (const h of hurt) {
+    if (npcs.some(m => m.patient === h)) continue;
+    let best = null, bd = 1e9; const hp = h.pos;
+    for (const m of npcs) if (m !== h && m.team === 'ally' && m.alive && !m.downed && !m.patient && !m.truck) { const d = m.pos.distanceTo(hp); if (d < bd) { bd = d; best = m; } }
+    if (best) { best.patient = h; if (h === player) later.feed(best.name + ': اصمد، أنا قادم إليك!'); }
+  }
+}
 function updateNpc(n, dt) {
   if (!n.alive || n.downed) {
     n.deadT += dt;
@@ -84,9 +133,10 @@ function updateNpc(n, dt) {
   if (t && (t.alive === false || t.downed)) n.target = null;
   n.cryT -= dt;
   if (n.flee > 0 && n.team === 'enemy') n.target = null;
-  if (n.team === 'ally') allyMove(n, dt);
-  else if (!n.truck && !n.roof) enemyMove(n, dt);
-  if (n.target) {
+  const med = n.team === 'ally' && medicDuty(n, dt);
+  if (n.team === 'ally' && !med) allyMove(n, dt);
+  else if (n.team !== 'ally' && !n.truck && !n.roof) enemyMove(n, dt);
+  if (n.target && !(med && (n.revT > 0 || n.crawl))) {
     tgtPos(n.target, _b);
     const yaw = Math.atan2(_b.x - n.pos.x, _b.z - n.pos.z);
     if (n.truck) {
@@ -102,7 +152,7 @@ function updateNpc(n, dt) {
       if (rk) { const tr = n.truck, mp = tr.muzzle.getWorldPosition(new THREE.Vector3()); tgtPos(n.target, _b); const dd = mp.distanceTo(_b);
         const dir = _b.clone().sub(mp); dir.y += dd * dd * 1.1 / (2 * 70 * 70) * 2.2 / 1.1; truckRocket(tr, mp, dir.normalize(), false); }
       else npcFire(n, !!n.truck);
-      if (--n.burst <= 0) { n.burst = rk ? 4 : n.truck ? 6 + (Math.random() * 5 | 0) : 2 + (Math.random() * 3 | 0); n.fireCd = rk ? rnd(5, 8) : n.team === 'ally' ? rnd(.6, 1.4) : rnd(1.8, 3.6); }
+      if (--n.burst <= 0) { n.burst = rk ? 4 : n.truck ? 6 + (Math.random() * 5 | 0) : 2 + (Math.random() * 3 | 0); n.fireCd = rk ? rnd(5, 8) : n.team === 'ally' ? (player.sqMode === 1 ? rnd(.25, .6) : rnd(.6, 1.4)) : rnd(1.8, 3.6); }
       else n.fireCd = rk ? .35 : 60 / (n.truck ? HEAVY.rpm : n.rpm);
     }
   } else if (n.yawGoal != null && n.walk > 0) turnTo(n, n.yawGoal, dt, 6);
@@ -110,23 +160,36 @@ function updateNpc(n, dt) {
   n.phase = (n.phase || 0) + dt * n.walk * 2.2;
   const sw = n.walk > 0 ? Math.sin(n.phase) * .6 : 0;
   n.legs[0].rotation.x = sw; n.legs[1].rotation.x = -sw; if (n.rig) n.rig.apply();
-  n.g.position.copy(n.pos); n.g.rotation.set(0, n.yaw, 0);
+  n.g.position.copy(n.pos);
+  if (n.crawl) { n.g.rotation.set(-PI / 2 * .92, n.yaw, 0); n.g.position.y += .18; } // flat on the belly, dragging towards the wounded
+  else n.g.rotation.set(0, n.yaw, 0);
 }
+// squad orders: 0 follow me, 1 cover me (hold cover around the player and lay down fire), 2 attack (bound forward cover to cover)
 function allyMove(n, dt) {
   const mode = player.sqMode;
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   const off = [[-3.5, -3], [3.5, -3], [0, -6.5]][n.slot];
-  let gx2 = player.pos.x - fz * off[0] + fx * off[1], gz2 = player.pos.z + fx * off[0] + fz * off[1];
+  let gx2 = player.pos.x - fz * off[0] + fx * off[1], gz2 = player.pos.z + fx * off[0] + fz * off[1], sp = 0;
   if (player.vehicle) { gx2 = player.pos.x + off[0]; gz2 = player.pos.z + off[1] - 4; }
-  if (mode === 2) { if (!n.hold) n.hold = n.pos.clone(); gx2 = n.hold.x; gz2 = n.hold.z; } else n.hold = null;
-  if (mode === 1) {
+  threatXZ(_th);
+  n.coverT = (n.coverT || 0) - dt;
+  if (mode === 1 && !player.vehicle) { // fan out 5-8 m towards the threat, each behind the nearest hard cover
+    const tx = _th.x - player.pos.x, tz = _th.z - player.pos.z, L = Math.hypot(tx, tz) || 1, ux = tx / L, uz = tz / L, side = (n.slot - 1) * 5;
+    gx2 = player.pos.x + ux * 5 - uz * side; gz2 = player.pos.z + uz * 5 + ux * side;
+  }
+  if (mode === 2) {
     let best = null, bd = 1e9;
     for (const e of npcs) if (e.team === 'enemy' && e.alive && e.alerted) { const d = e.pos.distanceTo(n.pos); if (d < bd) { bd = d; best = e; } }
-    if (best && (bd > 28 || !n.target)) { gx2 = best.pos.x + (n.slot - 1) * 5; gz2 = best.pos.z + (n.slot - 1) * 3; }
+    if (best && (bd > 22 || !n.target)) { const k = bd > 40 ? .55 : .3; gx2 = lerp(n.pos.x, best.pos.x, k) + (n.slot - 1) * 4; gz2 = lerp(n.pos.z, best.pos.z, k) + (n.slot - 1) * 3; sp = 6.2; }
   }
+  // under fire, or ordered to cover: go for a real piece of cover near the spot, re-chosen every couple of seconds
+  if ((mode === 1 || n.target) && !player.vehicle) {
+    if (n.coverT <= 0) { n.coverT = rnd(1.6, 2.6); const cv = n._cv || (n._cv = new THREE.Vector3()); n.cover = coverSpot(gx2, gz2, _th.x, _th.z, mode === 1 ? 9 : 7, cv) || (mode !== 2 && coverSpot(player.pos.x + (n.slot - 1) * 4, player.pos.z, _th.x, _th.z, 14, cv)) || null; }
+    if (n.cover) { gx2 = n.cover.x; gz2 = n.cover.z; }
+  } else n.cover = null;
   const d = Math.hypot(gx2 - n.pos.x, gz2 - n.pos.z);
-  if (n.target && mode !== 1 && d < 14) return;
-  if (d > 1.5) moveNpc(n, gx2, gz2, d > 12 ? 6.5 : 4.2, dt);
+  if (n.target && mode === 0 && !n.cover && d < 14) return;
+  if (d > (n.cover ? .7 : 1.5)) moveNpc(n, gx2, gz2, sp || (d > 12 ? 6.5 : n.target ? 5 : 4.2), dt);
 }
 function enemyMove(n, dt) {
   if (n.flee > 0) { // running for their lives, away from the player
@@ -157,4 +220,4 @@ function enemyMove(n, dt) {
 }
 
 
-export { findTarget, moveNpc, turnTo, updateNpc, allyMove, enemyMove };
+export { findTarget, moveNpc, turnTo, updateNpc, allyMove, enemyMove, coverSpot, pickMedics };

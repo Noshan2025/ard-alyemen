@@ -6,19 +6,64 @@ import { hAt, houses } from './levels/terrain.js';
 import { collapseHouse, igniteTree, trees } from './levels/cities.js';
 import { _v } from './weapons/rays.js';
 // ================= FX =================
-const sprites = [];
-for (let i = 0; i < 260; i++) {
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, transparent: true, depthWrite: false, fog: true }));
-  s.visible = false; scene.add(s); sprites.push({ s, life: 0 });
+// smoke, fire and dust puffs: one pool drawn as two instanced batches (normal and additive), sorted far-to-near each frame,
+// so a sky full of smoke costs two draw calls instead of one per puff
+const SPN = 260, sprites = [];
+for (let i = 0; i < SPN; i++) sprites.push({ p: new THREE.Vector3(), life: 0, delay: 0, col: new THREE.Color(), rot: 0, cur: 0, curOp: 0, add: false });
+const spVS = `attribute vec3 iPos; attribute vec4 iCol; attribute vec2 iSR; varying vec2 vUv; varying vec4 vCol;
+#include <fog_pars_vertex>
+void main() { vec4 mvPosition = modelViewMatrix * vec4(iPos, 1.); float c = cos(iSR.y), s = sin(iSR.y);
+  mvPosition.xy += mat2(c, s, -s, c) * position.xy * iSR.x; vUv = uv; vCol = iCol; vCol.a *= smoothstep(.6, 3.5, -mvPosition.z); gl_Position = projectionMatrix * mvPosition;
+#include <fog_vertex>
+}`;
+const spFS = `uniform sampler2D map; varying vec2 vUv; varying vec4 vCol;
+#include <fog_pars_fragment>
+void main() { vec4 t = texture2D(map, vUv); gl_FragColor = vec4(vCol.rgb * t.rgb, t.a * vCol.a);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+#include <fog_fragment>
+}`;
+function spBatch(blending) {
+  const base = new THREE.PlaneGeometry(1, 1), geo = new THREE.InstancedBufferGeometry();
+  geo.index = base.index; geo.setAttribute('position', base.attributes.position); geo.setAttribute('uv', base.attributes.uv);
+  const P = new THREE.InstancedBufferAttribute(new Float32Array(SPN * 3), 3), C = new THREE.InstancedBufferAttribute(new Float32Array(SPN * 4), 4), SR = new THREE.InstancedBufferAttribute(new Float32Array(SPN * 2), 2);
+  for (const at of [P, C, SR]) at.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('iPos', P); geo.setAttribute('iCol', C); geo.setAttribute('iSR', SR); geo.instanceCount = 0;
+  const mt = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null } }]), vertexShader: spVS, fragmentShader: spFS, transparent: true, depthWrite: false, fog: true, blending });
+  mt.uniforms.map.value = soft;
+  const m = new THREE.Mesh(geo, mt); m.frustumCulled = false; m.visible = false; scene.add(m);
+  return { m, geo, P, C, SR };
 }
+const spN = spBatch(THREE.NormalBlending), spA = spBatch(THREE.AdditiveBlending);
 let spI = 0;
 function puff(p, opts) {
   const o = sprites[spI = (spI + 1) % sprites.length];
-  const m = o.s.material;
-  m.blending = opts.add ? THREE.AdditiveBlending : THREE.NormalBlending;
-  m.color.set(opts.color); m.opacity = opts.op ?? 1; m.rotation = rnd(0, 6);
-  o.s.position.copy(p); o.s.scale.setScalar(opts.size); o.s.visible = !opts.delay;
+  o.add = !!opts.add; o.col.set(opts.color); o.rot = rnd(0, 6); o.p.copy(p); o.cur = opts.size; o.curOp = opts.op ?? 1;
   Object.assign(o, { delay: opts.delay || 0, life: opts.life, max: opts.life, grow: opts.grow ?? 1, vel: opts.vel ? opts.vel.clone() : new THREE.Vector3(), op: opts.op ?? 1, size: opts.size });
+}
+const _live = [];
+function updateSprites(dt) {
+  _live.length = 0;
+  for (const o of sprites) {
+    if (o.life <= 0) continue;
+    if (o.delay > 0) { o.delay -= dt; if (o.delay > 0) continue; }
+    o.life -= dt;
+    if (o.life <= 0) continue;
+    const k = 1 - o.life / o.max;
+    o.p.addScaledVector(o.vel, dt);
+    o.cur = o.size * (1 + k * o.grow); o.curOp = o.op * (1 - k);
+    o.d = o.p.distanceToSquared(camera.position); _live.push(o);
+  }
+  _live.sort((a, b) => b.d - a.d);
+  for (const B of [spN, spA]) {
+    let n = 0;
+    for (const o of _live) {
+      if (o.add !== (B === spA)) continue;
+      B.P.setXYZ(n, o.p.x, o.p.y, o.p.z); B.C.setXYZW(n, o.col.r, o.col.g, o.col.b, o.curOp); B.SR.setXY(n, o.cur, o.rot); n++;
+    }
+    B.geo.instanceCount = n; B.m.visible = n > 0;
+    if (n) for (const at of [B.P, B.C, B.SR]) { at.clearUpdateRanges(); at.addUpdateRange(0, n * at.itemSize); at.needsUpdate = true; }
+  }
 }
 const plumes = [];
 function updatePlumes(dt) {
@@ -27,18 +72,6 @@ function updatePlumes(dt) {
     if (q.t <= 0) { plumes.splice(i, 1); continue; }
     if (q.e <= 0) { q.e = isTouch ? .24 : .16; const k = Math.min(1, q.t / 4);
       puff(_v.set(q.x + rnd(-.6, .6), q.y + rnd(0, 1), q.z + rnd(-.6, .6)), { color: Math.random() < .5 ? 0x1f1b18 : 0x3b332c, size: q.r * rnd(.45, .65), life: rnd(4.5, 6.5), grow: 3.4, op: .8 * k + .15, vel: new THREE.Vector3(rnd(.8, 2), rnd(4.5, 7), rnd(-.5, .5)) }); }
-  }
-}
-function updateSprites(dt) {
-  for (const o of sprites) {
-    if (o.life <= 0) continue;
-    if (o.delay > 0) { o.delay -= dt; if (o.delay > 0) continue; o.s.visible = true; }
-    o.life -= dt;
-    if (o.life <= 0) { o.s.visible = false; continue; }
-    const k = 1 - o.life / o.max;
-    o.s.position.addScaledVector(o.vel, dt);
-    o.s.scale.setScalar(o.size * (1 + k * o.grow));
-    o.s.material.opacity = o.op * (1 - k);
   }
 }
 const tracers = [];

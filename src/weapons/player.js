@@ -1,6 +1,6 @@
 // src/weapons/player.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { $, PI, camera, canvasTex, rnd, scene, later } from '../core.js';
+import { mergeByMaterial, $, PI, camera, canvasTex, rnd, scene, later } from '../core.js';
 import { soft } from '../levels/houses.js';
 import { hAt } from '../levels/terrain.js';
 import { _v } from './rays.js';
@@ -50,7 +50,7 @@ import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().lo
   rgdModel = m;
 })).catch(() => {});
 function throwGrenade() {
-  if (later.state !== 'play' || !player.alive || player.vehicle) return;
+  if (later.state !== 'play' || !player.alive || player.downed || player.vehicle) return;
   if (player.gren <= 0) return later.say('ما عندك قنابل');
   player.gren--;
   const d = later.camDir(new THREE.Vector3()); d.y += .28; d.normalize();
@@ -59,7 +59,7 @@ function throwGrenade() {
   if (player.voiceCd <= 0) { speak('nade'); player.voiceCd = 3; }
 }
 function useMed() {
-  if (later.state !== 'play' || !player.alive) return;
+  if (later.state !== 'play' || !player.alive || player.downed) return;
   if (player.med <= 0) return later.say('ما عندك إسعاف');
   if (player.hp >= 100) return later.say('صحتك كاملة');
   player.med--; player.healT = 3; sfx('click'); later.feed('استخدمت الإسعاف الأولي');
@@ -197,6 +197,7 @@ function buildViewModel(kind) {
   B(.07, .07, .4, sleeve, -.09, -.13, -.05).rotation.set(.15, -.3, 0);
   B(.06, .06, .09, glove, -.02, -.05, -.3);
   }
+  mergeByMaterial(g); for (const c of g.children) mergeByMaterial(c);
   g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.depthTest = true; } });
   vmMuzzle.position.set(0, .02, mz); g.add(vmMuzzle); vmMuzzle.add(vmFlash); vmFlash.scale.setScalar(.28); vmFlash.visible = false;
   vm.add(g); vmGun = g;

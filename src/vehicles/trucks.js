@@ -1,12 +1,13 @@
 // src/vehicles/trucks.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { PI, scene, later } from '../core.js';
+import { lowPoly, mergeByMaterial, PI, scene, later } from '../core.js';
 import { box, hAt } from '../levels/terrain.js';
 import { _v } from '../weapons/rays.js';
 import { explode } from '../fx.js';
 import { mat, npcs } from '../characters.js';
 // ================= TRUCKS =================
 const trucks = [];
+const LOWS = new WeakMap();
 function makeTruck(color) {
   // single-cab desert pickup (the classic "shas"): sand body, brown door stripe, black bumper and grille, white steel rims
   const g = new THREE.Group(), body = new THREE.MeshStandardMaterial({ color, roughness: .55, metalness: .15 }), dark = mat(0x161616), trim = mat(0x2b2b2b);
@@ -80,13 +81,18 @@ function makeTruck(color) {
   // the real Land Cruiser 79 model replaces the drawn body when it has loaded; the guns below stay the same
   // about a third of them are the old battered camo Hilux with a roll bar instead
   const useHilux = later.hiluxModel && (!later.shasModel || Math.random() < .5);
+  let hi = null, low = null;
   if (useHilux || later.shasModel) {
     for (const c of [...g.children]) g.remove(c);
     wheels.length = 0;
     const m = (useHilux ? later.hiluxModel : later.shasModel).clone(true), M = later.shasMats;
     if (useHilux) m.traverse(o => { if (o.isMesh) { if (o.material.name === 'FrontColor') o.material = M._; o.castShadow = true; } });
-    else m.traverse(o => { if (o.isMesh) { o.material = o.material.name === 'body' ? body : (M[o.material.name] || M._); o.castShadow = true; } });
-    g.add(m);
+    else m.traverse(o => { if (o.isMesh) { if (o.material.name === 'body') o.material = body; o.castShadow = true; } });
+    g.add(m); hi = m;
+    // beyond a few dozen metres the textured model swaps for a one-colour-per-part stand-in drawn in one or two calls
+    const proto = useHilux ? later.hiluxModel : later.shasModel;
+    if (!LOWS.has(proto)) LOWS.set(proto, lowPoly(proto));
+    low = LOWS.get(proto).clone(true); low.traverse(o => { if (o.isMesh && o.material.name === 'body') o.material = body; }); low.visible = false; g.add(low);
   }
   const kr = Math.random(), kind = kr < .3 ? 'zu' : kr < .55 ? 'rkt' : 'dshk', gm = mat(0x23251f), olive = mat(0x5d6148);
   let turret, gun, mz;
@@ -138,15 +144,56 @@ function makeTruck(color) {
     }
     mz = 2.8;
   }
+  mergeByMaterial(gun, [], true); mergeByMaterial(turret, [gun], true); mergeByMaterial(g, [turret, ...wheels, hi, low].filter(Boolean), true);
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, .02, mz); gun.add(muzzle);
   scene.add(g);
-  return { g, turret, gun, muzzle, wheels, kind };
+  return { g, turret, gun, muzzle, wheels, kind, hi, low, body: hi ? (useHilux ? 'hilux' : 'shas') : 'drawn' };
 }
 const SHAS = [0xd8cbb0, 0xe6e0d2, 0xcdbd9b, 0xbfae8c];
 function spawnTruck(x, z, yaw, team, color) {
   color = SHAS[(Math.random() * SHAS.length) | 0];
   const t = { ...makeTruck(color), pos: new THREE.Vector3(x, hAt(x, z), z), yaw, speed: 0, hp: 700, team, gunner: null, wrecked: false, heat: 0, fireCd: 0, aimYaw: 0, aimPitch: 0, fireT: 0 };
   trucks.push(t); placeTruck(t, 0); return t;
+}
+// ---- driver's cab (only for the truck the player rides in): dashboard with gauges, a steering wheel on its column,
+// A-pillars, door cards, roof liner, the seat and a back wall with its window, so the driver's view is from inside ----
+const DRIVER_EYE = new THREE.Vector3(.42, 1.72, -.08);
+function driverEye(t, out) { t.g.updateWorldMatrix(true, false); return out.copy(t.eye || DRIVER_EYE).applyMatrix4(t.g.matrixWorld); }
+// cab placement per body: the old Hilux is open-topped (roll bar), lower and shorter in the cab than the Land Cruiser
+const CAB_FIT = { hilux: { dy: -.2, dz: -.55, ey: 1.72, roof: false }, shas: { dy: 0, dz: 0, ey: 1.72, roof: true } };
+function makeCab(fit = CAB_FIT.shas) {
+  const c = new THREE.Group(), plast = mat(0x2e2a25), fab = new THREE.MeshStandardMaterial({ color: 0x9a8f7c, emissive: 0x2a2620, roughness: .95 }), dash = mat(0x1d1b18), chromeM = mat(0x9a9a95), face = new THREE.MeshBasicMaterial({ color: 0xd9d2c0 });
+  box(1.72, .2, .42, dash, 0, 1.47, 1.0, c);                                                   // dashboard body
+  box(1.72, .05, .5, plast, 0, 1.6, 1.02, c).rotation.x = -.18;                                 // dash top, raked to the glass
+  box(.52, .15, .12, dash, .42, 1.66, .8, c);                                                    // gauge pod hood
+  for (const x of [.3, .54]) { const d = new THREE.Mesh(new THREE.CircleGeometry(.075, 20), face); d.position.set(x, 1.62, .735); d.rotation.y = PI; c.add(d);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.078, .01, 6, 20), chromeM); ring.position.copy(d.position); c.add(ring); }
+  const needle = new THREE.Mesh(new THREE.BoxGeometry(.006, .065, .004), new THREE.MeshBasicMaterial({ color: 0xc0301c }));
+  const np = new THREE.Group(); np.position.set(.3, 1.62, .73); np.rotation.y = PI; c.add(np); needle.position.y = .03; np.add(needle);
+  box(.3, .14, .03, plast, -.05, 1.5, .78, c);                                                   // radio / centre stack
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, .42, 8), plast); col.position.set(.42, 1.44, .8); col.rotation.x = 1.0; c.add(col);
+  const pivot = new THREE.Group(); pivot.position.set(.42, 1.5, .64); pivot.rotation.x = -.75; c.add(pivot);
+  const steer = new THREE.Group(); pivot.add(steer);
+  steer.add(new THREE.Mesh(new THREE.TorusGeometry(.18, .02, 8, 28), plast));
+  for (const a of [0, 2.2, -2.2]) { const s = new THREE.Mesh(new THREE.BoxGeometry(.03, .18, .02), plast); s.position.set(Math.sin(a) * .09, -Math.cos(a) * .09, 0); s.rotation.z = a; steer.add(s); }
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(.055, .055, .05, 12), dash); hub.rotation.x = PI / 2; steer.add(hub);
+  for (const sx of [-1, 1]) {
+    box(.07, .8, .07, plast, sx * .86, 1.78, 1.02, c).rotation.x = -.42;                       // A-pillar
+    box(.05, .34, 1.32, fab, sx * .88, 1.47, .32, c);                                            // door card
+    box(.06, .05, 1.32, plast, sx * .88, 1.66, .32, c);                                          // window sill
+    box(.06, .62, .06, plast, sx * .87, 1.83, -.4, c);                                           // B-pillar
+  }
+  if (fit.roof) box(1.78, .03, 1.5, fab, 0, 2.13, .32, c);                                       // roof liner
+  box(1.78, .3, .04, fab, 0, 1.52, -.43, c);                                                     // back wall below the window
+  if (fit.roof) { box(1.78, .06, .05, plast, 0, 2.08, -.43, c); box(.26, .07, .02, plast, 0, 2.0, .92, c); } // back window header, mirror
+  box(.5, .12, .5, fab, .42, 1.3, -.05, c); box(.5, .6, .1, fab, .42, 1.66, -.34, c);           // driver's seat
+  box(.5, .12, .5, fab, -.42, 1.3, -.05, c); box(.5, .6, .1, fab, -.42, 1.66, -.34, c);         // passenger seat
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .3, 6), chromeM); stick.position.set(0, 1.42, .42); stick.rotation.x = -.3; c.add(stick);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(.035, 10, 8), dash); knob.position.set(0, 1.56, .38); c.add(knob);
+  mergeByMaterial(c, [pivot, np], true);
+  c.position.set(0, fit.dy, fit.dz);
+  c.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
+  return { g: c, steer, needle: np };
 }
 const _n = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 function placeTruck(t, dt) {
@@ -186,7 +233,7 @@ function gunnerEye(t, out) { // behind the gun, looking through the shield's win
 }
 
 
-export { trucks, makeTruck, SHAS, spawnTruck, _n, _q, _m, placeTruck, hurtTruck, truckMount, gunnerEye };
+export { trucks, makeTruck, SHAS, spawnTruck, _n, _q, _m, placeTruck, hurtTruck, truckMount, gunnerEye, makeCab, driverEye, DRIVER_EYE, CAB_FIT };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   hurtTruck: { get: () => hurtTruck, enumerable: true },
