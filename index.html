@@ -133,7 +133,7 @@ html.side body{position:fixed;top:0;left:0;width:100vh;height:100vw;transform-or
 #menu{--g1:#f6dc9a;--g2:#c9a24f;--g3:#8a6a2a;--ol:#5d6b35;--ol2:#3b4424;--pn:rgba(14,17,20,.78);--ln:rgba(201,162,79,.45);
  position:fixed;inset:0;z-index:30;direction:rtl;color:#ece6d6;font-family:Cairo,system-ui,sans-serif;overflow-y:auto;overflow-x:hidden;
  display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:10px;height:100%;padding:10px clamp(8px,2vw,22px) 8px;
- background:linear-gradient(270deg,rgba(6,8,10,.55) 0,rgba(6,8,10,0) 45%),linear-gradient(180deg,rgba(6,8,10,.25) 0,rgba(6,8,10,0) 14%,rgba(6,8,10,0) 42%,rgba(6,8,10,.72) 68%,rgba(6,8,10,.92))}
+ background:linear-gradient(270deg,rgba(6,8,10,.55) 0,rgba(6,8,10,0) 45%),linear-gradient(180deg,rgba(6,8,10,.25) 0,rgba(6,8,10,0) 14%,rgba(6,8,10,0) 42%,rgba(6,8,10,.72) 68%,rgba(6,8,10,.92)),url(assets/lobby-bg.webp) center 30%/cover no-repeat #0b0c0e}
 #menu.hide{display:none!important}
 #menu .ic{display:inline-flex;width:1.25em;height:1.25em;flex:none}
 #menu svg{width:100%;height:100%;fill:none;stroke:var(--g2);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -309,7 +309,7 @@ window.__bootT=setTimeout(function(){if(!window.__game&&!window.__lobbyOk)window
   </section>
   <section class="pnl lb-mis"><h3 data-ic="pin">اختيار المهمة</h3><div class="cards" id="lvls"></div><p class="sub" id="msub"></p></section>
   <section class="pnl lb-prof">
-   <div class="pf-head"><div class="pf-av"><img src="assets/fighter.webp" alt="" onerror="this.remove()"><svg viewBox="0 0 64 64"><path d="M14 30c0-11 8-19 18-19s18 8 18 19v3H14z" fill="#4a4a3a"/><path d="M12 31h40v4H12z" fill="#333"/><rect x="20" y="33" width="24" height="7" rx="2" fill="#151515"/><path d="M22 40h20l-2 9H24z" fill="#a37b5c"/><path d="M8 64c2-10 12-15 24-15s22 5 24 15z" fill="#3e4430"/><path d="M26 50l6 6 6-6" stroke="#2a2a20" stroke-width="2" fill="none"/></svg></div>
+   <div class="pf-head"><div class="pf-av"><img src="assets/avatar-abu-sayel.webp" alt="" onerror="this.remove()"><svg viewBox="0 0 64 64"><path d="M14 30c0-11 8-19 18-19s18 8 18 19v3H14z" fill="#4a4a3a"/><path d="M12 31h40v4H12z" fill="#333"/><rect x="20" y="33" width="24" height="7" rx="2" fill="#151515"/><path d="M22 40h20l-2 9H24z" fill="#a37b5c"/><path d="M8 64c2-10 12-15 24-15s22 5 24 15z" fill="#3e4430"/><path d="M26 50l6 6 6-6" stroke="#2a2a20" stroke-width="2" fill="none"/></svg></div>
     <div><input id="pname" maxlength="16" aria-label="اسم المقاتل" spellcheck="false"><small id="pRank"></small><div class="pf-lv"><span>المستوى <b id="pLv"></b></span><div class="bar"><i id="pLvBar"></i></div></div></div></div>
    <div class="pf-stats"><div data-ic="star"><small>مهام مكتملة</small><b id="sMis">0</b></div><div data-ic="target"><small>دقة</small><b id="sAcc">0%</b></div><div data-ic="cross"><small>K/D</small><b id="sKD">0</b></div></div>
   </section>

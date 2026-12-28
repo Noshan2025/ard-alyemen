@@ -282,6 +282,7 @@ function frame(now) {
   sky.position.copy(camera.position);
   if (state === 'play') updateCompass();
   cullDyn();
+  if (state === 'menu' && (frame.skip = ((frame.skip || 0) + 1) % 30)) return; // the lobby has its own picture: the 3D scene only twice a second
   renderer.setRenderTarget(rt); renderer.render(scene, camera);
   renderer.setRenderTarget(null); postMat.uniforms.time.value = now / 1000; renderer.render(postScene, postCam);
 }
