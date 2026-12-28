@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { $, FOGC, LEVELS, LV, PI, SIDE, VH, VW, WEAPONS, camera, canvas, clamp, flash, isTouch, lerp, loadout, postCam, postMat, postScene, renderer, rnd, rt, scene, sideOn, sky, sun, sunDir, __set_loadout, __set_SIDE, later } from './core.js';
 import { PLAY, buildTerrain, castle, hAt, houses, prepareTerrain, roadA, roadB, seaY, solids, village } from './levels/terrain.js';
-import { OSM, buildNature, buildVillage, collapseHouse, sites, trees, updateFires, __set_OSM } from './levels/cities.js';
+import { OSM, buildNature, buildVillage, collapseHouse, posts, sites, trees, updateFires, __set_OSM } from './levels/cities.js';
 import { _v, castRay } from './weapons/rays.js';
-import { explode, shake, tracers, updatePlumes, updateSprites, __set_shake } from './fx.js';
+import { explode, shake, sup, tracers, updateDebris, updateFlights, updatePlumes, updateSprites, __set_shake } from './fx.js';
 import { audioInit, battleAmb, loadClips, loadSnd, pickVoice, rotor, sfx, speak, startZamil, stopZamil } from './audio.js';
 import { mercReady, npcs, rifReady } from './characters.js';
 import { gunnerEye, trucks } from './vehicles/trucks.js';
@@ -41,8 +41,9 @@ function updatePlayer(dt) {
     gunnerEye(t, camera.position);
     player.vel.set(Math.sin(t.yaw) * t.speed, 0, Math.cos(t.yaw) * t.speed);
   } else {
-    const sprint = (input.sprint || k.ShiftLeft) && !player.ads && my < -.3;
-    const sp = player.ads ? 2.6 : sprint ? 7.2 : 4.6;
+    const stance = player.stance || 0;
+    const sprint = (input.sprint || k.ShiftLeft) && !player.ads && my < -.3 && stance === 0;
+    const sp = stance === 2 ? 1.1 : stance === 1 ? (player.ads ? 1.8 : 2.6) : player.ads ? 2.6 : sprint ? 7.2 : 4.6;
     const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
     const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
     const vx = (fx * -my + rx * mx) * sp, vz = (fz * -my + rz * mx) * sp;
@@ -67,7 +68,8 @@ function updatePlayer(dt) {
     for (const h of houses) if (Math.abs(player.pos.x - h.x) < h.w / 2 && Math.abs(player.pos.z - h.z) < h.d / 2 && player.pos.y >= h.top - .4) floor = Math.max(floor, h.top);
     if (player.pos.y <= floor) { player.pos.y = floor; player.vel.y = 0; player.onGround = true; } else if (player.pos.y > floor + .3) player.onGround = false;
     const bob = player.onGround ? Math.sin(performance.now() / (sprint ? 85 : 130)) * Math.hypot(player.vel.x, player.vel.z) * .006 : 0;
-    camera.position.set(player.pos.x, player.pos.y + 1.62 + bob, player.pos.z);
+    player.eyeH = lerp(player.eyeH || 1.62, [1.62, 1.08, .45][stance], Math.min(1, dt * 7));
+    camera.position.set(player.pos.x, player.pos.y + player.eyeH + bob * (stance ? .5 : 1), player.pos.z);
     // weapon
     const w = curW();
     player.fireCd -= dt;
@@ -93,7 +95,10 @@ function updatePlayer(dt) {
     breath.p = lerp(breath.p, Math.sin(now2 * 1.6) * amp + Math.sin(now2 * 3.9) * amp * .25, Math.min(1, dt * 6));
     breath.y = lerp(breath.y, Math.sin(now2 * 1.05 + 1) * amp * .8 + Math.sin(now2 * 2.7) * amp * .2, Math.min(1, dt * 6));
   } else { breath.p *= .8; breath.y *= .8; breath.air = Math.min(1, breath.air + dt / 3); }
-  camera.rotation.set(player.pitch + breath.p + rnd(-1, 1) * sh * .03 + recoil * .3, player.yaw + breath.y + rnd(-1, 1) * sh * .03, 0);
+  sup.v = Math.max(0, sup.v - dt * .3); postMat.uniforms.sup.value = sup.v;
+  if (sup.v > .25) __set_shake(Math.max(shake, sup.v * .45));
+  const sw = sup.v * sup.v * .006; breath.sp = lerp(breath.sp || 0, Math.sin(now2 * 7.3) * sw, Math.min(1, dt * 8)); breath.sy = lerp(breath.sy || 0, Math.sin(now2 * 5.1 + 2) * sw, Math.min(1, dt * 8));
+  camera.rotation.set(player.pitch + breath.sp + breath.p + rnd(-1, 1) * sh * .03 + recoil * .3, player.yaw + breath.sy + breath.y + rnd(-1, 1) * sh * .03, 0);
   if (scoped) { // the scope's shadow drifts with the breathing and the walk, the reticle stays on the aim point
     const st = $('scope').style, bob = Math.sin(now2 * 9) * Math.hypot(player.vel.x, player.vel.z) * 1.6;
     st.setProperty('--sx', (clamp(breath.y * -2600 + player.lookDX * 2, -28, 28)).toFixed(1) + 'px'); st.setProperty('--sy', (clamp(breath.p * 2600 + bob + recoil * 140, -28, 28)).toFixed(1) + 'px');
@@ -220,7 +225,7 @@ function frame(now) {
     if ((mmT += dt) > .1) { mmT = 0; drawMinimap(); }
   }
   if (state === 'play' || state === 'menu' || state === 'end') {
-    updateSprites(dt); updatePlumes(dt);
+    updateSprites(dt); updatePlumes(dt); updateFlights(dt); updateDebris(dt);
     for (const o of tracers) if (o.life > 0) { o.life -= dt; if (o.life <= 0) o.m.visible = false; }
     if (state !== 'play') for (const t of trucks) if (t.wrecked) updateTruck(t, dt);
   }
@@ -258,7 +263,7 @@ async function boot() {
   $('load').classList.add('hide');
   $('menu').classList.remove('hide');
   state = 'menu';
-  window.__game = { WEAPONS, boss: () => boss, drones, spawnDrone, callDrone, blowDrone, aircraft, makeJet, makeHeli, launchers, missiles, launchMissile, callMissile, street, LV, village, roadA, roadB, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera, throwGrenade, useMed, collapseHouse, projectiles, pickups, speak, sites, seaY: () => seaY, explode, startFlee };
+  window.__game = { renderer, sup, posts, input, WEAPONS, boss: () => boss, drones, spawnDrone, callDrone, blowDrone, aircraft, makeJet, makeHeli, launchers, missiles, launchMissile, callMissile, street, LV, village, roadA, roadB, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera, throwGrenade, useMed, collapseHouse, projectiles, pickups, speak, sites, seaY: () => seaY, explode, startFlee };
 }
 // keep the chosen loadout across page updates
 window.claude?.hot?.snapshot?.(() => ({ loadout }));

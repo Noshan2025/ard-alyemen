@@ -65,6 +65,11 @@ function updateTruck(t, dt) {
   else if (Math.abs(t.speed) > .05) { t.speed *= 1 - dt * 1.6; moveVehicle(t, dt); }
   t.fireCd -= dt;
   placeTruck(t, dt);
+  // dust thrown up behind the wheels on the move
+  if (Math.abs(t.speed) > 3 && Math.random() < dt * Math.abs(t.speed) * .6 && later.player.pos.distanceTo(t.pos) < 170) {
+    const s = Math.sin(t.yaw), c = Math.cos(t.yaw), side = Math.random() < .5 ? -1 : 1, bx = t.pos.x - s * 2.1 * Math.sign(t.speed) + c * side * .9, bz = t.pos.z - c * 2.1 * Math.sign(t.speed) - s * side * .9;
+    puff(_v.set(bx, hAt(bx, bz) + .3, bz), { color: 0xc6a982, size: rnd(.9, 1.7), life: rnd(1.2, 2.2), grow: 2.4, op: .42, vel: new THREE.Vector3(rnd(-.5, .5), rnd(.4, 1), rnd(-.5, .5)) });
+  }
   t.turret.rotation.y = t.aimYaw; t.gun.rotation.x = clamp(t.aimPitch, -.6, .35);
   t.g.updateMatrixWorld();
 }

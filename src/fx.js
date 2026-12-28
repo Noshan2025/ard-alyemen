@@ -1,6 +1,6 @@
 // src/fx.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { PI, camera, clamp, flash, rnd, scene, later } from './core.js';
+import { PI, camera, clamp, flash, isTouch, rnd, scene, later } from './core.js';
 import { soft } from './levels/houses.js';
 import { hAt, houses } from './levels/terrain.js';
 import { collapseHouse, igniteTree, trees } from './levels/cities.js';
@@ -17,21 +17,22 @@ function puff(p, opts) {
   const m = o.s.material;
   m.blending = opts.add ? THREE.AdditiveBlending : THREE.NormalBlending;
   m.color.set(opts.color); m.opacity = opts.op ?? 1; m.rotation = rnd(0, 6);
-  o.s.position.copy(p); o.s.scale.setScalar(opts.size); o.s.visible = true;
-  Object.assign(o, { life: opts.life, max: opts.life, grow: opts.grow ?? 1, vel: opts.vel ? opts.vel.clone() : new THREE.Vector3(), op: opts.op ?? 1, size: opts.size });
+  o.s.position.copy(p); o.s.scale.setScalar(opts.size); o.s.visible = !opts.delay;
+  Object.assign(o, { delay: opts.delay || 0, life: opts.life, max: opts.life, grow: opts.grow ?? 1, vel: opts.vel ? opts.vel.clone() : new THREE.Vector3(), op: opts.op ?? 1, size: opts.size });
 }
 const plumes = [];
 function updatePlumes(dt) {
   for (let i = plumes.length - 1; i >= 0; i--) {
     const q = plumes[i]; q.t -= dt; q.e -= dt;
     if (q.t <= 0) { plumes.splice(i, 1); continue; }
-    if (q.e <= 0) { q.e = .16; const k = Math.min(1, q.t / 4);
-      puff(_v.set(q.x + rnd(-.6, .6), q.y + rnd(0, 1), q.z + rnd(-.6, .6)), { color: Math.random() < .5 ? 0x1f1b18 : 0x3b332c, size: q.r * rnd(.35, .5), life: rnd(3.5, 5), grow: 3.2, op: .75 * k + .2, vel: new THREE.Vector3(rnd(.8, 2), rnd(4.5, 7), rnd(-.5, .5)) }); }
+    if (q.e <= 0) { q.e = isTouch ? .24 : .16; const k = Math.min(1, q.t / 4);
+      puff(_v.set(q.x + rnd(-.6, .6), q.y + rnd(0, 1), q.z + rnd(-.6, .6)), { color: Math.random() < .5 ? 0x1f1b18 : 0x3b332c, size: q.r * rnd(.45, .65), life: rnd(4.5, 6.5), grow: 3.4, op: .8 * k + .15, vel: new THREE.Vector3(rnd(.8, 2), rnd(4.5, 7), rnd(-.5, .5)) }); }
   }
 }
 function updateSprites(dt) {
   for (const o of sprites) {
     if (o.life <= 0) continue;
+    if (o.delay > 0) { o.delay -= dt; if (o.delay > 0) continue; o.s.visible = true; }
     o.life -= dt;
     if (o.life <= 0) { o.s.visible = false; continue; }
     const k = 1 - o.life / o.max;
@@ -68,6 +69,60 @@ function dust(p, big) {
 }
 function blood(p) { puff(p, { color: 0x7a1010, size: .35, life: .35, grow: 1.5, op: .9 }); }
 let shake = 0;
+const sup = { v: 0 }; // suppression: rounds cracking past and blasts nearby (0..1)
+// ---- glowing red tracers that fly along the bullet's real (dropping) path ----
+const flights = [], _fa = new THREE.Vector3(), _fb = new THREE.Vector3();
+for (let i = 0; i < 48; i++) {
+  const core = new THREE.Mesh(trGeo, new THREE.MeshBasicMaterial({ color: 0xff6a3a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  const glow = new THREE.Mesh(trGeo, new THREE.MeshBasicMaterial({ color: 0xff1e06, transparent: true, opacity: .32, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  core.visible = glow.visible = false; scene.add(core, glow); flights.push({ core, glow, busy: false });
+}
+function arcTracer(pts, v, w = .055) {
+  const f = flights.find(f => !f.busy); if (!f || pts.length < 2) return;
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
+  Object.assign(f, { pts, cum, s: 0, v, L: cum[cum.length - 1], w, busy: true });
+}
+function flightAt(f, s, out) {
+  let i = 1; while (i < f.cum.length - 1 && f.cum[i] < s) i++;
+  const a = f.cum[i - 1], b = f.cum[i]; return out.lerpVectors(f.pts[i - 1], f.pts[i], b > a ? (s - a) / (b - a) : 0);
+}
+function updateFlights(dt) {
+  for (const f of flights) {
+    if (!f.busy) continue;
+    f.s += f.v * dt;
+    if (f.s >= f.L) { f.busy = false; f.core.visible = f.glow.visible = false; continue; }
+    const head = flightAt(f, f.s, _fa), tail = flightAt(f, Math.max(0, f.s - clamp(f.v * .014, 3, 11)), _fb), len = head.distanceTo(tail);
+    const near = Math.min(head.distanceTo(camera.position), tail.distanceTo(camera.position)) < 2.2;
+    f.core.visible = f.glow.visible = len > .05 && !near; if (!f.core.visible) continue;
+    for (const [m, k] of [[f.core, 1], [f.glow, 3.6]]) { m.position.lerpVectors(head, tail, .5); m.scale.set(f.w * k, f.w * k, len); m.lookAt(head); }
+  }
+}
+// ---- flying debris: dark chunks thrown out by a blast, some still burning ----
+const debrisMat = new THREE.MeshStandardMaterial({ color: 0x2b2520, roughness: .9 }), debrisGeo = new THREE.BoxGeometry(1, 1, 1), debrisList = [];
+for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(debrisGeo, debrisMat); m.visible = false; m.castShadow = true; scene.add(m); debrisList.push({ m, t: 0 }); }
+let dbI = 0;
+function debris(p, n, radius) {
+  for (let i = 0; i < n; i++) {
+    const o = debrisList[dbI = (dbI + 1) % debrisList.length], a = rnd(0, PI * 2), sp = rnd(6, 14) * Math.sqrt(radius / 4);
+    o.m.position.copy(p).y += .6; o.m.scale.set(rnd(.15, .55), rnd(.1, .35), rnd(.15, .6)); o.m.visible = true;
+    Object.assign(o, { t: rnd(3, 5), v: new THREE.Vector3(Math.cos(a) * sp, rnd(6, 16), Math.sin(a) * sp), r: new THREE.Vector3(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)), fire: Math.random() < .45 ? rnd(.6, 1.4) : 0, e: 0 });
+  }
+}
+function updateDebris(dt) {
+  for (const o of debrisList) {
+    if (o.t <= 0) continue;
+    o.t -= dt; if (o.t <= 0) { o.m.visible = false; continue; }
+    const g = hAt(o.m.position.x, o.m.position.z);
+    if (o.m.position.y > g + .1 || o.v.y > 0) { o.v.y -= 20 * dt; o.m.position.addScaledVector(o.v, dt); o.m.rotation.x += o.r.x * dt; o.m.rotation.y += o.r.y * dt; o.m.rotation.z += o.r.z * dt; }
+    if (o.m.position.y < g + .1) { o.m.position.y = g + .1; if (Math.abs(o.v.y) > 3) { o.v.y *= -.3; o.v.x *= .4; o.v.z *= .4; } else o.v.set(0, 0, 0); }
+    if (o.fire > 0) { o.fire -= dt; o.e -= dt; if (o.e <= 0) { o.e = .05; puff(o.m.position, { color: Math.random() < .5 ? 0xff8a2a : 0x2c2622, size: rnd(.3, .6), life: rnd(.3, .7), grow: 1.4, add: Math.random() < .5, op: .8 }); } }
+  }
+}
+// grey smoke from the muzzle of a heavy gun, and dust kicked off the ground by its blast
+function muzzleSmoke(mp, d, ground) {
+  puff(_v.copy(mp).addScaledVector(d, .5), { color: 0xb9b1a5, size: rnd(.35, .6), life: rnd(.9, 1.6), grow: 2.8, op: .3, vel: new THREE.Vector3(rnd(-.3, .3) + d.x * .8, rnd(.5, 1.1), rnd(-.3, .3) + d.z * .8) });
+  if (ground && Math.random() < .4) { const x = mp.x + d.x * 2.5, z = mp.z + d.z * 2.5, y = hAt(x, z); if (mp.y - y < 4) puff(_v.set(x, y + .3, z), { color: 0xc2a47c, size: rnd(1, 1.7), life: rnd(.9, 1.5), grow: 2.2, op: .45, vel: new THREE.Vector3(d.x * 2.5, rnd(.5, 1), d.z * 2.5) }); }
+}
 const scorchMat = new THREE.MeshBasicMaterial({ color: 0x1a120c, transparent: true, opacity: .7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
 const scorches = [];
 function explode(p, radius, dmg, byPlayer, bld) {
@@ -77,12 +132,16 @@ function explode(p, radius, dmg, byPlayer, bld) {
     if (dd < .8 && p.y < h.top + 3) collapseHouse(h, Math.random() < .7);
     else if (dd < radius * .6 && Math.random() < .5) collapseHouse(h, false);
   }
-  for (let i = 0; i < 12; i++) puff(_v.copy(p).add(new THREE.Vector3(rnd(-1, 1), rnd(0, 1.5), rnd(-1, 1)).multiplyScalar(radius * .25)), { color: i < 6 ? 0xffb347 : 0xff6a1a, size: radius * rnd(.35, .6), life: rnd(.35, .6), grow: 1.6, add: true });
+  puff(_v.copy(p).setY(p.y + radius * .2), { color: 0xfff4dc, size: radius * 1.7, life: .09, grow: .5, add: true });                       // 1: the flash
+  for (let i = 0; i < 12; i++) puff(_v.copy(p).add(new THREE.Vector3(rnd(-1, 1), rnd(0, 1.5), rnd(-1, 1)).multiplyScalar(radius * .25)), { color: i < 6 ? 0xffb347 : 0xff6a1a, size: radius * rnd(.35, .6), life: rnd(.45, .9), grow: 1.8, add: true, delay: rnd(.02, .08), vel: new THREE.Vector3(0, rnd(1, 3), 0) }); // 2: fireball
+  if (radius >= 3) puff(_v.copy(p).setY(p.y + radius * .3), { color: 0xff8a2a, size: radius * .9, life: .7, grow: 1.2, add: true, delay: .05, vel: new THREE.Vector3(0, radius * .8, 0) });
+  debris(p, radius >= 7 ? 12 : radius >= 3.5 ? 7 : 3, radius);                                                                                      // 3: fragments
   for (let i = 0; i < 14; i++) puff(_v.copy(p).add(new THREE.Vector3(rnd(-1, 1), rnd(0, 1), rnd(-1, 1)).multiplyScalar(radius * .3)), { color: i % 2 ? 0x3a322c : 0x6a5a4a, size: radius * rnd(.4, .7), life: rnd(1.8, 3.2), grow: 2.2, op: .85, vel: new THREE.Vector3(rnd(-1, 1), rnd(2, 5), rnd(-1, 1)) });
   // sparks flung outwards, a ring of dust along the ground, and a column of black smoke that keeps rising for a while
   for (let i = 0; i < 14; i++) { const a = rnd(0, PI * 2), u = rnd(.2, 1); puff(_v.copy(p).setY(p.y + .5), { color: 0xffd9a0, size: rnd(.12, .28), life: rnd(.25, .6), add: true, grow: .3, vel: new THREE.Vector3(Math.cos(a) * (1 - u) * 22, u * 26, Math.sin(a) * (1 - u) * 22) }); }
   for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; puff(_v.set(p.x + Math.cos(a) * radius * .3, hAt(p.x, p.z) + .6, p.z + Math.sin(a) * radius * .3), { color: 0xb89a74, size: radius * .35, life: rnd(1.4, 2.2), grow: 3, op: .55, vel: new THREE.Vector3(Math.cos(a) * radius * .9, .4, Math.sin(a) * radius * .9) }); }
-  if (radius >= 3.5) { plumes.push({ x: p.x, y: Math.max(p.y, hAt(p.x, p.z)) + .5, z: p.z, t: radius > 8 ? 9 : 5.5, e: 0, r: radius }); if (plumes.length > 4) plumes.shift(); }
+  if (radius >= 3.5) { plumes.push({ x: p.x, y: Math.max(p.y, hAt(p.x, p.z)) + .5, z: p.z, t: radius > 8 ? 16 : radius >= 5 ? 9 : 6, e: .25, r: radius }); if (plumes.length > (isTouch ? 4 : 6)) plumes.shift(); } // 4: the smoke column
+  sup.v = Math.min(1, sup.v + Math.max(0, 1 - camera.position.distanceTo(p) / (radius * 4 + 6)) * .8);
   flash.position.copy(p).y += 2; flash.intensity = 60; flash.distance = radius * 6;
   const sc = new THREE.Mesh(new THREE.CircleGeometry(radius * .55, 16), scorchMat);
   sc.rotation.x = -PI / 2; sc.position.set(p.x, hAt(p.x, p.z) + .06, p.z); scene.add(sc); scorches.push(sc);
@@ -104,7 +163,7 @@ function explode(p, radius, dmg, byPlayer, bld) {
 
 export function __set_shake(v) { return (shake = v); }
 
-export { sprites, spI, puff, plumes, updatePlumes, updateSprites, tracers, trGeo, trI, tracer, dust, blood, shake, scorchMat, scorches, explode };
+export { sup, flights, arcTracer, updateFlights, debris, updateDebris, muzzleSmoke, sprites, spI, puff, plumes, updatePlumes, updateSprites, tracers, trGeo, trI, tracer, dust, blood, shake, scorchMat, scorches, explode };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   puff: { get: () => puff, enumerable: true },

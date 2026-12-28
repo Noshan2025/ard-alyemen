@@ -69,11 +69,15 @@ button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
 #cnt{font-size:13px;opacity:.9}
 #mm{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));width:128px;height:128px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:#000;pointer-events:none}
 #stat{position:absolute;bottom:max(32px,calc(env(safe-area-inset-bottom) + 24px));left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:flex-end;pointer-events:none;text-shadow:0 1px 4px #000}
-#cmp{position:absolute;left:50%;bottom:max(3px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(340px,60vw);height:26px;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+#cmp{position:absolute;left:50%;bottom:max(3px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(340px,60vw);height:26px;overflow:hidden;pointer-events:none;background:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.05));border-radius:3px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
 #cmpS{position:absolute;left:0;top:0;height:100%;white-space:nowrap;font:600 10px/1 Tajawal,sans-serif;color:rgba(255,255,255,.85);text-shadow:0 1px 2px #000}
 #cmpS b{position:absolute;top:2px;width:1px;height:6px;background:rgba(255,255,255,.7)}#cmpS b.L{height:9px;background:#fff}
 #cmpS span{position:absolute;top:13px;transform:translateX(-50%)}#cmpS span.c{font-size:12px;color:#ffd27a;top:12px}
 #cmp i{position:absolute;left:50%;top:0;width:2px;height:11px;background:#ffd27a;transform:translateX(-50%)}
+#cmpD{position:absolute;left:calc(50% + min(170px,30vw) + 8px);bottom:max(9px,calc(env(safe-area-inset-bottom) + 6px));font:700 12px/1 Tajawal,sans-serif;color:#ffd27a;text-shadow:0 1px 2px #000;pointer-events:none;direction:ltr;font-variant-numeric:tabular-nums}
+#stance{position:absolute;left:calc(50% - min(170px,30vw) - 34px);bottom:max(3px,env(safe-area-inset-bottom));width:26px;height:26px;opacity:.8;cursor:pointer;touch-action:none}
+#stance svg{width:100%;height:100%;fill:#fff;filter:drop-shadow(0 1px 1px #000)}
+@media (pointer:coarse){#stance{width:38px;height:38px;left:calc(50% - min(170px,30vw) - 46px);padding:4px;box-sizing:border-box;border-radius:50%;background:rgba(15,12,10,.3)}}
 #hp{width:150px;height:9px;background:rgba(0,0,0,.6);border-radius:5px;overflow:hidden;border:1px solid rgba(255,255,255,.3)}
 #hp i{display:block;height:100%;width:100%;background:#7bd35a}
 #wn{font-weight:800;font-size:14px;text-align:center}
@@ -190,7 +194,8 @@ setTimeout(function(){if(!window.__game)window.__showErr('اللعبة لم تح
   <div id="rev" class="hide"><i></i></div>
   <div id="lock" class="hide"></div>
   <div id="vsub"></div>
-  <div id="cmp"><div id="cmpS"></div><i></i></div>
+  <div id="cmp"><div id="cmpS"></div><i></i></div><em id="cmpD">000°</em>
+  <div id="stance" title="واقف"><svg viewBox="0 0 24 24"><g id="st0"><circle cx="12" cy="3.2" r="2.2"/><path d="M9.5 6.5h5l1 7h-1.6l-.4 8.5h-1.9l-.3-6h-.6l-.3 6H8.5l-.4-8.5H6.6z"/></g><g id="st1" style="display:none"><circle cx="10" cy="7.2" r="2.2"/><path d="M7.6 10h4.8l1.6 5 3.6.6.4 6.4h-1.9l-.5-4.6-5-.6-1.5 5.2H7.2l1.3-6.4z"/></g><g id="st2" style="display:none"><circle cx="4" cy="16.4" r="2"/><path d="M6.4 15.2l6.8-.6 3.4.6 5.6.4.2 1.8-6-.1-3.2.6-6.8.2z"/></g></svg></div>
   <div id="stat">
     <div><div id="hp"><i></i></div><div id="heat" class="hide"><i></i></div></div>
     <div><div id="wn"></div><div id="am"></div><div id="inv"></div></div>

@@ -11,9 +11,9 @@ const PI = Math.PI;
 
 // ================= DATA =================
 const WEAPONS = {
-  ak:  { name: 'كلاشنكوف', dmg: 34, rpm: 600, mag: 30, reserve: 420, spread: .016, auto: true, reload: 2.2, range: 260, kind: 'ak', snd: [1400, .11, .9] },
-  m4:  { name: 'إم 4', dmg: 29, rpm: 780, mag: 30, reserve: 450, spread: .010, auto: true, reload: 2.0, range: 280, kind: 'm4', snd: [1900, .09, .8] },
-  pkm: { name: 'رشاش بي كي إم', dmg: 40, rpm: 650, mag: 100, reserve: 600, spread: .028, auto: true, reload: 4.2, range: 300, kind: 'pkm', snd: [1100, .13, 1] },
+  ak:  { name: 'كلاشنكوف', dmg: 42, rpm: 600, mag: 30, reserve: 420, spread: .016, auto: true, reload: 2.2, range: 260, kind: 'ak', snd: [1400, .11, .9] },
+  m4:  { name: 'إم 4', dmg: 41, rpm: 780, mag: 30, reserve: 450, spread: .010, auto: true, reload: 2.0, range: 280, kind: 'm4', snd: [1900, .09, .8] },
+  pkm: { name: 'رشاش بي كي إم', dmg: 42, rpm: 650, mag: 100, reserve: 600, spread: .028, auto: true, reload: 4.2, range: 300, kind: 'pkm', snd: [1100, .13, 1] },
   sg:  { name: 'شوزن', dmg: 17, pellets: 9, rpm: 75, mag: 7, reserve: 84, spread: .075, auto: false, reload: 2.8, range: 50, kind: 'sg', snd: [800, .2, 1.1] },
   sn:  { name: 'قنّاص', dmg: 170, rpm: 45, mag: 5, reserve: 60, spread: .0015, auto: false, reload: 3.0, range: 650, kind: 'sn', zoom: 4.5, snd: [700, .25, 1.2] },
   amr: { name: 'قنّاص عيار 50', dmg: 420, rpm: 35, mag: 5, reserve: 45, spread: .001, auto: false, reload: 3.6, range: 900, kind: 'amr', zoom: 6, truck: 160, snd: [420, .45, 1.6] },
@@ -75,7 +75,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 const scene = new THREE.Scene();
 const FOGC = new THREE.Color(0xd9b48e);
-scene.fog = new THREE.Fog(FOGC, 50, 620);
+scene.fog = new THREE.Fog(FOGC, 30, 620); // a light dust haze from 30 m out, so ridges and valleys separate by distance
 const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 3000);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
@@ -107,9 +107,9 @@ scene.add(sun, sun.target);
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: isTouch ? 0 : 4 });
 const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), postScene = new THREE.Scene();
 const postMat = new THREE.ShaderMaterial({
-  uniforms: { t: { value: rt.texture }, px: { value: new THREE.Vector2(1, 1) }, time: { value: 0 }, hurt: { value: 0 } },
+  uniforms: { t: { value: rt.texture }, px: { value: new THREE.Vector2(1, 1) }, time: { value: 0 }, hurt: { value: 0 }, sup: { value: 0 } },
   vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader: `uniform sampler2D t;uniform vec2 px;uniform float time,hurt;varying vec2 vU;
+  fragmentShader: `uniform sampler2D t;uniform vec2 px;uniform float time,hurt,sup;varying vec2 vU;
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main(){
   vec2 d=vU-.5;float r2=dot(d,d);
@@ -117,6 +117,8 @@ void main(){
   vec3 c=vec3(texture2D(t,vU+ca).r,texture2D(t,vU).g,texture2D(t,vU-ca).b);
   vec3 nb=texture2D(t,vU+vec2(px.x,0.)).rgb+texture2D(t,vU-vec2(px.x,0.)).rgb+texture2D(t,vU+vec2(0.,px.y)).rgb+texture2D(t,vU-vec2(0.,px.y)).rgb;
   vec3 sh=clamp(c*4.-nb,-.25,.25)/(1.+c);c=max(c+sh*.12,0.);
+  float se=smoothstep(.03,.4,r2*1.8)*sup;
+  if(se>.01){vec3 bl=texture2D(t,vU+d*px*-60.*se).rgb+texture2D(t,vU+vec2(px.x,-px.y)*7.*se).rgb+texture2D(t,vU-vec2(px.x,-px.y)*7.*se).rgb+texture2D(t,vU-px*7.*se).rgb;c=mix(c,bl*.25,min(1.,se*1.3));}
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   vec3 g=gl_FragColor.rgb;
@@ -127,6 +129,7 @@ void main(){
   g+=vec3(.012,.008,0.)*(1.-l);
   g*=1.-smoothstep(.15,.8,r2*1.6)*.3;
   g=mix(g,vec3(.55,0.,0.),hurt*smoothstep(.05,.5,r2*2.)*.6);
+  float le=dot(g,vec3(.299,.587,.114));g=mix(g,vec3(le)*.5,se*.8);
   g+=(hash(vU*1000.+fract(time)*61.)-.5)*.016;
   gl_FragColor=vec4(clamp(g,0.,1.),1.);
   #include <colorspace_fragment>

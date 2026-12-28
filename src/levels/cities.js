@@ -480,6 +480,21 @@ function buildVillage() {
     const m = box(2.4, .8, .8, bag, px, hAt(px, pz) + .35, pz); m.rotation.y = Math.atan2(dir.x, dir.y) + PI / 2;
   }
   for (const sd of [-1, 1]) { const hx = cp.x - dir.y * sd * 10.5 - dir.x * 3, hz = cp.y + dir.x * sd * 10.5 - dir.y * 3; hesco(hx, hz, Math.atan2(dir.x, dir.y) + PI / 2, 4); }
+  // fighting positions on the high ground over the road and the valley: a U of HESCO baskets with sandbags on the front
+  posts.length = 0;
+  for (let g = 0; posts.length < 5 && g < 900; g++) {
+    const q = new THREE.Vector2().lerpVectors(roadA, roadB, rnd(.08, .95)), side = Math.random() < .5 ? -1 : 1, off = rnd(26, 120);
+    const x = q.x - dir.y * side * off, z = q.y + dir.x * side * off;
+    if (Math.abs(x) > PLAY - 20 || Math.abs(z) > PLAY - 20 || Math.hypot(x - village.x, z - village.z) < LV.flatR * .7) continue;
+    const y = hAt(x, z), sl = Math.abs(hAt(x + 3, z) - hAt(x - 3, z)) + Math.abs(hAt(x, z + 3) - hAt(x, z - 3));
+    if (y < hAt(q.x, q.y) + 4 || sl > 3.2 || (LV.sea && y < seaY + 2)) continue;   // it has to look down on the road
+    if (posts.some(p => Math.hypot(p[0] - x, p[1] - z) < 45) || houses.some(o => Math.abs(o.x - x) < o.w / 2 + 8 && Math.abs(o.z - z) < o.d / 2 + 8) || solids.some(s => x > s.x0 - 6 && x < s.x1 + 6 && z > s.z0 - 6 && z < s.z1 + 6)) continue;
+    const a = Math.atan2(q.x - x, q.y - z), fx = Math.sin(a), fz = Math.cos(a), rx = Math.cos(a), rz = -Math.sin(a);
+    hesco(x + fx * 1.8, z + fz * 1.8, a, 3);
+    for (const s of [-1, 1]) hesco(x + rx * s * 2.7 + fx * .4, z + rz * s * 2.7 + fz * .4, a + PI / 2, 2);
+    for (const s of [-1, 1]) { const bx = x + fx * 2.8 + rx * s * 1.25, bz = z + fz * 2.8 + rz * s * 1.25, m = box(2.4, .55, .8, bag, bx, hAt(bx, bz) + .25, bz); m.rotation.y = a + PI / 2; }
+    posts.push([x, z, a]);
+  }
   mergeStatic(scene.children.filter(c => !before.has(c) && c.isMesh && !c.isInstancedMesh && !c.userData.dyn));
   for (const h of houses) if (h.ruin) { collapseHouse(h, h.ruin === 2, true); h.perm = true; h.permTop = h.top; h.permDead = !!h.dead; } // old Marib: already in ruins
   rubbleBase = rubbleIM ? rubbleIM.count : 0;
@@ -618,6 +633,7 @@ function stall(x, z, rot) {
 }
 // ---- real street network from OpenStreetMap (© OpenStreetMap contributors, ODbL), baked to game units around the town centre ----
 let OSM = null, osmSeg = null;
+const posts = []; // hilltop fighting positions [x, z, facing]
 function osmSegments() {
   if (osmSeg || !OSM) return osmSeg || [];
   osmSeg = [];
@@ -895,7 +911,7 @@ function updateFires(dt) {
 
 export function __set_OSM(v) { return (OSM = v); }
 
-export { plasterFill, facadeTex, arcadeTex, fmat, hex, RS, regionStyles, roofEdge, buildHouse, crenIM, _cq, _cs, _cp, _up, _cm, _ce, crenMatrix, buildCrenels, rubbleIM, rubbleAdd, collapseHouse, restoreHouses, makeBoat, seaBoats, buildFort, whiteMosque, souq, sites, buildAden, buildShibam, tent, buildMarib, buildSocotra, buildVillage, rubbleBase, mergeStatic, castleTops, buildTaiz, wallTowers, gateTops, gardens, mudTex, mudMat, hescoTex, hescoMat, domeMat, minaret, stall, OSM, osmSeg, osmSegments, osmClear, osmStreets, buildSanaa, trees, trunkIM, crownIM, TREES, TT, crownGeo, BURNT, _col, buildNature, _tm, _tq, _ts, _tp, setTree, igniteTree, heatTree, fireLight, updateFires, realHouses };
+export { plasterFill, facadeTex, arcadeTex, fmat, hex, RS, regionStyles, roofEdge, buildHouse, crenIM, _cq, _cs, _cp, _up, _cm, _ce, crenMatrix, buildCrenels, rubbleIM, rubbleAdd, collapseHouse, restoreHouses, makeBoat, seaBoats, buildFort, whiteMosque, souq, sites, buildAden, buildShibam, tent, buildMarib, buildSocotra, buildVillage, rubbleBase, mergeStatic, castleTops, buildTaiz, wallTowers, gateTops, gardens, mudTex, mudMat, hescoTex, hescoMat, domeMat, minaret, stall, OSM, osmSeg, osmSegments, osmClear, osmStreets, buildSanaa, trees, trunkIM, crownIM, TREES, TT, crownGeo, BURNT, _col, buildNature, _tm, _tq, _ts, _tp, setTree, igniteTree, heatTree, fireLight, updateFires, realHouses, posts };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   sites: { get: () => sites, enumerable: true },

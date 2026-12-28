@@ -67,7 +67,11 @@ tbtn('bQ', () => cycleSquad());
 tbtn('bP', () => later.pauseGame());
 tbtn('bG', () => throwGrenade());
 tbtn('bM', () => useMed());
-function jump() { if (player.onGround && !player.vehicle) { player.vel.y = 5.2; player.onGround = false; } }
+function jump() { if (player.stance) { setStance(0); return; } if (player.onGround && !player.vehicle) { player.vel.y = 5.2; player.onGround = false; } }
+function setStance(s) { if (player.vehicle || !player.alive) return; player.stance = player.stance === s ? 0 : s; player.crouch = player.stance > 0; showStance(); }
+function showStance() { const s = player.stance || 0; for (let i = 0; i < 3; i++) $('st' + i).style.display = i === s ? '' : 'none'; $('stance').title = ['واقف', 'جالس', 'منبطح'][s]; }
+$('stance').addEventListener('click', () => setStance(((player.stance || 0) + 1) % 3 || 0));
+$('stance').addEventListener('touchend', e => { e.preventDefault(); setStance(((player.stance || 0) + 1) % 3); }, { passive: false });
 function cycleWeapon() { setWeapon((player.w + 1) % player.weapons.length); }
 function toggleVehicle() { if (player.vehicle) exitVehicle(); else { const t = nearestTruck(); if (t) enterVehicle(t); } }
 function cycleSquad() { player.sqMode = (player.sqMode + 1) % 3; if (player.sqMode === 1) { speak('attack'); squadReady(); player.voiceCd = 6; } else if (Math.random() < .5) allyReply(); later.say('الفرقة: ' + ['لحاق بي', 'هجوم', 'ثبات في المكان'][player.sqMode]); $('bQ').innerHTML = ['الفرقة<br>لحاق', 'الفرقة<br>هجوم', 'الفرقة<br>ثبات'][player.sqMode]; }
@@ -91,6 +95,8 @@ addEventListener('keydown', e => {
   if (later.state !== 'play') return;
   if (e.code === 'KeyR') startReload();
   if (e.code === 'Space') jump();
+  if (e.code === 'KeyC') setStance(1);
+  if (e.code === 'KeyZ' || e.code === 'ControlLeft') setStance(2);
   if (/^Digit[1-3]$/.test(e.code) && +e.code[5] <= player.weapons.length) setWeapon(+e.code[5] - 1);
   if (e.code === 'KeyE') toggleVehicle();
   if (e.code === 'KeyF') { if (player.airCd > 0 && player.droneCd > 0 && !(launchers.some(o => o.team === 'ally' && !o.wrecked) && player.misCd <= 0)) later.say('الإسناد الجوي جاهز بعد ' + Math.ceil(player.airCd) + ' ثانية'); else $('air').classList.toggle('hide'); }
@@ -107,7 +113,7 @@ addEventListener('keyup', e => { input.keys[e.code] = false; });
 addEventListener('wheel', e => { if (later.state === 'play') setWeapon((player.w + (e.deltaY > 0 ? 1 : player.weapons.length - 1)) % player.weapons.length); });
 
 
-export { input, touches, joy, joyK, tz, lookSens, endTouch, tbtn, jump, cycleWeapon, toggleVehicle, cycleSquad, mdown, isTouchEvt };
+export { input, touches, joy, joyK, tz, lookSens, endTouch, tbtn, jump, cycleWeapon, toggleVehicle, cycleSquad, mdown, isTouchEvt, setStance, showStance };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   input: { get: () => input, enumerable: true },

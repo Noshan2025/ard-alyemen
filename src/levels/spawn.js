@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { $, LV, PI, WEAPONS, clamp, lerp, loadout, rnd, scene, later } from '../core.js';
 import { PLAY, hAt, houses, roadA, roadB, seaY, solids, startPos, village } from './terrain.js';
-import { castleTops, gateTops, restoreHouses, setTree, trees, wallTowers } from './cities.js';
+import { castleTops, gateTops, posts, restoreHouses, setTree, trees, wallTowers } from './cities.js';
 import { rotor } from '../audio.js';
 import { npcs, spawnNpc } from '../characters.js';
 import { spawnTruck, trucks } from '../vehicles/trucks.js';
@@ -30,7 +30,7 @@ function spawnLevel() {
   const dir = new THREE.Vector2().subVectors(roadB, roadA).normalize();
   player.pos.copy(startPos); player.pos.y = hAt(startPos.x, startPos.z);
   player.yaw = Math.atan2(-dir.x, -dir.y); player.pitch = 0;
-  Object.assign(player, { hp: 100, alive: true, vehicle: null, airCd: 0, misCd: 0, droneCd: 0, shots: 0, hits: 0, kills: 0, sqMode: 0, ads: false, reloading: 0, fireCd: 0, gren: 4, med: 2, healT: 0, lastShot: -99, voiceCd: 0, fleeCd: 0 });
+  Object.assign(player, { stance: 0, eyeH: 1.62, hp: 100, alive: true, vehicle: null, airCd: 0, misCd: 0, droneCd: 0, shots: 0, hits: 0, kills: 0, sqMode: 0, ads: false, reloading: 0, fireCd: 0, gren: 4, med: 2, healT: 0, lastShot: -99, voiceCd: 0, fleeCd: 0 });
   $('bQ').innerHTML = 'الفرقة<br>لحاق';
   player.weapons = loadout.map(k => ({ def: WEAPONS[k], mag: WEAPONS[k].mag, res: Infinity }));
   setWeapon(0);
@@ -43,6 +43,8 @@ function spawnLevel() {
   for (let i = 0; i < 5; i++) spawnNpc('enemy', 'smug', cp.x + rnd(-8, 8) + dir.y * rnd(-6, 6), cp.y + rnd(-8, 8) - dir.x * rnd(-6, 6));
   const t1 = spawnTruck(cp.x + dir.x * 6 + dir.y * 4, cp.y + dir.y * 6 - dir.x * 4, Math.atan2(-dir.x, -dir.y) + .5, 'enemy', 0x7c6a4e);
   t1.gunner = spawnNpc('enemy', 'smug', t1.pos.x, t1.pos.z); t1.gunner.truck = t1;
+  // fighters dug in behind the HESCO on the high ground over the road
+  posts.slice(0, 3).forEach(([x, z, a]) => spawnNpc('enemy', 'merc', x - Math.sin(a) * .5, z - Math.cos(a) * .5));
   // village
   for (let i = 0, guard = 0; i < LV.inner && guard < 4000; guard++) {
     const a = rnd(0, PI * 2), r = rnd(8, LV.innerR);

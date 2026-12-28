@@ -4,7 +4,7 @@ import { $, HEAVY, PI, camera, clamp, flash, rnd, later } from '../core.js';
 import { hAt } from '../levels/terrain.js';
 import { heatTree } from '../levels/cities.js';
 import { _v, castRay } from './rays.js';
-import { blood, dust, explode, puff, shake, tracer, __set_shake } from '../fx.js';
+import { arcTracer, blood, dust, explode, muzzleSmoke, puff, shake, sup, tracer, __set_shake } from '../fx.js';
 import { battleAmb, cry, duckZamil, sfx, speak, squadReady, whiz } from '../audio.js';
 import { npcs } from '../characters.js';
 import { _q, hurtTruck } from '../vehicles/trucks.js';
@@ -44,6 +44,7 @@ function updateCompass() {
   const deg = ((-camera.rotation.y * 180 / PI) % 360 + 360) % 360;
   if (Math.abs(deg - cmpLast) < .2) return; cmpLast = deg;
   const w = $('cmp').clientWidth; $('cmpS').style.transform = `translateX(${(w / 2 - (deg + 360) * CMP_PX).toFixed(1)}px)`;
+  $('cmpD').textContent = String(Math.round(deg) % 360).padStart(3, '0') + '°';
 }
 function hurtPlayer(d, from) {
   duckZamil(); battleAmb(true);
@@ -54,7 +55,7 @@ function hurtPlayer(d, from) {
     if ((Math.sin(fa) * dx + Math.cos(fa) * dz) / L > .55 && Math.random() < .75) { sfx('hit', 0, .5); puff(_v.copy(camera.position).add(new THREE.Vector3(Math.sin(fa) * .9 + rnd(-.3, .3), rnd(-.25, .1), Math.cos(fa) * .9)), { color: 0xffd08a, size: .22, life: .08, add: true }); return; }
   }
   if (v && !v.wrecked && Math.random() < .5) { hurtTruck(v, d * 3, false); return; }
-  player.hp -= d; player.hurtT = 0;
+  player.hp -= d; player.hurtT = 0; sup.v = Math.min(1, sup.v + .35);
   $('hurt').style.opacity = clamp(.35 + d / 30, 0, 1);
   if (player.hp <= 0) { player.hp = 0; player.alive = false; setTimeout(() => later.endGame(false), 1400); }
 }
@@ -63,10 +64,11 @@ function npcHitChance(n, tgt, d) {
   const moving = tgt === player ? (Math.hypot(player.vel.x, player.vel.z) > 3 || (player.vehicle && Math.abs(player.vehicle.speed) > 3)) : tgt.walk > 0;
   if (moving) c *= .65;
   if (tgt === player && player.vehicle) c *= .8;
+  if (tgt === player && !player.vehicle) c *= [1, .75, .5][player.stance || 0];
   return c;
 }
 function tgtPos(t, out) {
-  if (t === player) return out.set(player.pos.x, player.pos.y + (player.vehicle ? 2.6 : 1.3), player.pos.z);
+  if (t === player) return out.set(player.pos.x, player.pos.y + (player.vehicle ? 2.6 : [1.3, .85, .3][player.stance || 0]), player.pos.z);
   return out.set(t.pos.x, t.pos.y + 1.25, t.pos.z);
 }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -77,8 +79,9 @@ function npcFire(n, heavy) {
   const d = mp.distanceTo(_b);
   const hit = Math.random() < npcHitChance(n, t, d) * (heavy ? 1.1 : 1);
   const end = _d.copy(_b);
-  if (!hit) { end.add(new THREE.Vector3(rnd(-1, 1), rnd(-.6, 1), rnd(-1, 1)).multiplyScalar(1 + d * .03)); if (t === player && d > 12 && Math.random() < .35) setTimeout(whiz, Math.min(400, d * 1.2)); }
-  tracer(mp, end, heavy ? .08 : .03, heavy ? 0xff3010 : 0xffd27a);
+  if (!hit) { end.add(new THREE.Vector3(rnd(-1, 1), rnd(-.6, 1), rnd(-1, 1)).multiplyScalar(1 + d * .03)); if (t === player && d > 12 && Math.random() < .35) setTimeout(whiz, Math.min(400, d * 1.2)); if (t === player && d > 6) sup.v = Math.min(1, sup.v + (heavy ? .3 : .14)); }
+  if (heavy) arcTracer(arcPts(mp, end, BAL.heavy[0]), BAL.heavy[0] * .6, .07); else tracer(mp, end, .03, 0xffd27a);
+  if (heavy) muzzleSmoke(mp, _v.subVectors(end, mp).normalize().clone(), true);
   if (heavy && n.truck.kind === 'zu' && !hit) explode(end.clone().setY(Math.max(end.y, hAt(end.x, end.z))), 2, 0, false, false);
   puff(mp, { color: 0xffb050, size: heavy ? .7 : .35, life: .05, add: true });
   sfx('gun', camera.position.distanceTo(mp), heavy ? .9 : .6, heavy ? HEAVY.snd : [1200, .1, .8]);
@@ -104,7 +107,7 @@ function playerFire() {
   w.mag--; player.fireCd = 60 / def.rpm; player.shots++;
   const o = eyePos(_a.clone()), base = camDir(new THREE.Vector3());
   const moving = Math.hypot(player.vel.x, player.vel.z) > 1;
-  const sp = def.spread * (player.ads ? (def.zoom > 3 ? .05 : .45) : 1) * (moving ? 1.6 : 1) * (player.onGround ? 1 : 2);
+  const sp = def.spread * (player.ads ? (def.zoom > 3 ? .05 : .45) : 1) * (moving ? 1.6 : 1) * (player.onGround ? 1 : 2) * [1, .75, .55][player.stance || 0] * (1 + sup.v * .8);
   const mzw = vmMuzzle.getWorldPosition(new THREE.Vector3());
   const now = performance.now() / 1000;
   if (now - player.lastShot > 14 && player.voiceCd <= 0 && npcs.some(n => n.team === 'enemy' && n.alive && n.pos.distanceTo(player.pos) < 160)) { speak('attack'); squadReady(); player.voiceCd = 8; }
@@ -119,27 +122,54 @@ function playerFire() {
     let anyHit = false;
     for (let p = 0; p < (def.pellets || 1); p++) {
       const d = base.clone().add(new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(sp)).normalize();
-      const h = castRay(o, d, def.range, 'ally');
-      const hp = o.clone().addScaledVector(d, h.t);
-      if (p < 2) tracer(mzw, hp, .025);
+      const pts = [], h = ballistic(o, d, def.kind, def.range, 'ally', pts);
+      const hp = h.p;
+      // every third rifle round is a tracer, every sniper round; the tracer flies the real curved path from the muzzle
+      const tr = def.kind === 'sn' || def.kind === 'amr' || (def.kind !== 'sg' && (player.trc = ((player.trc || 0) + 1) % 3) === 0);
+      if (tr && p === 0) { pts[0] = mzw.clone(); arcTracer(pts, (BAL[def.kind] || BAL.ak)[0] * .6, def.kind === 'amr' ? .09 : .05); }
+      else if (p < 2) tracer(mzw, hp, .02);
       if (shootDrones(o, d, Math.min(h.t, def.range), true)) { anyHit = true; continue; }
       if (h.kind === 'npc') { hurtNpc(h.obj, def.dmg * (h.head ? 2.6 : 1) * (h.obj.kind === 'merc' && !h.head ? .9 : 1), true, h.head, player.pos); blood(hp); anyHit = true; }
       else if (h.kind === 'truck') { hurtTruck(h.obj, def.truck || def.dmg * (def.kind === 'pkm' ? .45 : .3), true); puff(hp, { color: 0xffe0a0, size: .3, life: .08, add: true }); }
       else if (h.kind === 'tree') { heatTree(h.obj, def.dmg); puff(hp, { color: 0x5c6a32, size: .4, life: .4, grow: 1.5, op: .9, vel: new THREE.Vector3(0, -1, 0) }); }
-      else if (h.t < def.range) dust(hp, def.zoom > 3);
+      else if (h.kind !== 'none') dust(hp, def.zoom > 3);
     }
     if (anyHit) { player.hits++; crossHitT = .12; sfx('hit'); }
   }
   vmFlash.visible = true; vmFlash.material.rotation = rnd(0, 6); flashT = .04;
   flash.position.copy(camera.position); flash.intensity = 6; flash.distance = 10;
-  recoil += def.kind === 'amr' ? .16 : def.kind === 'sn' ? .09 : def.rocket ? .12 : def.kind === 'sg' ? .08 : .028;
-  player.pitch += (def.kind === 'amr' ? .045 : def.kind === 'sn' ? .02 : def.kind === 'sg' ? .025 : .006) * (player.ads ? .6 : 1);
-  if (def.kind === 'amr') __set_shake(Math.max(shake, .25));
-  player.yaw += rnd(-.003, .003);
+  // kick by weapon: [view-model recoil, muzzle climb, camera shake]; steadier crouched and prone
+  const K = KICK[def.kind] || (def.rocket ? [.12, .012, .3] : KICK.ak), st = [1, .8, .55][player.stance || 0];
+  recoil += K[0] * st; player.pitch += K[1] * st * (player.ads ? .65 : 1); __set_shake(Math.max(shake, K[2] * st));
+  player.yaw += rnd(-1, 1) * K[1] * .4 * st;
   sfx('gun', 0, .85, def.snd);
   alertNear(player.pos, 80);
 }
 let recoil = 0, flashT = 0;
+const KICK = { ak: [.036, .013, .3], m4: [.028, .009, .24], pkm: [.032, .011, .34], sg: [.09, .03, .5], sn: [.1, .032, .55], amr: [.17, .06, .9] };
+// ---- ballistics: rounds fly at their muzzle speed and drop under gravity; sights are zeroed, so a round crosses the aim line at the zero range ----
+const GRAV = 9.8 * 1.5, BAL = { ak: [715, 100], m4: [910, 100], pkm: [825, 150], sg: [400, 30], sn: [830, 200], amr: [850, 300], heavy: [840, 150] };
+const _bp = new THREE.Vector3(), _bv = new THREE.Vector3(), _bd = new THREE.Vector3();
+function ballistic(o, d, kind, range, team, pts) {
+  const [v, Z] = BAL[kind] || BAL.ak;
+  _bv.copy(d); _bv.y += GRAV * Z / (2 * v * v); _bv.normalize().multiplyScalar(v);
+  _bp.copy(o); if (pts) pts.push(o.clone());
+  let flown = 0; const dt = .05;
+  while (flown < range) {
+    const len = Math.min(_bv.length() * dt, range - flown);
+    _bd.copy(_bv).normalize();
+    const h = castRay(_bp, _bd, len, team);
+    if (h.t < len - 1e-4) { h.p = _bp.clone().addScaledVector(_bd, h.t); h.dist = flown + h.t; if (pts) pts.push(h.p.clone()); return h; }
+    _bp.addScaledVector(_bd, len); flown += len; _bv.y -= GRAV * dt; if (pts) pts.push(_bp.clone());
+  }
+  return { t: range, kind: 'none', p: _bp.clone(), dist: range };
+}
+// points along the drop curve between two points (for tracers of rounds whose hit was decided another way)
+function arcPts(a, b, v) {
+  const L = a.distanceTo(b), tf = L / v, n = Math.max(2, Math.ceil(L / 25)), out = [];
+  for (let i = 0; i <= n; i++) { const k = i / n, q = a.clone().lerp(b, k); q.y += GRAV * tf * tf * .5 * k * (1 - k); out.push(q); }
+  return out;
+}
 function startReload() {
   const w = curW();
   if (player.reloading > 0 || w.mag >= w.def.mag || w.res <= 0) return;
@@ -152,29 +182,30 @@ function heavyFire(t, byPlayer) {
   if (byPlayer) camDir(d);
   if (t.kind === 'rkt') return truckRocket(t, mp, d, byPlayer);
   d.add(new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(HEAVY.spread)).normalize();
-  const o = byPlayer ? camera.position.clone() : mp.clone();
-  const h = castRay(o, d, HEAVY.range, byPlayer ? 'ally' : 'enemy');
-  const hp = o.clone().addScaledVector(d, h.t);
+  const o = byPlayer ? camera.position.clone() : mp.clone(), pts = [];
+  const h = ballistic(o, d, 'heavy', HEAVY.range, byPlayer ? 'ally' : 'enemy', pts);
+  const hp = h.p;
   if (byPlayer) shootDrones(o, d, Math.min(h.t, HEAVY.range), true);
   const zu = t.kind === 'zu';
   // glowing red tracer; the 23 mm leaves a thick burning streak and a second faint glow around it
-  tracer(mp, hp, zu ? .16 : .08, 0xff3010, zu ? .12 : .08); if (zu) tracer(mp, hp, .4, 0x801008, .1);
+  pts[0] = mp.clone(); arcTracer(pts, BAL.heavy[0] * .6, zu ? .14 : .08);
   puff(mp, { color: 0xff6a20, size: zu ? 1.8 : 1.0, life: .06, add: true });
+  muzzleSmoke(mp, d, true);
   if (zu) {
     // high-explosive round: bursts on impact, blows up vehicles in a few hits (not right next to the firing truck)
     if (hp.distanceTo(t.pos) > 6) explode(hp, 2.6, 55, byPlayer, false);
     if (h.kind === 'truck') hurtTruck(h.obj, 150, byPlayer);
     puff(hp, { color: 0xff7a20, size: 2.2, life: .18, grow: 1.5, add: true });
     sfx('gun', byPlayer ? 0 : camera.position.distanceTo(mp), 1.3, [420, .32, 1.7]);
-    if (byPlayer) { __set_shake(Math.max(shake, .3)); alertNear(t.pos, 200); player.shots++; }
+    if (byPlayer) { __set_shake(Math.max(shake, .55)); player.pitch += .006; alertNear(t.pos, 200); player.shots++; }
     return;
   }
   if (h.kind === 'npc') { hurtNpc(h.obj, HEAVY.dmg * (h.head ? 2 : 1), byPlayer, h.head, t.pos); blood(hp); if (byPlayer) { crossHitT = .12; player.hits++; } }
   else if (h.kind === 'truck') { hurtTruck(h.obj, 48, byPlayer); puff(hp, { color: 0xffe0a0, size: .5, life: .08, add: true }); }
   else if (h.kind === 'tree') { heatTree(h.obj, HEAVY.dmg); puff(hp, { color: 0x5c6a32, size: .6, life: .4, grow: 1.5, op: .9 }); }
-  else dust(hp, true);
+  else if (h.kind !== 'none') dust(hp, true);
   sfx('gun', byPlayer ? 0 : camera.position.distanceTo(mp), 1, HEAVY.snd);
-  if (byPlayer) { __set_shake(Math.max(shake, .12)); alertNear(t.pos, 140); player.shots++; }
+  if (byPlayer) { __set_shake(Math.max(shake, .42)); player.pitch += .0035; player.yaw += rnd(-.002, .002); alertNear(t.pos, 140); player.shots++; }
 }
 
 // rocket technical: one rocket from the pod (a small scatter; salvos come from repeated shots)
@@ -192,7 +223,7 @@ export function __set_crossHitT(v) { return (crossHitT = v); }
 export function __set_recoil(v) { return (recoil = v); }
 export function __set_flashT(v) { return (flashT = v); }
 
-export { hurtNpc, startFlee, CMP_PX, cmpLast, updateCompass, hurtPlayer, npcHitChance, tgtPos, _a, _b, _d, npcFire, alertNear, eyePos, camDir, breath, crossHitT, playerFire, recoil, flashT, startReload, heavyFire, truckRocket };
+export { hurtNpc, startFlee, CMP_PX, cmpLast, updateCompass, hurtPlayer, npcHitChance, tgtPos, _a, _b, _d, npcFire, alertNear, eyePos, camDir, breath, crossHitT, playerFire, recoil, flashT, startReload, heavyFire, truckRocket, ballistic, arcPts, BAL, KICK };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   _a: { get: () => _a, enumerable: true },
