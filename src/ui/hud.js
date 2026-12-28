@@ -30,6 +30,7 @@ function buildMinimap() {
     const k = (j * 128 + i) * 4; im.data[k] = v; im.data[k + 1] = v * .82; im.data[k + 2] = v * .62; im.data[k + 3] = 255;
   }
   g.putImageData(im, 0, 0);
+  if (later.satImage) { const I = later.satImage, k = I.width / 1280; g.drawImage(I, (640 - PLAY) * k, (640 - PLAY) * k, PLAY * 2 * k, PLAY * 2 * k, 0, 0, 128, 128); }
   const W = x => (x / (PLAY * 2) + .5) * 128;
   g.strokeStyle = 'rgba(240,220,180,.8)'; g.lineWidth = 2; g.beginPath(); g.moveTo(W(roadA.x), W(roadA.y)); g.lineTo(W(roadB.x), W(roadB.y)); g.stroke();
   if (LV.wallR) { g.strokeStyle = 'rgba(120,80,45,.95)'; g.lineWidth = 2.5; g.beginPath(); g.arc(W(village.x), W(village.z), LV.wallR / (PLAY * 2) * 128, 0, PI * 2); g.stroke(); }
@@ -37,7 +38,7 @@ function buildMinimap() {
   for (const s of sites) { g.fillStyle = '#c9a66b'; g.fillRect(W(s.x) - 3, W(s.z) - 3, 6, 6); }
   if (LV.sea) { const im2 = g.getImageData(0, 0, 128, 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) if (hAt((i / 127 - .5) * PLAY * 2, (j / 127 - .5) * PLAY * 2) < seaY) { const k = (j * 128 + i) * 4; im2.data[k] = 40; im2.data[k + 1] = 95; im2.data[k + 2] = 120; } g.putImageData(im2, 0, 0); g.strokeStyle = 'rgba(240,220,180,.8)'; g.lineWidth = 2; g.beginPath(); g.moveTo(W(roadA.x), W(roadA.y)); g.lineTo(W(roadB.x), W(roadB.y)); g.stroke(); }
   if (LV.castle) { g.fillStyle = '#7a5a3a'; g.fillRect(W(castle.x) - 4, W(castle.z) - 3, 8, 6); }
-  g.fillStyle = '#efe6d6'; for (const h of houses) g.fillRect(W(h.x) - 1.2, W(h.z) - 1.2, 2.4, 2.4);
+  g.fillStyle = later.satImage ? 'rgba(239,230,214,.45)' : '#efe6d6'; for (const h of houses) g.fillRect(W(h.x) - 1.2, W(h.z) - 1.2, 2.4, 2.4);
   mmBase = c;
 }
 const mmc = $('mm').getContext('2d');

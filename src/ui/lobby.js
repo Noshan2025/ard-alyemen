@@ -2,6 +2,7 @@
 // Everything the player earns is kept in localStorage (yemen_profile, yemen_kit, yemen_set).
 import { $, LEVELS, LV, WEAPONS, SET, saveSet, isTouch, __set_loadout, FOES } from '../core.js';
 import { setVolume } from '../audio.js';
+import { mountYMap } from '../geo/ymap.js';
 
 // ---------- icons: thin gold line art, one family ----------
 const I = {
@@ -166,14 +167,10 @@ function drawTasks() {
   $('secTasks').innerHTML = `<h4>${ico('target')} المهام اليومية <small>تتجدد كل يوم</small></h4>${TASKS.filter(t => t.day).map(row).join('')}<h4>${ico('star')} التحديات التكتيكية</h4>${TASKS.filter(t => !t.day).map(row).join('')}`;
   for (const b of $('secTasks').querySelectorAll('button[data-id]')) b.onclick = () => { const t = TASKS.find(x => x.id === b.dataset.id); if (t.cur() < t.need || P.claimed[claimKey(t)]) return; P.claimed[claimKey(t)] = 1; P.coins += t.r; saveP(); renderTop(); drawTasks(); };
 }
-function drawMap() {
-  const X = lon => (lon - 42.4) * 62, Y = lat => (19.4 - lat) * 62;
-  const poly = YEMEN.map(([a, b]) => X(a).toFixed(1) + ',' + Y(b).toFixed(1)).join(' ');
-  const pts = LEVELS.map(l => { const g = GEO[l.id]; if (!g) return ''; const x = X(g[0]), y = Y(g[1]), cur = l === LV, done = P.done[l.id];
-    return `<g class="mp${cur ? ' cur' : ''}${done ? ' done' : ''}" data-id="${l.id}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><circle r="9" class="hit"/><circle r="5"/><text y="-9">${l.name.split(' –')[0]}</text></g>`; }).join('');
-  $('secMap').innerHTML = `<svg viewBox="0 0 740 470" class="ymap"><polygon points="${poly}"/><ellipse cx="${X(53.9)}" cy="${Y(12.55)}" rx="38" ry="9"/>${pts}</svg>
-    <p class="mhint">اضغط على أي موقع للانتقال إليه مباشرة · ${ico('check')} المكتملة بالأخضر · المرحلة الحالية بالذهبي</p>`;
-  for (const g of $('secMap').querySelectorAll('.mp')) g.onclick = () => go(LEVELS.find(l => l.id === g.dataset.id));
+let mapOn = false;
+function drawMap() { // the interactive operations map of Yemen (src/geo/ymap.js)
+  if (mapOn) return; mapOn = true;
+  mountYMap($('secMap'), { onGo: go });
 }
 const VEH = [
   ['طقم دوشكا 12.7', 'رشاش ثقيل على صندوق هايلكس أو شاص · مدى 600م · يخترق السيارات'],

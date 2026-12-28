@@ -77,6 +77,9 @@ const LEVELS = [
     title: 'اعترض قافلة التهريب في ذمار', done: 'تم اعتراض القافلة وتطهير ذمار', go: 'تقدّم على طريق الهضبة نحو المدينة', load: 'هضبة ذمار', camR: 160, camH: 60,
     sub: 'ذمار: هضبة عالية واسعة تحيط بها جبال بركانية سوداء، وأحياء قديمة من الحجر والآجر ومآذن. المهرّبون يمرّرون قوافلهم ومخازنهم على طريق الهضبة؛ اعترضها عند نقاط التفتيش ثم طهّر المدينة.' },
 ];
+// lobby order: the big cities first, then the towns, then the mountains and countryside (5 rows of 3)
+const ORDER = ['sanaa', 'aden', 'taiz', 'hodeidah', 'dhamar', 'marib', 'amran', 'hajjah', 'saada', 'shibam', 'hazm', 'socotra', 'haraz', 'anan', 'ghula'];
+LEVELS.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 let LV = LEVELS[0];
 try { const want = location.hash.slice(1) || localStorage.getItem('yemen_lvl'); const f = LEVELS.find(l => l.id === want && l.on); if (f) LV = f; } catch (e) {}
 const HEAVY = { name: 'رشاش ثقيل', dmg: 75, rpm: 520, spread: .02, range: 400, snd: [600, .2, 1.4] };

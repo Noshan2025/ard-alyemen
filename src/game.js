@@ -26,6 +26,7 @@ import { updateNpc, pickMedics } from './ai.js';
 import { enterVehicle, nearestTruck, updateTruck } from './vehicles/control.js';
 import { input, lookSens, touches } from './ui/input.js';
 import { buildMinimap, drawMinimap, say, updateHud } from './ui/hud.js';
+import { loadGeo, setTerrainData, buildGeo, updateGeo } from './geo/geo.js';
 // ================= PLAYER UPDATE =================
 let medT = 0;
 function updatePlayer(dt) {
@@ -269,7 +270,7 @@ function frame(now) {
     updatePickups(dt);
     updateFires(dt);
     updateAir(dt); updateLaunchers(dt); updateMissiles(dt); if (!later.net.on) { updateSam(dt); updateMissions(dt); }
-    updateHud(dt); later.net.update(dt);
+    updateHud(dt); updateGeo(dt); later.net.update(dt);
     if ((mmT += dt) > .1) { mmT = 0; drawMinimap(); }
   }
   if (state === 'play' || state === 'menu' || state === 'end') {
@@ -296,6 +297,7 @@ async function boot() {
   $('obj').textContent = LV.title;
   scene.fog.far = LV.fogFar || 620;
   if (LV.fog) { FOGC.set(LV.fog); scene.fog.color.copy(FOGC); sky.material.uniforms.hor.value.copy(FOGC); }
+  const geoP = loadGeo();
   const res = await fetch(LV.file);
   const total = +res.headers.get('content-length') || 0;
   const reader = res.body.getReader(); const chunks = []; let got = 0;
@@ -303,10 +305,12 @@ async function boot() {
   const data = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
   await Promise.race([Promise.all([shasReady, hiluxReady, rifReady, mercReady, carsReady]), new Promise(r => setTimeout(r, 15000))]);
   if (LV.osm) try { __set_OSM(await (await fetch(LV.osm)).json()); } catch (e) { __set_OSM(null); }
+  await geoP; setTerrainData(data);
   prepareTerrain(data);
   buildTerrain();
   __set_checkpoint(buildVillage());
   placeCover();
+  buildGeo();
   buildNature();
   buildMinimap();
   spawnLevel();

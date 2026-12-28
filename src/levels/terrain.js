@@ -180,10 +180,12 @@ function buildTerrain() {
     if (LV.sea && y < seaY) { const dp = clamp((seaY - y) / 7, 0, 1); t.setRGB(lerp(.55, .05, dp), lerp(.92, .35, dp), lerp(.86, .55, dp), THREE.SRGBColorSpace); c.lerp(t, .9); } // turquoise shallows over white sand, deep blue further out
     const [rd] = segDist(x, z, roadA, roadB);
     if (rd < 4.5) { if (LV.wallR) t.setRGB(.5, .48, .45, THREE.SRGBColorSpace); else t.setRGB(.74, .62, .47, THREE.SRGBColorSpace); c.lerp(t, clamp((4.5 - rd) / 2, 0, .9)); }
+    if (later.hasSat) later.satTint(c, rd < 4.5 ? clamp((4.5 - rd) / 2, 0, .9) : 0); // the satellite photo carries the colour
     col.set([c.r, c.g, c.b], k * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: groundTex, normalMap: groundNor, normalScale: new THREE.Vector2(.9, .9), roughness: .97 }));
+  if (later.hasSat) later.satMaterial(m.material);
   m.receiveShadow = true;
   scene.add(m);
   if (LV.sea) {
