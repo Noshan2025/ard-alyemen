@@ -877,6 +877,16 @@ function buildVillage() {
     m.castShadow = true;
   }
   buildCrenels();
+  // HESCO barriers (wire-mesh baskets filled with sand) at the checkpoint and along the town's edge
+  const hesco = (x, z, ang, n) => { const ca = Math.cos(ang), sa = Math.sin(ang);
+    for (let k = 0; k < n; k++) { const px = x + ca * (k - (n - 1) / 2) * 1.36, pz = z - sa * (k - (n - 1) / 2) * 1.36, y = hAt(px, pz);
+      const m = box(1.32, 1.5, 1.32, hescoMat, px, y + .65, pz); m.rotation.y = ang; addSolid(px, pz, .7, .7, y - .2, y + 1.4); } };
+  for (let i = 0; i < 8; i++) {
+    const a = rnd(0, PI * 2), r = rnd(LV.flatR * .7, LV.flatR + 20), x = village.x + Math.cos(a) * r, z = village.z + Math.sin(a) * r;
+    if (segDist(x, z, roadA, roadB)[0] < 9 || inStreet(x, z, 3) || houses.some(o => Math.abs(o.x - x) < o.w / 2 + 6 && Math.abs(o.z - z) < o.d / 2 + 6)) continue;
+    if (OSM && osmClear(x, z) < 1) continue;
+    hesco(x, z, -a + PI / 2, 3 + (Math.random() * 4 | 0));
+  }
   // checkpoint on the road
   const cp = new THREE.Vector2().lerpVectors(roadA, roadB, LV.cp);
   const dir = new THREE.Vector2().subVectors(roadB, roadA).normalize();
@@ -884,6 +894,7 @@ function buildVillage() {
     const px = cp.x - dir.y * s * (6 + k * 1.2) + dir.x * k * .8, pz = cp.y + dir.x * s * (6 + k * 1.2) + dir.y * k * .8;
     const m = box(2.4, .8, .8, bag, px, hAt(px, pz) + .35, pz); m.rotation.y = Math.atan2(dir.x, dir.y) + PI / 2;
   }
+  for (const sd of [-1, 1]) { const hx = cp.x - dir.y * sd * 10.5 - dir.x * 3, hz = cp.y + dir.x * sd * 10.5 - dir.y * 3; hesco(hx, hz, Math.atan2(dir.x, dir.y) + PI / 2, 4); }
   mergeStatic(scene.children.filter(c => !before.has(c) && c.isMesh && !c.isInstancedMesh && !c.userData.dyn));
   for (const h of houses) if (h.ruin) { collapseHouse(h, h.ruin === 2, true); h.perm = true; h.permTop = h.top; h.permDead = !!h.dead; } // old Marib: already in ruins
   rubbleBase = rubbleIM ? rubbleIM.count : 0;
@@ -984,6 +995,16 @@ const mudTex = canvasTex(128, 128, (g, w, h) => {
   g.strokeStyle = 'rgba(70,50,32,.35)'; g.lineWidth = 1; for (let y = 8; y < h; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + 2); g.stroke(); }
 }, 1);
 const mudMat = new THREE.MeshStandardMaterial({ map: mudTex, roughness: 1 });
+const hescoTex = canvasTex(128, 128, (g, w, h) => { // geotextile bag behind a square wire mesh, with darker upright posts
+  g.fillStyle = '#b8a07a'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 1400; i++) { const v = rnd(-22, 22); g.fillStyle = `rgba(${150 + v},${128 + v},${96 + v},.35)`; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 3)); }
+  const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(60,45,30,.35)'); gr.addColorStop(.15, 'rgba(0,0,0,0)'); gr.addColorStop(.85, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(60,45,30,.35)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(90,70,50,.5)'; g.fillRect(0, h - 14, w, 14);
+  g.strokeStyle = 'rgba(70,66,60,.75)'; g.lineWidth = 1.2; for (let k = 0; k <= w; k += 10.67) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, h); g.stroke(); g.beginPath(); g.moveTo(0, k); g.lineTo(w, k); g.stroke(); }
+  g.fillStyle = 'rgba(60,56,50,.9)'; g.fillRect(0, 0, 3, h); g.fillRect(w - 3, 0, 3, h);
+}, 1);
+const hescoMat = new THREE.MeshStandardMaterial({ map: hescoTex, roughness: .95 });
+
 const domeMat = new THREE.MeshStandardMaterial({ color: 0xf1ece2, roughness: .85 });
 function minaret(x, z, white) {
   const y0 = hAt(x, z) - .5;
@@ -1335,7 +1356,7 @@ function castRay(o, d, maxT, shooterTeam) {
 
 // ================= FX =================
 const sprites = [];
-for (let i = 0; i < 180; i++) {
+for (let i = 0; i < 260; i++) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, transparent: true, depthWrite: false, fog: true }));
   s.visible = false; scene.add(s); sprites.push({ s, life: 0 });
 }
@@ -1347,6 +1368,15 @@ function puff(p, opts) {
   m.color.set(opts.color); m.opacity = opts.op ?? 1; m.rotation = rnd(0, 6);
   o.s.position.copy(p); o.s.scale.setScalar(opts.size); o.s.visible = true;
   Object.assign(o, { life: opts.life, max: opts.life, grow: opts.grow ?? 1, vel: opts.vel ? opts.vel.clone() : new THREE.Vector3(), op: opts.op ?? 1, size: opts.size });
+}
+const plumes = [];
+function updatePlumes(dt) {
+  for (let i = plumes.length - 1; i >= 0; i--) {
+    const q = plumes[i]; q.t -= dt; q.e -= dt;
+    if (q.t <= 0) { plumes.splice(i, 1); continue; }
+    if (q.e <= 0) { q.e = .16; const k = Math.min(1, q.t / 4);
+      puff(_v.set(q.x + rnd(-.6, .6), q.y + rnd(0, 1), q.z + rnd(-.6, .6)), { color: Math.random() < .5 ? 0x1f1b18 : 0x3b332c, size: q.r * rnd(.35, .5), life: rnd(3.5, 5), grow: 3.2, op: .75 * k + .2, vel: new THREE.Vector3(rnd(.8, 2), rnd(4.5, 7), rnd(-.5, .5)) }); }
+  }
 }
 function updateSprites(dt) {
   for (const o of sprites) {
@@ -1398,6 +1428,10 @@ function explode(p, radius, dmg, byPlayer, bld) {
   }
   for (let i = 0; i < 12; i++) puff(_v.copy(p).add(new THREE.Vector3(rnd(-1, 1), rnd(0, 1.5), rnd(-1, 1)).multiplyScalar(radius * .25)), { color: i < 6 ? 0xffb347 : 0xff6a1a, size: radius * rnd(.35, .6), life: rnd(.35, .6), grow: 1.6, add: true });
   for (let i = 0; i < 14; i++) puff(_v.copy(p).add(new THREE.Vector3(rnd(-1, 1), rnd(0, 1), rnd(-1, 1)).multiplyScalar(radius * .3)), { color: i % 2 ? 0x3a322c : 0x6a5a4a, size: radius * rnd(.4, .7), life: rnd(1.8, 3.2), grow: 2.2, op: .85, vel: new THREE.Vector3(rnd(-1, 1), rnd(2, 5), rnd(-1, 1)) });
+  // sparks flung outwards, a ring of dust along the ground, and a column of black smoke that keeps rising for a while
+  for (let i = 0; i < 14; i++) { const a = rnd(0, PI * 2), u = rnd(.2, 1); puff(_v.copy(p).setY(p.y + .5), { color: 0xffd9a0, size: rnd(.12, .28), life: rnd(.25, .6), add: true, grow: .3, vel: new THREE.Vector3(Math.cos(a) * (1 - u) * 22, u * 26, Math.sin(a) * (1 - u) * 22) }); }
+  for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; puff(_v.set(p.x + Math.cos(a) * radius * .3, hAt(p.x, p.z) + .6, p.z + Math.sin(a) * radius * .3), { color: 0xb89a74, size: radius * .35, life: rnd(1.4, 2.2), grow: 3, op: .55, vel: new THREE.Vector3(Math.cos(a) * radius * .9, .4, Math.sin(a) * radius * .9) }); }
+  if (radius >= 3.5) { plumes.push({ x: p.x, y: Math.max(p.y, hAt(p.x, p.z)) + .5, z: p.z, t: radius > 8 ? 9 : 5.5, e: 0, r: radius }); if (plumes.length > 4) plumes.shift(); }
   flash.position.copy(p).y += 2; flash.intensity = 60; flash.distance = radius * 6;
   const sc = new THREE.Mesh(new THREE.CircleGeometry(radius * .55, 16), scorchMat);
   sc.rotation.x = -PI / 2; sc.position.set(p.x, hAt(p.x, p.z) + .06, p.z); scene.add(sc); scorches.push(sc);
@@ -4129,7 +4163,7 @@ function frame(now) {
     if ((mmT += dt) > .1) { mmT = 0; drawMinimap(); }
   }
   if (state === 'play' || state === 'menu' || state === 'end') {
-    updateSprites(dt);
+    updateSprites(dt); updatePlumes(dt);
     for (const o of tracers) if (o.life > 0) { o.life -= dt; if (o.life <= 0) o.m.visible = false; }
     if (state !== 'play') for (const t of trucks) if (t.wrecked) updateTruck(t, dt);
   }
