@@ -12,7 +12,7 @@ const input = { mx: 0, my: 0, lookX: 0, lookY: 0, fire: false, sprint: false, ke
 const touches = new Map();
 const joy = $('joy'), joyK = joy.firstElementChild;
 const tz = $('tz');
-function lookSens() { const z = player.ads ? (player.vehicle ? .45 : curW().def.zoom ? 1 / curW().def.zoom : .6) : 1; return z * SET.sens; }
+function lookSens() { const z = player.ads ? (player.vehicle ? .45 : curW().def.zoom ? 1 / curW().def.zoom : .6) : 1; return z * (isTouch ? SET.sens : SET.msens); }
 tz.addEventListener('touchstart', e => {
   e.preventDefault(); audioInit();
   for (const t of e.changedTouches) {

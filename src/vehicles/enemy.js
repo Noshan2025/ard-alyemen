@@ -325,14 +325,14 @@ function spawnBoss() {
   const t = { g, wheels: [], turret: new THREE.Object3D(), gun: new THREE.Object3D(), muzzle: new THREE.Object3D(), pos: new THREE.Vector3(x, hAt(x, z), z), yaw: rnd(0, PI * 2), speed: 0, hp: 900, team: 'enemy', boss: true, gunner: null, wrecked: false, heat: 0, fireCd: 0, aimYaw: 0, aimPitch: 0, fireT: 0, box: [1.0, 1.95, 2.5], top: 1.95 };
   trucks.push(t); placeTruck(t, 0);
   // the leader drives, a bodyguard rides beside him; both sit inside (hidden) and die with the car, or by shots through the glass
-  const n = spawnNpc('enemy', 'merc', x, z, { y: t.pos.y + 1, name: 'قائد المرتزقة' });
-  n.name = 'قائد المرتزقة'; n.onCar = t; n.boss = true; n.inside = [.42, .45, .25]; n.hp = n.mhp = 420; n.acc *= 1.2; n.g.visible = false;
+  const n = spawnNpc('enemy', 'merc', x, z, { y: t.pos.y + 1, name: 'قائد الغزاة' });
+  n.name = 'قائد الغزاة'; n.onCar = t; n.boss = true; n.inside = [.42, .45, .25]; n.hp = n.mhp = 420; n.acc *= 1.2; n.g.visible = false;
   const gd = spawnNpc('enemy', 'merc', x, z, { y: t.pos.y + 1 }); gd.name = 'حارس القائد'; gd.onCar = t; gd.inside = [-.42, .45, .25]; gd.hp = gd.mhp = 160; gd.g.visible = false;
   boss = t; t.rider = n;
 }
 function bossDrive(t, dt) {
   const P = later.player.vehicle ? later.player.vehicle.pos : later.player.pos, d = Math.hypot(P.x - t.pos.x, P.z - t.pos.z), n = t.rider;
-  if (!t.run && (d < 110 || (n && n.alerted) || t.hp < 900)) { t.run = true; later.feed('قائد المرتزقة يهرب بسيارته! طارده'); later.say('القائد يهرب! لحّقوه'); }
+  if (!t.run && (d < 110 || (n && n.alerted) || t.hp < 900)) { t.run = true; later.feed('قائد الغزاة يهرب بسيارته! طارده'); later.say('القائد يهرب! لحّقوه'); }
   if (!t.run || !n || !n.alive) { t.speed *= 1 - dt * 1.5; if (Math.abs(t.speed) > .05) moveVehicle(t, dt); return; }
   // run away from the player; slide along the map edge instead of stopping there
   let ax = t.pos.x - P.x, az = t.pos.z - P.z; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;

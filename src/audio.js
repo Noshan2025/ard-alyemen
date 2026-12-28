@@ -1,20 +1,22 @@
 // src/audio.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { $, LV, clamp, rnd, later } from './core.js';
+import { $, LV, clamp, rnd, later, SET } from './core.js';
 // ================= AUDIO =================
 let AC, master, noise;
+// master volume from the settings (mute silences everything)
+function setVolume() { if (master) master.gain.value = .55 / .8 * SET.vol * (SET.mute ? 0 : 1); }
 function audioInit() {
   try {
     // iPhone: let game sound play even when the ring/silent switch is on silent
     if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
     if (!AC) {
       AC = new (window.AudioContext || window.webkitAudioContext)();
-      master = AC.createGain(); master.gain.value = .55; master.connect(AC.destination);
+      master = AC.createGain(); master.connect(AC.destination);
       noise = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
       const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       buildVerb();
     }
-    AC.resume();
+    setVolume(); AC.resume();
   } catch (e) {}
 }
 // ---- valley acoustics, all synthesised (no files): a convolution reverb whose impulse is a dusty decaying tail
@@ -175,7 +177,7 @@ function playClip(kind) {
   const [u, text] = ready[Math.random() * ready.length | 0];
   try { voiceSrc?.stop(); } catch (e) {}
   try { window.speechSynthesis?.cancel(); } catch (e) {}
-  const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = clipBuf[u]; g.gain.value = 1.7;
+  const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = clipBuf[u]; g.gain.value = 1.7 * SET.voice;
   src.connect(g); g.connect(master); src.start(); voiceSrc = src;
   return text;
 }
@@ -189,7 +191,7 @@ function speak(kind, who = 'أنت', pitch = 1) {
     if (!window.speechSynthesis) return;
     if (!arVoice) pickVoice();
     const u = new SpeechSynthesisUtterance(text.replace(/و{3,}/g, 'وو')); u.lang = arVoice ? arVoice.lang : 'ar-SA'; if (arVoice) u.voice = arVoice;
-    u.rate = kind === 'attack' || kind === 'flee' || kind === 'nade' ? 1.15 : 1; u.pitch = pitch; u.volume = 1;
+    u.rate = kind === 'attack' || kind === 'flee' || kind === 'nade' ? 1.15 : 1; u.pitch = pitch; u.volume = clamp(SET.voice * SET.vol, 0, 1) * (SET.mute ? 0 : 1);
     if (kind === 'attack' || kind === 'flee') speechSynthesis.cancel();
     speechSynthesis.speak(u);
   } catch (e) {}
@@ -202,7 +204,7 @@ function squadReady() {
   a.forEach((n, i) => setTimeout(() => {
     const k = 'ready_' + n.slot, ready = (CLIPS[k] || []).filter(([u]) => clipBuf[u]);
     if (ready.length && AC && AC.state === 'running') {
-      const [u, text] = ready[Math.random() * ready.length | 0]; const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = clipBuf[u]; g.gain.value = 1.5;
+      const [u, text] = ready[Math.random() * ready.length | 0]; const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = clipBuf[u]; g.gain.value = 1.5 * SET.voice;
       src.connect(g); g.connect(master); src.start(); $('vsub').textContent = n.name + ': ' + text; subT = 2.6; return;
     }
     $('vsub').textContent = n.name + ': ' + L[i % L.length]; subT = 2.4;
@@ -227,7 +229,7 @@ function rotor(on) {
 
 export function __set_subT(v) { return (subT = v); }
 
-export { AC, master, noise, audioInit, SND, sndBuf, loadSnd, playSample, ambSrc, battleAmb, whiz, sfx, cry, LINES, arVoice, voiceT, subT, pickVoice, CLIPS, clipBuf, voiceSrc, loadClips, zamil, zamilBuf, startZamil, duckZamil, stopZamil, playClip, speak, squadReady, allyReply, rotorNode, rotor, crack };
+export { AC, master, noise, audioInit, SND, sndBuf, loadSnd, playSample, ambSrc, battleAmb, whiz, sfx, cry, LINES, arVoice, voiceT, subT, pickVoice, CLIPS, clipBuf, voiceSrc, loadClips, zamil, zamilBuf, startZamil, duckZamil, stopZamil, playClip, speak, squadReady, allyReply, rotorNode, rotor, crack, setVolume };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   sfx: { get: () => sfx, enumerable: true },

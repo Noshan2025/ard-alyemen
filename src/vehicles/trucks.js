@@ -221,7 +221,7 @@ function hurtTruck(t, dmg, byPlayer) {
     if (later.player.vehicle === t) { later.exitVehicle(); later.hurtPlayer(70); }
     if (t.launcher && t.team === 'ally') { later.feed('العدو دمّر منصة صواريخنا!'); later.say('خسرنا منصة الصواريخ'); }
     if (t.team === 'enemy') {
-      later.feed(t.launcher ? (byPlayer ? 'دمّرت منصة صواريخ العدو!' : 'تدمير منصة صواريخ العدو!') : t.boss ? 'تفجّرت سيارة قائد المرتزقة!' : byPlayer ? 'دمّرت سيارة رشاش للعدو' : 'تدمير سيارة رشاش للعدو');
+      later.feed(t.launcher ? (byPlayer ? 'دمّرت منصة صواريخ العدو!' : 'تدمير منصة صواريخ العدو!') : t.boss ? 'تفجّرت سيارة قائد الغزاة!' : byPlayer ? 'دمّرت سيارة رشاش للعدو' : 'تدمير سيارة رشاش للعدو');
       for (const n of npcs) if (n.team === 'enemy' && n.alive && !n.fled && !n.roof && !n.truck && n.pos.distanceTo(t.pos) < 30 && Math.random() < .45) later.startFlee(n);
     }
   }

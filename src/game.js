@@ -1,5 +1,6 @@
 // src/game.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
+import { initLobby, renderAll, recordBattle, kitToPlayer } from './ui/lobby.js';
 import { $, FOGC, LEVELS, LV, PI, SET, saveSet, SIDE, VH, VW, WEAPONS, camera, canvas, clamp, flash, isTouch, lerp, loadout, postCam, postMat, postScene, renderer, rnd, rt, scene, sideOn, sky, sun, sunDir, __set_loadout, __set_SIDE, later } from './core.js';
 import { PLAY, buildTerrain, castle, hAt, houses, prepareTerrain, roadA, roadB, seaY, solids, village } from './levels/terrain.js';
 import { OSM, buildNature, buildVillage, collapseHouse, posts, sites, trees, updateFires, __set_OSM } from './levels/cities.js';
@@ -152,7 +153,8 @@ function endGame(win) {
   state = 'end'; document.exitPointerLock?.(); stopZamil(); battleAmb(false);
   const secs = (performance.now() - startTime) / 1000 | 0;
   $('et').textContent = win ? LV.done : 'سقطت في المعركة';
-  $('es').textContent = `القتلى: ${player.kills} · الدقة: ${player.shots ? Math.round(player.hits / player.shots * 100) : 0}% · الوقت: ${secs / 60 | 0}:${String(secs % 60).padStart(2, '0')}`;
+  const gain = recordBattle(player, win);
+  $('es').textContent = `${gain} · القتلى: ${player.kills} · الدقة: ${player.shots ? Math.round(player.hits / player.shots * 100) : 0}% · الوقت: ${secs / 60 | 0}:${String(secs % 60).padStart(2, '0')}`;
   $('end').classList.remove('hide'); $('hud').classList.add('hide');
   rotor(false); canvas.style.filter = '';
 }
@@ -164,7 +166,8 @@ function startGame() {
   $('tb').classList.toggle('hide', !isTouch);
   $('rot').classList.toggle('need', true); resize();
   if (isTouch) { try { document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch (e) {} }
-  spawnLevel();
+  scene.fog.near = 30; scene.fog.far = LV.fogFar || 620;
+  spawnLevel(); kitToPlayer(player);
   state = 'play';
   say(isTouch ? LV.go : 'انقر للتحكم بالفأرة · WASD للحركة');
 }
@@ -176,7 +179,7 @@ function pauseGame() {
 function toMenu() {
   state = 'menu'; rotor(false); stopZamil(); battleAmb(false);
   for (const id of ['end', 'pause', 'hud']) $(id).classList.add('hide');
-  $('menu').classList.remove('hide'); $('rot').classList.remove('need'); resize();
+  $('menu').classList.remove('hide'); $('rot').classList.remove('need'); resize(); renderAll();
 }
 $('go').onclick = startGame;
 $('er').onclick = startGame;
@@ -197,30 +200,11 @@ function buildSettings() {
   applyGfx();
 }
 function buildMenu() {
-  if (!buildMenu.done) { buildMenu.done = true; buildSettings(); }
-  $('lvls').innerHTML = LEVELS.map(l => `<button class="lv ${l.on ? 'on' : ''} ${l === LV ? 'sel' : ''}" data-id="${l.id}" ${l.on ? '' : 'disabled'}>${l.name}<small>${l === LV ? '✓ المرحلة المختارة' : l.on ? 'اضغط للانتقال' : l.note}</small></button>`).join('');
-  for (const b of $('lvls').children) b.onclick = () => {
-    const l = LEVELS.find(x => x.id === b.dataset.id);
-    if (!l?.on || l === LV) return;
-    try { localStorage.setItem('yemen_lvl', l.id); } catch (e) {}
-    $('load').classList.remove('hide'); $('lt').textContent = 'جاري تجهيز ' + l.name + '…';
-    location.hash = l.id; location.reload();
-  };
-  $('msub').textContent = LV.sub;
-  const draw = () => {
-    $('wps').innerHTML = Object.entries(WEAPONS).filter(([, w]) => !w.side).map(([k, w]) => `<button class="wp ${loadout.includes(k) ? 'on' : ''}" data-k="${k}">${w.name}</button>`).join('');
-    for (const b of $('wps').children) b.onclick = () => {
-      const k = b.dataset.k;
-      if (loadout.includes(k)) { if (loadout.length > 1) __set_loadout(loadout.filter(x => x !== k)); }
-      else { loadout.push(k); if (loadout.length > 3) loadout.shift(); }
-      try { localStorage.setItem('yemen_loadout', JSON.stringify(loadout)); } catch (e) {}
-      draw();
-    };
-  };
-  draw();
+  if (!buildMenu.done) { buildMenu.done = true; initLobby({}); buildSettings(); }
+  renderAll();
   $('hint').textContent = isTouch
-    ? 'اليسار: عصا الحركة · اسحب على اليمين لتحريك النظر · زر "إسناد جوي" ثم صوّب على الهدف واختر هليكوبتر أو طائرة · اقترب من سيارة فاضية واضغط "ركوب"'
-    : 'WASD حركة · الفأرة نظر · نقر يسار إطلاق · يمين تصويب · R تلقيم · 1-3 السلاح · G قنبلة · V إسعاف · E ركوب · F إسناد جوي (H هليكوبتر، J طائرة) · Q أوامر الفرقة (هجوم = فوقهم) · Shift ركض';
+    ? 'اليسار: عصا الحركة · اسحب على اليمين للنظر · زر "مسدس" للاشتباك القريب · "إسناد جوي" ثم صوّب على الهدف · اقترب من سيارة فاضية واضغط "ركوب"'
+    : 'WASD حركة · الفأرة نظر · نقر يسار إطلاق · يمين تصويب · R تلقيم · 1-3 السلاح · B المسدس · G قنبلة · V إسعاف · E ركوب · F إسناد جوي · Q أوامر الفرقة · Shift ركض';
 }
 
 // ================= LOOP =================
@@ -232,16 +216,33 @@ function resize() {
   const pr = renderer.getPixelRatio(); rt.setSize(Math.round(w * pr), Math.round(h * pr)); postMat.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr));
 }
 addEventListener('resize', resize);
-let last = performance.now(), mmT = 0, menuT = 0;
+let last = performance.now(), mmT = 0, menuT = 0, menuCam = null;
+function pickMenuShot() {
+  const H = houses.filter(h => !h.shop && h.top - h.y0 > 4);
+  let best = null, bs = -1;
+  for (let i = 0; i < H.length; i += Math.max(1, H.length / 300 | 0)) {
+    const h = H[i]; let sc = 0;
+    for (const o of H) { const d = Math.hypot(o.x - h.x, o.z - h.z); if (d < 45) sc += (o.top - o.y0) / (1 + d / 25); }
+    sc /= 1 + Math.hypot(h.x - village.x, h.z - village.z) / 400;
+    if (sc > bs) { bs = sc; best = h; }
+  }
+  if (!best) return { x: village.x, y: village.y, z: village.z, r: LV.camR, h: LV.camH, ty: 6, a: 0 };
+  const a = Math.atan2(best.z - village.z, best.x - village.x) || 0, ht = best.top - best.y0;
+  return { x: best.x, y: best.y0, z: best.z, r: 40 + ht * 1.3, h: Math.max(6, ht * .55), ty: ht * .7, a };
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (state === 'load') return;
   if (state === 'menu') {
-    menuT += dt * .05;
-    camera.position.set(village.x + Math.cos(menuT) * LV.camR, village.y + LV.camH, village.z + Math.sin(menuT) * LV.camR);
-    camera.lookAt(village.x, village.y + 6, village.z);
-    camera.rotation.order = 'YXZ';
+    // menu backdrop: a close, clear shot of the densest cluster of old houses, framed into the upper-left of the screen
+    if (!menuCam) menuCam = pickMenuShot();
+    menuT += dt * .035;
+    const M = menuCam, a = M.a + Math.sin(menuT) * .22;
+    camera.position.set(M.x + Math.cos(a) * M.r, M.y + M.h, M.z + Math.sin(a) * M.r);
+    camera.rotation.order = 'YXZ'; camera.lookAt(M.x, M.y + M.ty, M.z);
+    camera.rotation.y -= .38 * Math.min(1.6, camera.aspect / 1.6); camera.rotation.x -= .2;   // houses slide left and up, clear of the panels
+    scene.fog.near = 260; scene.fog.far = 2400;
     vm.visible = false;
   }
   if (state === 'play') {
@@ -302,7 +303,7 @@ async function boot() {
   $('load').classList.add('hide');
   $('menu').classList.remove('hide');
   state = 'menu';
-  window.__game = { scene, renderer, sup, posts, input, WEAPONS, boss: () => boss, drones, spawnDrone, callDrone, blowDrone, aircraft, makeJet, makeHeli, launchers, missiles, launchMissile, callMissile, street, LV, village, roadA, roadB, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera, throwGrenade, useMed, collapseHouse, projectiles, pickups, speak, sites, seaY: () => seaY, explode, startFlee, hurtPlayer };
+  window.__game = { scene, renderer, sup, posts, input, WEAPONS, boss: () => boss, drones, spawnDrone, callDrone, blowDrone, aircraft, makeJet, makeHeli, launchers, missiles, launchMissile, callMissile, street, LV, village, roadA, roadB, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, endGame, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera, throwGrenade, useMed, collapseHouse, projectiles, pickups, speak, sites, seaY: () => seaY, explode, startFlee, hurtPlayer };
 }
 // keep the chosen loadout across page updates
 window.claude?.hot?.snapshot?.(() => ({ loadout }));

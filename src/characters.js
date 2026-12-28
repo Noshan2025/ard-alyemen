@@ -245,7 +245,7 @@ function spawnNpc(team, kind, x, z, opts = {}) {
     alerted: false, react: 0, think: rnd(0, .3), target: null, last: null, fireCd: rnd(.5, 1.5), burst: 3,
     walk: 0, goal: null, wait: rnd(0, 3), roof: opts.y != null, truck: null, deadT: 0, slot: opts.slot ?? 0,
     acc: team === 'ally' ? 1 : kind === 'merc' ? 1 : .8, dmg: team === 'ally' ? 28 : kind === 'merc' ? 7 : 6,
-    rpm: kind === 'merc' ? 700 : 600, name: team === 'ally' ? opts.name : kind === 'merc' ? 'مرتزق' : 'مهرّب', flee: 0, cryT: 0
+    rpm: kind === 'merc' ? 700 : 600, name: team === 'ally' ? opts.name : kind === 'merc' ? 'غازٍ' : 'مهرّب', flee: 0, cryT: 0
   };
   if (team === 'enemy' && LV.tough) { n.hp *= LV.tough; n.acc *= 1.15; n.dmg = Math.round(n.dmg * 1.25); }
   n.mhp = n.hp;

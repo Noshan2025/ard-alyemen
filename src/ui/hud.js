@@ -47,7 +47,7 @@ function drawMinimap() {
   for (const t of trucks) { mmc.fillStyle = t.wrecked ? '#333' : t.civ ? '#a8a8a8' : t.team === 'enemy' ? '#ff3b2f' : t.team === 'free' ? '#ffd23f' : '#6fe36a'; mmc.fillRect(W(t.pos.x) - 3, W(t.pos.z) - 3, 6, 6); }
   for (const n of npcs) {
     if (!n.alive) continue;
-    if (n.team === 'enemy' && !(n.alerted && n.target)) continue;
+    if (n.team === 'enemy' && !(n.alerted && n.target) && !(player.bino && n.alive && Math.hypot(n.pos.x - player.pos.x, n.pos.z - player.pos.z) < 150)) continue; // binoculars: spot them before they open fire
     mmc.fillStyle = n.team === 'ally' ? (n.downed ? '#ffd23f' : '#6fe36a') : '#ff3b2f';
     mmc.beginPath(); mmc.arc(W(n.pos.x), W(n.pos.z), 2.4, 0, 7); mmc.fill();
   }

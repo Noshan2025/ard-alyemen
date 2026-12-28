@@ -30,13 +30,13 @@ const TX = t => sideOn() ? t.clientY : t.clientX, TY = t => sideOn() ? innerWidt
 const LEVELS = [
   { id: 'haraz', name: 'جبال حراز', note: 'متاحة', on: true, file: 'haraz.json', osm: 'osm/haraz.json', terr: true, flatR: 62, road: 185, cp: .45, inner: 9, innerR: 46, roofs: 3,
     title: 'طهّر منطقة حراز', done: 'تم تطهير حراز', go: 'تقدّم على الطريق نحو القرية', load: 'تضاريس حراز', camR: 95, camH: 32,
-    sub: 'جبال حراز: قرى حجرية معلّقة فوق المدرجات. قُد فرقتك، استولِ على سيارات الرشاشات الثقيلة، واطلب الإسناد الجوي لتطهير المنطقة من المهربين والمرتزقة.' },
+    sub: 'جبال حراز: قرى حجرية معلّقة فوق المدرجات. قُد فرقتك، استولِ على سيارات الرشاشات الثقيلة، واطلب الإسناد الجوي لتطهير المنطقة من المهربين والغزاة.' },
   { id: 'sanaa', name: 'صنعاء القديمة', note: 'متاحة', on: true, file: 'sanaa.json', osm: 'osm/sanaa.json', flatR: 132, road: 210, cp: .3, inner: 16, innerR: 92, roofs: 6, wallR: 106,
     title: 'طهّر صنعاء القديمة', done: 'تم تطهير صنعاء القديمة', go: 'تقدّم نحو باب اليمن', load: 'تضاريس صنعاء', camR: 175, camH: 75,
-    sub: 'صنعاء القديمة: ادخل من باب اليمن مع فرقتك، طهّر السوق والأزقة وأسطح البيوت والسور من المهربين والمرتزقة.' },
+    sub: 'صنعاء القديمة: ادخل من باب اليمن مع فرقتك، طهّر السوق والأزقة وأسطح البيوت والسور من المهربين والغزاة.' },
   { id: 'taiz', name: 'تعز وجبل صبر', note: 'متاحة', on: true, file: 'taiz.json', osm: 'osm/taiz.json', hs: .12, median: 'tree', street: 140, terr: true, flatR: 82, road: 200, cp: .4, inner: 13, innerR: 66, roofs: 5, castle: true,
     title: 'طهّر تعز', done: 'تم تطهير تعز', go: 'تقدّم نحو باب موسى', load: 'تضاريس تعز وجبل صبر', camR: 150, camH: 60,
-    sub: 'تعز تحت جبل صبر: ادخل من باب موسى، طهّر السوق والأزقة حول الجامع الأشرفية، واستعد قلعة القاهرة من المرتزقة.' },
+    sub: 'تعز تحت جبل صبر: ادخل من باب موسى، طهّر السوق والأزقة حول الجامع الأشرفية، واستعد قلعة القاهرة من الغزاة.' },
   { id: 'aden', name: 'عدن – كريتر', on: true, file: 'aden.json', osm: 'osm/aden.json', hs: .45, jag: 1.3, sea: true, coast: 170, tree: 'palm', clearR: 26, treeN: 110, treeLow: 16, flatR: 92, road: 190, cp: .35, inner: 15, innerR: 74, roofs: 7, castle: true, pal: 'aden', fog: 0xcfc3ae,
     title: 'طهّر كريتر', done: 'تم تطهير عدن', go: 'تقدّم نحو كريتر داخل فوهة البركان', load: 'تضاريس عدن', camR: 165, camH: 70,
     sub: 'عدن – كريتر: مدينة داخل فوهة بركان خامد على البحر. طهّر الأسواق والعمارات ذات الشبابيك الخشبية، وحصن صيرة فوق التل، وقوارب المهربين على الساحل.' },
@@ -57,7 +57,7 @@ const LEVELS = [
     sub: 'برط العنان: مدينة الطين القديمة ببيوتها البرجية في جبال برط شمال الجوف. اشتباكات في شارع السوق، ثم بين أبراج الطين.' },
   { id: 'ghula', name: 'غولة عجيب', on: true, file: 'ghula.json', osm: 'osm/ghula.json', hs: .2, terr: true, tree: 'acacia', treeN: 90, clearR: 60, flatR: 70, road: 200, cp: .4, inner: 26, innerR: 58, roofs: 12, street: 80, chase: 2, extraTrucks: 3, tough: 1.4, fog: 0xcfc6b4,
     title: 'طهّر غولة عجيب', done: 'تم تطهير غولة عجيب', go: 'تقدّم بين المزارع نحو القرية', load: 'تضاريس غولة عجيب', camR: 150, camH: 60,
-    sub: 'غولة عجيب: قرى حجرية وسط المزارع والصوب الزراعية تحت الجبل، ونقيل الغولة يتلوّى صاعداً الجرف. أشدّ المراحل مقاومة: رجال كثيرون وقنّاصة فوق البيوت وسيارات رشاشات. طارد المهربين والمرتزقة بين البيوت والمزارع.' },
+    sub: 'غولة عجيب: قرى حجرية وسط المزارع والصوب الزراعية تحت الجبل، ونقيل الغولة يتلوّى صاعداً الجرف. أشدّ المراحل مقاومة: رجال كثيرون وقنّاصة فوق البيوت وسيارات رشاشات. طارد المهربين والغزاة بين البيوت والمزارع.' },
 ];
 let LV = LEVELS[0];
 try { const want = location.hash.slice(1) || localStorage.getItem('yemen_lvl'); const f = LEVELS.find(l => l.id === want && l.on); if (f) LV = f; } catch (e) {}
@@ -65,10 +65,12 @@ const HEAVY = { name: 'رشاش ثقيل', dmg: 75, rpm: 520, spread: .02, range
 
 let loadout = ['ak', 'pkm', 'rpg'];
 // player settings: look sensitivity and graphics level (lite = phones that struggle: 1x pixels, no sun shadows, shorter view of distant figures)
-const SET = { sens: 1, lite: false };
-try { const o = JSON.parse(localStorage.getItem('yemen_set') || 'null'); if (o) { SET.sens = clamp(+o.sens || 1, .4, 2.2); SET.lite = !!o.lite; } } catch (e) {}
+// mode: std (forgiving) / real / hard; vol & voice: master and battle-call volume; msens: mouse sensitivity
+const SET = { sens: 1, msens: 1, lite: false, vol: .8, voice: 1, mute: false, mode: 'real' };
+try { const o = JSON.parse(localStorage.getItem('yemen_set') || 'null');
+  if (o) { SET.sens = clamp(+o.sens || 1, .4, 2.2); SET.msens = clamp(+o.msens || 1, .4, 2.2); SET.lite = !!o.lite; SET.vol = clamp(o.vol ?? .8, 0, 1); SET.voice = clamp(o.voice ?? 1, 0, 1.5); SET.mute = !!o.mute; SET.mode = ['std', 'real', 'hard'].includes(o.mode) ? o.mode : 'real'; } } catch (e) {}
 function saveSet() { try { localStorage.setItem('yemen_set', JSON.stringify(SET)); } catch (e) {} }
-try { const s = JSON.parse(localStorage.getItem('yemen_loadout') || 'null'); if (Array.isArray(s) && s.length === 3 && s.every(k => WEAPONS[k])) loadout = s; } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem('yemen_loadout') || 'null'); if (Array.isArray(s) && s.length >= 1 && s.length <= 3 && s.every(k => WEAPONS[k] && !WEAPONS[k].side)) loadout = s; } catch (e) {}
 
 // ================= RENDERER =================
 const canvas = $('c');

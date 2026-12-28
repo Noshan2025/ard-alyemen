@@ -1,6 +1,6 @@
 // src/weapons/combat.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { $, HEAVY, PI, camera, clamp, flash, rnd, later } from '../core.js';
+import { $, HEAVY, PI, camera, clamp, flash, rnd, later, SET } from '../core.js';
 import { hAt } from '../levels/terrain.js';
 import { heatTree } from '../levels/cities.js';
 import { _v, castRay } from './rays.js';
@@ -23,7 +23,7 @@ function hurtNpc(n, dmg, byPlayer, head, from) {
     n.alive = false; n.deadT = 0;
     if (n.team === 'enemy' && !n.truck) { const r = Math.random(); if (r < .3) addPickup(Math.random() < .55 ? 'med' : 'gren', n.pos.x + .8, n.pos.z, n.roof ? n.pos.y : undefined); }
     if (byPlayer) { player.kills++; later.feed((head ? 'طلقة رأس: ' : 'قتلت ') + n.name); }
-    if (n.boss) { later.feed('سقط قائد المرتزقة!'); later.say('سقط القائد! الله أكبر'); }
+    if (n.boss) { later.feed('سقط قائد الغزاة!'); later.say('سقط القائد! الله أكبر'); }
     if (n.truck) { const t = n.truck; t.gunner = null; n.truck = null; if (!t.wrecked) { t.team = 'free'; later.feed('سيارة رشاش صارت فاضية، استولِ عليها!'); } n.pos.x += 1.5; n.pos.y = hAt(n.pos.x, n.pos.z); }
     later.checkWin();
   }
@@ -56,6 +56,7 @@ function hurtPlayer(d, from) {
   }
   if (v && !v.wrecked && Math.random() < .5) { hurtTruck(v, d * 3, false); return; }
   if (player.downed) { player.bleed -= d * .12; return; } // hits while down shorten the time left
+  d *= { std: .7, real: 1, hard: 1.4 }[SET.mode] || 1; // difficulty mode
   player.hp -= d; player.hurtT = 0; sup.v = Math.min(1, sup.v + .35);
   $('hurt').style.opacity = clamp(.35 + d / 30, 0, 1);
   if (player.hp <= 0) {
@@ -74,6 +75,7 @@ function npcHitChance(n, tgt, d) {
   if (moving) c *= .65;
   if (tgt === player && player.vehicle) c *= player.seat === 'drive' ? .6 : .8;
   if (tgt === player && !player.vehicle) c *= [1, .75, .5][player.stance || 0];
+  if (tgt === player) c *= { std: .85, real: 1, hard: 1.2 }[SET.mode] || 1;
   return c;
 }
 function tgtPos(t, out) {
