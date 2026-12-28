@@ -195,6 +195,7 @@ function drawLogi(tab) {
 
 // ---------- wiring (once) ----------
 function initLobby(d) {
+  window.__lobbyOk = true; window.__bootReady?.(); // the lobby is up: the 25 s boot watchdog is no longer needed
   deps = d; applyKit();
   for (const [id, k] of [['qSet', 'gear'], ['qNews', 'mail']]) $(id).innerHTML = I[k] + (id === 'qNews' ? '<i class="dot"></i>' : '');
   $('lbLogo').innerHTML = I.wings;

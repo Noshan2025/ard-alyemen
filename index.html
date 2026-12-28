@@ -269,7 +269,8 @@ window.__showErr=function(m){var d=document.getElementById('bootErr');if(!d){d=d
 window.addEventListener('error',function(e){if(e.message)window.__showErr(e.message);});
 window.addEventListener('unhandledrejection',function(e){window.__showErr(String(e.reason&&e.reason.message||e.reason));});
 (function(){try{var c=document.createElement('canvas');if(!(c.getContext('webgl2')||c.getContext('webgl')))setTimeout(function(){window.__showErr('الجهاز أو المتصفح لا يدعم WebGL');},500);}catch(e){}})();
-setTimeout(function(){if(!window.__game)window.__showErr('اللعبة لم تحمّل بعد 25 ثانية. افتحها في سفاري، وتأكد أن iOS محدّث (16.4 أو أحدث)');},25000);
+window.__bootReady=function(){clearTimeout(window.__bootT);var d=document.getElementById('bootErr');if(d&&/25/.test(d.textContent))d.remove();};
+window.__bootT=setTimeout(function(){if(!window.__game&&!window.__lobbyOk)window.__showErr('اللعبة لم تحمّل بعد 25 ثانية. افتحها في سفاري، وتأكد أن iOS محدّث (16.4 أو أحدث)');},25000);
 </script>
 <script async src="./lib/es-module-shims.js"></script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
