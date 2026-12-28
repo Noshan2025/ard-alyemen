@@ -1,0 +1,167 @@
+// src/vehicles/realcars.js — real 3D vehicles: the civilian cars, wheels that turn, a dark contact shadow under every
+// vehicle, PBR paint and glass, and the charred, tilted wreck.
+// Civilian cars: "Generic passenger car pack" by Comrade1280 (sketchfab.com/Comrade1280), CC BY 4.0, via
+// github.com/TUM-VT/Sumonity-PassengerCars; converted to glTF, Meshopt-compressed, textures turned to grey so one
+// model takes any paint colour from its material alone.
+import * as THREE from 'three';
+import { later, mergeByMaterial, lowPoly, scene, canvasTex, rnd } from '../core.js';
+
+// ---------- shared materials ----------
+const GLASS = new THREE.MeshStandardMaterial({ name: 'glass', color: 0x0b1116, roughness: .04, metalness: .9, envMapIntensity: 1.6 });
+// head and tail lamps in one unlit material (front white, back red through vertex colours): one draw call per car
+const LAMPS = new THREE.MeshBasicMaterial({ name: 'lamps', vertexColors: true });
+const WHEEL = new THREE.MeshStandardMaterial({ name: 'wheel', color: 0xffffff, roughness: .82, metalness: .15 });
+const TEX = {}, PAINT = new Map();
+function texFor(name) {
+  if (!(name in TEX)) { const t = new THREE.TextureLoader().load('models/cars/' + name + '.webp'); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; TEX[name] = t; }
+  return TEX[name];
+}
+// metallic paint with a clear-coat look: low roughness, some metalness and the sky reflected in it
+function paint(color, map) {
+  const k = color + '|' + (map || '');
+  if (!PAINT.has(k)) PAINT.set(k, new THREE.MeshStandardMaterial({ name: 'body', color, map: map ? texFor(map) : null, metalness: .45, roughness: .3, envMapIntensity: 1.25 }));
+  return PAINT.get(k);
+}
+
+// ---------- geometry helpers ----------
+// a mesh's triangles as plain float arrays in the space of `root` (quantised glTF attributes made full floats)
+function bake(m, inv) {
+  const M = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld), N = new THREE.Matrix3().getNormalMatrix(M), flip = M.determinant() < 0;
+  const g = m.geometry, pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv, ix = g.index, cnt = ix ? ix.count : pa.count;
+  const P = new Float32Array(cnt * 3), Nn = new Float32Array(cnt * 3), U = new Float32Array(cnt * 2), v = new THREE.Vector3();
+  for (let i = 0; i < cnt; i++) {
+    const j = flip ? i - (i % 3) + [0, 2, 1][i % 3] : i, k = ix ? ix.getX(j) : j;
+    v.fromBufferAttribute(pa, k).applyMatrix4(M); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z;
+    if (na) { v.fromBufferAttribute(na, k).applyMatrix3(N).normalize(); Nn[i * 3] = v.x; Nn[i * 3 + 1] = v.y; Nn[i * 3 + 2] = v.z; }
+    if (ua) { U[i * 2] = ua.getX(k); U[i * 2 + 1] = ua.getY(k); }
+  }
+  return { P, N: Nn, U, n: cnt / 3 };
+}
+function geoFrom(b, tris, off) {
+  const g = new THREE.BufferGeometry(), P = new Float32Array(tris.length * 9), N = new Float32Array(tris.length * 9), U = new Float32Array(tris.length * 6);
+  tris.forEach((t, i) => { for (let c = 0; c < 3; c++) {
+    const s = t * 3 + c, d = i * 3 + c;
+    P[d * 3] = b.P[s * 3] - (off ? off.x : 0); P[d * 3 + 1] = b.P[s * 3 + 1] - (off ? off.y : 0); P[d * 3 + 2] = b.P[s * 3 + 2] - (off ? off.z : 0);
+    N[d * 3] = b.N[s * 3]; N[d * 3 + 1] = b.N[s * 3 + 1]; N[d * 3 + 2] = b.N[s * 3 + 2]; U[d * 2] = b.U[s * 2]; U[d * 2 + 1] = b.U[s * 2 + 1];
+  } });
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+  return g;
+}
+
+// Pull the four wheels out of a vehicle model so they can turn. `root` is in vehicle space (ground at y = 0, nose to +z);
+// spec gives the wheel radius, the axle height and the two axle positions along z, measured from the model's underside.
+// Every triangle lying inside a wheel's circle on that side moves to a wheel group that turns about its own axle.
+function splitWheels(root, spec) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), meshes = [];
+  root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) meshes.push(o); });
+  const baked = meshes.map(m => ({ m, b: bake(m, inv) })), R2 = (spec.r * 1.03) ** 2, wheels = [];
+  for (const sx of [-1, 1]) for (const cz of spec.z) wheels.push({ sx, cz, xo: 0, parts: [] });
+  const near = (x, y, z) => { const dy = y - spec.cy; for (const w of wheels) if (x * w.sx > .35) { const dz = z - w.cz; if (dy * dy + dz * dz <= R2) return w; } return null; };
+  for (const { b } of baked) for (let i = 0; i < b.P.length; i += 3) { const w = near(b.P[i], b.P[i + 1], b.P[i + 2]); if (w) w.xo = Math.max(w.xo, Math.abs(b.P[i])); }
+  const inW = (x, y, z) => { const w = near(x, y, z); return w && Math.abs(x) > w.xo - (spec.w || .36) ? w : null; };
+  for (const { m, b } of baked) {
+    const body = [], per = new Map();
+    for (let t = 0; t < b.n; t++) {
+      let w = null, ok = true;
+      for (let c = 0; c < 3 && ok; c++) { const s = (t * 3 + c) * 3, h = inW(b.P[s], b.P[s + 1], b.P[s + 2]); if (!h || (w && h !== w)) ok = false; else w = h; }
+      if (ok && w) { if (!per.has(w)) per.set(w, []); per.get(w).push(t); } else body.push(t);
+    }
+    if (!per.size) continue;
+    for (const [w, tris] of per) w.parts.push({ mat: m.material, geo: geoFrom(b, tris, new THREE.Vector3(w.sx * (w.xo - .15), spec.cy, w.cz)) });
+    // the mesh keeps the rest, baked into root space
+    const keep = geoFrom(b, body); m.removeFromParent(); m.geometry = keep; m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.set(1, 1, 1); m.updateMatrix(); root.add(m);
+  }
+  const out = [];
+  for (const w of wheels) {
+    if (!w.parts.length) continue;
+    const g = new THREE.Group(); g.name = 'wheel'; g.userData.wheel = true; g.userData.r = spec.r; g.position.set(w.sx * (w.xo - .15), spec.cy, w.cz);
+    for (const p of w.parts) { const mm = new THREE.Mesh(p.geo, p.mat); mm.castShadow = false; g.add(mm); }
+    if (g.children.length > 1) mergeByMaterial(g); root.add(g); out.push(g);
+  }
+  return out;
+}
+// split one mesh's triangles by the sign of z: the lamps' front half white, back half red (vertex colours)
+function lampColours(m) {
+  const g = m.geometry, P = g.attributes.position, C = new Float32Array(P.count * 3);
+  for (let t = 0; t < P.count; t += 3) { const z = (P.getZ(t) + P.getZ(t + 1) + P.getZ(t + 2)) / 3, c = z > 0 ? [1, .97, .86] : [.85, .05, .04];
+    for (let k = 0; k < 3; k++) C.set(c, (t + k) * 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(C, 3)); m.material = LAMPS;
+}
+
+// ---------- the civilian car models ----------
+const CARS = { sedan: { file: 'sedan', tex: 'sedan', len: 4.9 }, van: { file: 'multivan', tex: 'multivan', len: 5.1 }, pickup: { file: 'pickup', tex: 'pickup', len: 5.3 }, suv: { file: 'suv', tex: null, len: 5.0 } };
+const protos = {};
+const carsReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => Promise.all(Object.entries(CARS).map(([k, c]) => new Promise(ok =>
+  new GLTFLoader().load('models/cars/' + c.file + '.glb', gl => {
+    const root = gl.scene; root.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(root), s = c.len / (bb.max.z - bb.min.z), g = new THREE.Group();
+    root.scale.multiplyScalar(s); root.position.set(-(bb.min.x + bb.max.x) / 2 * s, -bb.min.y * s, -(bb.min.z + bb.max.z) / 2 * s); g.add(root);
+    // the pack's cars face -z: turn them to the game's +z
+    root.rotation.y += Math.PI; root.position.x *= -1; root.position.z *= -1;
+    g.updateMatrixWorld(true);
+    const flat = new THREE.Group(), inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), list = [];
+    root.traverse(o => { if (o.isMesh) list.push(o); });
+    const wheels = [];
+    for (const o of list) { const n = (o.material.name || '').toLowerCase(), b = bake(o, inv);
+      let off = null; if (n.startsWith('wheel')) { const bx = new THREE.Box3().setFromBufferAttribute(new THREE.BufferAttribute(b.P, 3)); off = bx.getCenter(new THREE.Vector3()); }
+      const m = new THREE.Mesh(geoFrom(b, [...Array(b.n).keys()], off), o.material);
+      if (off) { const w = new THREE.Group(); w.userData.wheel = true; w.userData.r = off.y; w.position.copy(off); w.add(m); flat.add(w); wheels.push(w); } else flat.add(m);
+      if (n.startsWith('body')) m.material = paint(0xffffff, c.tex);
+      else if (n.startsWith('glass')) m.material = GLASS;
+      else if (n.startsWith('optics')) lampColours(m);
+      else if (n.startsWith('wheel')) { m.material = WHEEL.map ? WHEEL : (WHEEL.map = texFor('wheel'), WHEEL.needsUpdate = true, WHEEL); }
+      m.castShadow = m.material !== GLASS && m.material !== LAMPS && !off; }
+    mergeByMaterial(flat, wheels);
+    protos[k] = { g: flat, low: lowPoly(flat), tex: c.tex };
+    ok(true);
+  }, undefined, () => ok(false))))).then(r => r.every(Boolean))).catch(() => false);
+
+// a civilian car of `type` in `color`; null while the models are not there (the caller keeps its drawn car)
+function realCar(type, color) {
+  const p = protos[type === 'taxi' ? 'sedan' : type] || protos.sedan; if (!p) return null;
+  const recolor = o => { if (o.isMesh && o.material.name === 'body') o.material = paint(color, o.material.map ? p.tex : null); };
+  const hi = p.g.clone(true); hi.traverse(recolor);
+  const wheels = hi.children.filter(c => c.userData.wheel);
+  const low = p.low.clone(true); low.traverse(o => { if (o.isMesh && o.material.name === 'body') o.material = paint(color, null); }); low.visible = false;
+  return { hi, low, wheels };
+}
+
+// ---------- the dark contact shadow under every vehicle: one instanced draw call for all of them ----------
+const shadowTex = canvasTex(128, 128, (g, w, h) => {
+  const r = g.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
+  r.addColorStop(0, 'rgba(0,0,0,.82)'); r.addColorStop(.55, 'rgba(0,0,0,.55)'); r.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = r; g.fillRect(0, 0, w, h);
+});
+const CS_MAX = 96;
+const csGeo = new THREE.PlaneGeometry(1, 1); csGeo.rotateX(-Math.PI / 2);
+const contact = new THREE.InstancedMesh(csGeo, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false }), CS_MAX);
+contact.frustumCulled = false; contact.renderOrder = 1; contact.userData.dyn = true; contact.count = 0; scene.add(contact);
+const _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
+function updateContact(trucks, cam) {
+  let n = 0;
+  for (const t of trucks) {
+    if (n >= CS_MAX || !t.g || !t.g.visible || t.air) continue;
+    if (cam && t.g.position.distanceToSquared(cam) > 160 * 160) continue;
+    const L = t.civ ? 5.6 : t.launcher ? 9 : 6.1, W = t.civ ? 2.6 : t.launcher ? 3.4 : 2.7;
+    _p.copy(t.g.position); _p.y += .05; _s.set(W, 1, L);
+    _m.compose(_p, t.g.quaternion, _s); contact.setMatrixAt(n++, _m);
+  }
+  contact.count = n; contact.instanceMatrix.needsUpdate = true;
+}
+
+// ---------- a burnt-out wreck: charred black, sitting low and leaning on a burst tyre ----------
+const CHAR = new THREE.MeshStandardMaterial({ name: 'char', color: 0x141210, roughness: 1, metalness: .05 });
+const CHAR2 = new THREE.MeshStandardMaterial({ name: 'char2', color: 0x2a2520, roughness: .95, metalness: .2 });
+function charWreck(t) {
+  t.g.traverse(o => { if (o.isMesh && o !== t.flame) o.material = o.material === GLASS ? CHAR2 : CHAR; });
+  t.tilt = { p: rnd(-.05, .05), r: (Math.random() < .5 ? -1 : 1) * rnd(.07, .14), y: -rnd(.12, .22) };
+  for (const w of t.wheels || []) { w.scale.setScalar(.88); }
+}
+
+export { carsReady, realCar, splitWheels, updateContact, charWreck, GLASS, paint };
+Object.defineProperties(later, {
+  realCar: { get: () => realCar, enumerable: true },
+  splitWheels: { get: () => splitWheels, enumerable: true },
+  charWreck: { get: () => charWreck, enumerable: true },
+});

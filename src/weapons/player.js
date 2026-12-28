@@ -7,6 +7,7 @@ import { _v } from './rays.js';
 import { sfx, speak } from '../audio.js';
 import { mat } from '../characters.js';
 import { akModel, amrModel, lawModel, m4Model, m60Model, rpgModel, svdModel } from '../vehicles/enemy.js';
+import { addArms, reloadArms } from './arms.js';
 // ================= PLAYER =================
 const player = {
   pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, hp: 100, alive: true, onGround: true,
@@ -92,14 +93,6 @@ function curvedMag(g, u0, w, len, bend, t, m) {
   const f = [], r = [];
   for (let i = 0; i <= 8; i++) { const k = i / 8, du = bend * Math.pow(k, 1.5); f.push([u0 + w + du + .006 * k, -.05 - len * k]); r.push([u0 + du - .004 * k, -.05 - len * k]); }
   return gProf(g, [...f, ...r.reverse()], t, m, .004);
-}
-function hands(g, gripU, gripV, foreU, foreV) {
-  const M = gunMat;
-  const hand = (u, v, x, rx) => { const h = new THREE.Mesh(new THREE.CapsuleGeometry(.032, .07, 4, 8), M.glove); h.position.set(x, v, -u); h.rotation.set(rx, 0, PI / 2); g.add(h);
-    for (let k = 0; k < 4; k++) { const f = new THREE.Mesh(new THREE.CapsuleGeometry(.011, .04, 3, 6), M.glove); f.position.set(x - .035, v - .02, -u + (k - 1.5) * .022); f.rotation.set(0, 0, .3); g.add(f); } };
-  hand(gripU, gripV, .012, .2); hand(foreU, foreV, -.02, 0);
-  const s1 = new THREE.Mesh(new THREE.CylinderGeometry(.034, .042, .34, 10), M.sleeve); s1.position.set(.07, gripV - .09, -gripU + .24); s1.rotation.set(PI / 2 - .35, 0, 0); g.add(s1);
-  const s2 = new THREE.Mesh(new THREE.CylinderGeometry(.032, .04, .46, 10), M.sleeve); s2.position.set(-.11, foreV - .12, -foreU + .3); s2.rotation.set(PI / 2 - .3, .35, 0); g.add(s2);
 }
 function buildAK(g) {
   const M = gunMat, o = new THREE.Group(); o.position.z = .05; g.add(o);
@@ -188,15 +181,11 @@ function buildViewModel(kind) {
     B(.005, .01, .005, dk, 0, .045, -.168);                   // front sight post
     B(.008, .009, .006, dk, -.006, .044, .004); B(.008, .009, .006, dk, .006, .044, .004); // rear notch
     B(.02, .02, .03, poly, 0, -.1, .012);                     // magazine base
-    B(.05, .05, .09, glove, 0, -.055, .03).rotation.x = .3;   // shooting hand
-    B(.045, .045, .08, glove, -.03, -.06, .02).rotation.set(.3, .25, 0); // support hand
-    B(.045, .045, .42, sleeve, .07, -.165, .21).rotation.set(.53, .35, 0); B(.045, .045, .42, sleeve, -.07, -.165, .21).rotation.set(.53, -.35, 0); // forearms reaching up to the grip
     mz = -.19;
   } else if (kind === 'ak' || kind === 'm4') {
     mz = kind === 'ak' ? buildAK(g) : buildM4(g);
     if (kind === 'ak' && akModel) fitGunModel(g, akModel, .015);
     if (kind === 'm4' && m4Model) fitGunModel(g, m4Model, .01);
-    hands(g, -.02, -.14, .42, -.04);
   } else {
     const long = kind === 'amr' ? .95 : kind === 'sn' ? .75 : kind === 'pkm' ? .6 : kind === 'sg' ? .55 : .45;
     B(.07, .1, .42, dk, 0, 0, -.08);
@@ -215,18 +204,14 @@ function buildViewModel(kind) {
     if (kind === 'law' && lawModel) mz = fitGunModel(g, lawModel, -.07, 1.45);
   }
   // arms
-  if (kind !== 'ak' && kind !== 'm4' && kind !== 'pst') {
-  B(.07, .07, .3, sleeve, .07, -.12, .3).rotation.x = .2;
-  B(.06, .06, .09, glove, .02, -.08, .08);
-  B(.07, .07, .4, sleeve, -.09, -.13, -.05).rotation.set(.15, -.3, 0);
-  B(.06, .06, .09, glove, -.02, -.05, -.3);
-  }
   mergeByMaterial(g); for (const c of g.children) mergeByMaterial(c);
   g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.depthTest = true; } });
+  addArms(g, kind);
   vmMuzzle.position.set(0, .02, mz); g.add(vmMuzzle); vmMuzzle.add(vmFlash); vmFlash.scale.setScalar(.28); vmFlash.visible = false;
   vm.add(g); vmGun = g;
 }
 
+function armsReload(k) { reloadArms(vmGun, k); }
 function curW() { return player.weapons[player.w]; }
 function setWeapon(i) {
   if (player.vehicle) { later.say('انزل من السيارة لتبديل السلاح'); return; }
@@ -239,7 +224,7 @@ function setWeapon(i) {
 }
 
 
-export { player, crossTex, crateTex, pickMats, pickups, addPickup, updatePickups, grenGeo, rgdModel, throwGrenade, useMed, gunTex, gunMat, gProf, gCyl, gBox, curvedMag, hands, buildAK, buildM4, vm, vmGun, vmMuzzle, vmFlash, fitGunModel, buildViewModel, curW, setWeapon };
+export { armsReload, player, crossTex, crateTex, pickMats, pickups, addPickup, updatePickups, grenGeo, rgdModel, throwGrenade, useMed, gunTex, gunMat, gProf, gCyl, gBox, curvedMag, buildAK, buildM4, vm, vmGun, vmMuzzle, vmFlash, fitGunModel, buildViewModel, curW, setWeapon };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   buildViewModel: { get: () => buildViewModel, enumerable: true },

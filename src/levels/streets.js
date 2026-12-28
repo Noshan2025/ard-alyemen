@@ -215,6 +215,8 @@ function buildShop(x, z, w, D, floors, sd, a, s) {
 }
 // ---- civilian vehicles: sedans, taxis, Hiace minibuses, pickups, Land Cruisers ----
 function makeCar(type, color) {
+  const R = later.realCar && later.realCar(type, color);
+  if (R) return realCarRig(type, R);
   const g = new THREE.Group(), body = mat(color), dark = mat(0x161616), trim = mat(0xbfc3c6);
   const glass = new THREE.MeshStandardMaterial({ color: 0x1c2a36, roughness: .15, metalness: .6 });
   const wheels = []; let top = 1.5, hw = 1, hl = 2.3, wr = .34, wz = 1.35;
@@ -249,6 +251,14 @@ function makeCar(type, color) {
   const low = hi.clone(); mergeByMaterial(low, [], true); low.visible = false; g.add(low);
   scene.add(g);
   return { g, turret, gun, muzzle, wheels, hi, low, box: [hw + .05, top, hl + .1], top };
+}
+// the real car model: body, glass, lamps and four turning wheels near; a one-colour stand-in only far off
+function realCarRig(type, R) {
+  const g = new THREE.Group(); g.add(R.hi); g.add(R.low);
+  const turret = new THREE.Group(), gun = new THREE.Group(), muzzle = new THREE.Object3D(); g.add(turret); turret.add(gun); gun.add(muzzle);
+  scene.add(g);
+  const top = type === 'van' ? 2.15 : type === 'suv' || type === 'pickup' ? 1.95 : 1.55, hl = type === 'van' || type === 'pickup' ? 2.55 : 2.45;
+  return { g, turret, gun, muzzle, wheels: R.wheels, hi: R.hi, low: R.low, box: [1.05, top, hl + .05], top };
 }
 const CAR_COLORS = { sedan: [0xf2f2f0, 0xc9ccd0, 0x2d4a7a, 0x7a1f1f, 0x1d1d1d], taxi: [0xf2c51c], van: [0xf4f4f2, 0xebe8df], pickup: [0xf4f4f2, 0xd8d2c2, 0x8a1d1d, 0x2b3f63], suv: [0xf4f4f2, 0x26292c, 0xb9ad94, 0x8c8f93] };
 function spawnCar(c) {

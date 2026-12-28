@@ -16,7 +16,8 @@ import { gunnerEye, trucks, driverEye } from './vehicles/trucks.js';
 import { street } from './levels/streets.js';
 import { blowDrone, boss, callDrone, callMissile, drones, hiluxReady, iskReady, launchMissile, launchers, missiles, shasReady, spawnBoss, spawnDrone, spawnLaunchers, suvReady, updateDrones, updateLaunchers, updateMissiles } from './vehicles/enemy.js';
 import { updateWavers } from './levels/regions.js';
-import { curW, pickups, player, setWeapon, throwGrenade, updatePickups, useMed, vm, vmFlash } from './weapons/player.js';
+import { carsReady, updateContact } from './vehicles/realcars.js';
+import { armsReload, curW, pickups, player, setWeapon, throwGrenade, updatePickups, useMed, vm, vmFlash } from './weapons/player.js';
 import { checkpoint, spawnLevel, startTime, __set_checkpoint } from './levels/spawn.js';
 import { breath, camDir, flashT, hurtPlayer, playerDies, playerFire, recoil, startFlee, startReload, updateCompass, __set_recoil, __set_flashT } from './weapons/combat.js';
 import { projectiles, updateProjectiles } from './weapons/projectiles.js';
@@ -139,6 +140,7 @@ function updatePlayer(dt) {
   __set_recoil(Math.max(0, recoil - dt * (recoil * 12 + .05)));
   // view model pose
   const rl = player.reloading > 0 ? Math.sin(clamp(1 - player.reloading / def.reload, 0, 1) * PI) : 0;
+  armsReload(rl);
   const sway = Math.sin(performance.now() / 160) * Math.hypot(player.vel.x, player.vel.z) * .0025;
   const pst = def.kind === 'pst'; // pistol: held out on straight arms, front post lined up in the rear notch
   vm.position.set(lerp(pst ? .12 : .16, 0, player.adsK) + sway, lerp(-.17, pst ? -.047 : def.kind === 'sn' ? -.085 : -.095, player.adsK) - rl * .15 + Math.abs(sway) * .5, lerp(-.5, pst ? -.42 : -.36, player.adsK) + recoil * .8);
@@ -299,7 +301,7 @@ async function boot() {
   const reader = res.body.getReader(); const chunks = []; let got = 0;
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; bar.style.width = (total ? got / total * 100 : Math.min(95, got / 1600)) + '%'; $('lt').textContent = `جاري تحميل ${LV.load}… ${(got / 1024) | 0} ك.ب`; }
   const data = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
-  await Promise.race([Promise.all([shasReady, hiluxReady, rifReady, mercReady]), new Promise(r => setTimeout(r, 15000))]);
+  await Promise.race([Promise.all([shasReady, hiluxReady, rifReady, mercReady, carsReady]), new Promise(r => setTimeout(r, 15000))]);
   if (LV.osm) try { __set_OSM(await (await fetch(LV.osm)).json()); } catch (e) { __set_OSM(null); }
   prepareTerrain(data);
   buildTerrain();
@@ -330,6 +332,7 @@ $('sideBtn').addEventListener('touchend', e => { e.preventDefault(); __set_SIDE(
 const _ce = new THREE.Vector3(), _cq = new THREE.Quaternion(), _cq2 = new THREE.Quaternion(), _ceu = new THREE.Euler();
 function cullDyn() {
   const cp = camera.position, z = 70 / camera.fov * (SET.lite ? .72 : 1), sh = isTouch ? 35 : 55;
+  updateContact(trucks, cp);
   const set = (o, root, far, shR) => {
     if (!o._cm) { o._cm = []; root.traverse(m => { if (m.isMesh || m.isSprite) o._cm.push(m); }); o._cs = o._cm.map(m => m.castShadow); }
     const d = root.position.distanceTo(cp), st = d > far ? 2 : d > shR ? 1 : 0;
@@ -339,8 +342,8 @@ function cullDyn() {
   // small parts of far-off people and vehicles are only a few pixels: drop their draw calls
   for (const n of npcs) if (n.g) { set(n, n.g, 230 * z, sh); if (n.gun) { const f = n.g.position.distanceTo(cp) > 70 * z; if (f !== n._gf) { n._gf = f; n.gun.visible = !f; } } }
   for (const t of trucks) if (t.g) { set(t, t.g, 380 * z, sh + 10);
-    { const f = t.g.position.distanceTo(cp) > 90 * z && later.player.vehicle !== t; if (f !== t._df) { t._df = f; for (const w of t.wheels || []) w.visible = !f; if (t.gun) t.gun.visible = !f; } }
-    if (t.hi && t.low) { const near = t.g.position.distanceTo(cp) < 40 * z || later.player.vehicle === t; if (near !== t._near) { t._near = near; t.hi.visible = near; t.low.visible = !near; } } }
+    { const f = t.g.position.distanceTo(cp) > (t.civ && isTouch ? 55 : 90) * z && later.player.vehicle !== t; if (f !== t._df) { t._df = f; for (const w of t.wheels || []) w.visible = !f; if (t.gun) t.gun.visible = !f; } }
+    if (t.hi && t.low) { const near = t.g.position.distanceTo(cp) < 120 * z || later.player.vehicle === t; if (near !== t._near) { t._near = near; t.hi.visible = near; t.low.visible = !near; } } }
 }
 
 export { updatePlayer, state, checkWin, endGame, startGame, pauseGame, toMenu, buildMenu, resize, last, mmT, menuT, frame, boot, restore };

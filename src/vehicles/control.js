@@ -88,10 +88,10 @@ function updateTruck(t, dt) {
     for (const s of solids) if (nx > s.x0 - 1.6 && nx < s.x1 + 1.6 && nz > s.z0 - 1.6 && nz < s.z1 + 1.6 && t.pos.y < s.y1 - 1) blocked = true;
     for (const o of trucks) if (o !== t && Math.hypot(o.pos.x - nx, o.pos.z - nz) < 3.6) blocked = true;
     if (blocked) t.speed *= -.2; else { t.pos.x = nx; t.pos.z = nz; }
-    for (const w of t.wheels) w.rotation.x += t.speed * dt / .42;
+    for (const w of t.wheels) w.rotation.x += t.speed * dt / (w.userData.r || .42);
     t.steerA = (t.steerA || 0) + (st * 2.4 - (t.steerA || 0)) * Math.min(1, dt * 8);
     if (t._orig && t.body === 'hilux') cabClip(t);
-    if (t.cab) { t.cab.steer.rotation.z = t.steerA; t.cab.needle.rotation.z = -2.2 + Math.min(1, Math.abs(t.speed) / 17) * 3.2; }
+    if (t.cab) { t.cab.steer.rotation.z = t.steerA; t.cab.arms && t.cab.arms(); t.cab.needle.rotation.z = -2.2 + Math.min(1, Math.abs(t.speed) / 17) * 3.2; }
     // turret follows camera
     const want = Math.atan2(Math.sin(player.yaw + PI - t.yaw), Math.cos(player.yaw + PI - t.yaw));
     if (player.seat !== 'drive') { t.aimYaw = want; t.aimPitch = -player.pitch; }

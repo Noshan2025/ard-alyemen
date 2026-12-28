@@ -8,13 +8,14 @@ import { sfx } from '../audio.js';
 import { mat, npcs, spawnNpc } from '../characters.js';
 import { hurtTruck, placeTruck, trucks } from './trucks.js';
 import { street, streetPt } from '../levels/streets.js';
+import { splitWheels } from './realcars.js';
 // ---- the mercenary commander's black SUV: he rides on the roof and runs when you close in ----
 // Land Cruiser 300 model: "2022-toyota-land-cruiser-300-vxr" by 007 (sketchfab.com/tangwang920), CC BY 4.0; interior, engine and badges removed, simplified
 // Land Cruiser 79 pickup: "Toyota Land Cruiser 2016 شاص 76" by DR1KING100K (sketchfab.com/DR1KING100K), CC BY 4.0; rims, badge and textures removed, simplified, repainted
 let shasModel = null;
 const shasMats = (() => {
   const S = (c, r = .6, m = .1) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-  const glass = S(0x1b2630, .08, .6), tyre = S(0x1a1a1a, .95, 0), trim = S(0x2b2b2b, .7, .1), metal = S(0x9a9a95, .35, .7);
+  const glass = Object.assign(S(0x0b1116, .04, .9), { envMapIntensity: 1.6 }), tyre = S(0x1a1a1a, .95, 0), trim = S(0x2b2b2b, .7, .1), metal = S(0x9a9a95, .35, .7);
   return { _: trim, window_glass: glass, back_glass: glass, glass, material_10: tyre, vehicle_generic_5tyrewallblack: tyre, vehicle_generic_434tyrewallblack: S(0xe2e2dc, .5, .3),
     dinghyblack: S(0x2a2a27, .85, .05), chrome: metal, SILVER: metal, iT_mattmetal__PAINT_4: metal, red_3dad: S(0xa01010, .4, .1), RED_7ZAM: S(0xa01010, .4, .1),
     HEADLIGHT_ORANGE: S(0xe08a20, .4, .1), material: S(0x8a7a5c, .9, 0), carpaint: S(0xc9b48c) };
@@ -22,9 +23,10 @@ const shasMats = (() => {
 const shasReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/shas.glb', g => {
   const root = g.scene, bb = new THREE.Box3().setFromObject(root), k = 5.3 / (bb.max.z - bb.min.z);
   root.scale.setScalar(k); root.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k + .04);
-  const BODY = new THREE.MeshStandardMaterial({ name: 'body' });
+  const BODY = new THREE.MeshStandardMaterial({ name: 'body', metalness: .4, roughness: .34, envMapIntensity: 1.2 });
   root.traverse(o => { if (o.isMesh) o.material = o.material.name === 'body' ? BODY : (shasMats[o.material.name] || shasMats._); });
-  shasModel = new THREE.Group(); shasModel.add(root); mergeByMaterial(shasModel, [], true); ok(true);
+  shasModel = new THREE.Group(); shasModel.add(root);
+  const sw = splitWheels(shasModel, { r: .47, cy: .54, z: [-1.26, 1.84] }); mergeByMaterial(shasModel, sw, true); ok(true);
 }, undefined, () => ok(false)))).catch(() => false);
 // old camo Hilux technical: "TOYOTA DO AFEGANISTÃO (LOW POLY)" by lm9241221 (sketchfab.com/lm9241221), CC BY 4.0; its fixed gun and ground disc removed
 // first-person AKM: "AK-47" by Lokeig (sketchfab.com/lokeig), CC BY-NC 4.0 (free, non-commercial use only); normal map dropped
@@ -83,7 +85,8 @@ const hiluxReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => 
   const root = g.scene, bb = new THREE.Box3().setFromObject(root), k = 5.0 / (bb.max.z - bb.min.z);
   root.scale.setScalar(k); root.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k);
   root.traverse(o => { if (o.isMesh && o.material.name === 'FrontColor') o.material = shasMats._; });
-  hiluxModel = new THREE.Group(); hiluxModel.add(root); mergeByMaterial(hiluxModel); ok(true);
+  hiluxModel = new THREE.Group(); hiluxModel.add(root);
+  const hw = splitWheels(hiluxModel, { r: .4, cy: .4, z: [-1.15, 1.65] }); mergeByMaterial(hiluxModel, hw); ok(true);
 }, undefined, () => ok(false)))).catch(() => false);
 let suvModel = null;
 // loaded on demand: where the loader or the model is unavailable the game simply runs without the SUV
@@ -356,7 +359,7 @@ function moveVehicle(t, dt) {
   for (const s of solids) if (nx > s.x0 - 1.4 && nx < s.x1 + 1.4 && nz > s.z0 - 1.4 && nz < s.z1 + 1.4 && t.pos.y < s.y1 - 1) { blocked = true; break; }
   for (const o of trucks) if (o !== t && Math.hypot(o.pos.x - nx, o.pos.z - nz) < 3.6) { blocked = true; if (o.civ && Math.abs(t.speed) > 7 && !o.wrecked) hurtTruck(o, Math.abs(t.speed) * 6, false); break; }
   if (blocked) { t.speed *= -.25; t.stuck = (t.stuck || 0) + dt; } else { t.pos.x = nx; t.pos.z = nz; t.stuck = Math.max(0, (t.stuck || 0) - dt * .5); }
-  for (const w of t.wheels) w.rotation.x += t.speed * dt / .42;
+  for (const w of t.wheels) w.rotation.x += t.speed * dt / (w.userData.r || .42);
   // run-over
   if (!later.player.vehicle && later.player.alive && Math.abs(t.speed) > 5 && Math.hypot(later.player.pos.x - t.pos.x, later.player.pos.z - t.pos.z) < 2.6 && (t.hitCd || 0) <= 0) { later.hurtPlayer(40); t.hitCd = 1.2; __set_shake(Math.max(shake, .6)); }
   t.hitCd = (t.hitCd || 0) - dt;

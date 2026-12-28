@@ -5,6 +5,7 @@ import { box, hAt } from '../levels/terrain.js';
 import { _v } from '../weapons/rays.js';
 import { explode } from '../fx.js';
 import { mat, npcs } from '../characters.js';
+import { wheelHands } from '../weapons/arms.js';
 // ================= TRUCKS =================
 const trucks = [];
 const LOWS = new WeakMap();
@@ -88,7 +89,8 @@ function makeTruck(color) {
     const m = (useHilux ? later.hiluxModel : later.shasModel).clone(true), M = later.shasMats;
     if (useHilux) m.traverse(o => { if (o.isMesh) { if (o.material.name === 'FrontColor') o.material = M._; o.castShadow = true; } });
     else m.traverse(o => { if (o.isMesh) { if (o.material.name === 'body') o.material = body; o.castShadow = true; } });
-    g.add(m); hi = m;
+    g.add(m); hi = m; m.traverse(o => { if (o.userData.wheel) wheels.push(o); });
+    for (const w of wheels) w.traverse(o => { if (o.isMesh) o.castShadow = false; }); // the contact shadow covers them
     // beyond a few dozen metres the textured model swaps for a one-colour-per-part stand-in drawn in one or two calls
     const proto = useHilux ? later.hiluxModel : later.shasModel;
     if (!LOWS.has(proto)) LOWS.set(proto, lowPoly(proto));
@@ -144,7 +146,7 @@ function makeTruck(color) {
     }
     mz = 2.8;
   }
-  mergeByMaterial(gun, [], true); mergeByMaterial(turret, [gun], true); mergeByMaterial(g, [turret, ...wheels, hi, low].filter(Boolean), true);
+  mergeByMaterial(gun, [], true); mergeByMaterial(turret, [gun], true); mergeByMaterial(g, [turret, ...(hi ? [] : wheels), hi, low].filter(Boolean), true);
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, .02, mz); gun.add(muzzle);
   scene.add(g);
   return { g, turret, gun, muzzle, wheels, kind, hi, low, body: hi ? (useHilux ? 'hilux' : 'shas') : 'drawn' };
@@ -193,7 +195,9 @@ function makeCab(fit = CAB_FIT.shas) {
   mergeByMaterial(c, [pivot, np], true);
   c.position.set(0, fit.dy, fit.dz);
   c.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
-  return { g: c, steer, needle: np };
+  // the driver's gloved hands on the wheel, the sleeves running back to his shoulders
+  const arms = wheelHands(c, steer, new THREE.Vector3(.16, 1.55, -.22), new THREE.Vector3(.68, 1.55, -.22)); arms();
+  return { g: c, steer, needle: np, arms };
 }
 const _n = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 function placeTruck(t, dt) {
@@ -204,7 +208,8 @@ function placeTruck(t, dt) {
   const pitch = Math.atan2(hb - hf, 3.2), roll = Math.atan2(hl - hr, 1.8);
   t.g.position.copy(t.pos);
   t.g.rotation.set(0, 0, 0); t.g.rotation.order = 'YXZ';
-  t.g.rotation.set(pitch, t.yaw, roll);
+  if (t.tilt) { t.pos.y += t.tilt.y; t.g.position.y = t.pos.y; }
+  t.g.rotation.set(pitch + (t.tilt ? t.tilt.p : 0), t.yaw, roll + (t.tilt ? t.tilt.r : 0));
   t.slope = (hf - hb) / 3.2;
 }
 function hurtTruck(t, dmg, byPlayer) {
@@ -213,7 +218,7 @@ function hurtTruck(t, dmg, byPlayer) {
   if (t.hp < 220 && !t.onFire) { t.onFire = true; if (t.team === 'enemy' || later.player.vehicle === t) later.say(later.player.vehicle === t ? 'السيارة تحترق! انزل بسرعة' : t.launcher ? 'منصة العدو تحترق' : 'سيارة العدو تحترق'); }
   if (t.hp <= 0) {
     t.wrecked = true; t.hp = 0;
-    t.g.traverse(o => { if (o.isMesh) o.material = mat(0x1c1915); });
+    later.charWreck(t); placeTruck(t, 0);
     explode(_v.copy(t.pos).setY(t.pos.y + 1.2), t.civ ? 7.5 : 9, t.civ ? 170 : 220, byPlayer);
     for (const n of npcs) if (n.onCar === t && n.alive) later.hurtNpc(n, 999, byPlayer);
     t.smoke = 20;

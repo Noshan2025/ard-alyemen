@@ -88,6 +88,11 @@ try { const s = JSON.parse(localStorage.getItem('yemen_loadout') || 'null'); if 
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
 renderer.localClippingEnabled = true; // the driver's view through the Hilux cab
+// shader checks read logs that come back null once a phone has taken the GPU back: skip them (they only help while developing)
+renderer.debug.checkShaderErrors = false;
+// when iOS reclaims graphics memory, keep the page alive so three.js can rebuild; reload if the GPU never comes back
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); clearTimeout(canvas._lostT); canvas._lostT = setTimeout(() => location.reload(), 5000); });
+canvas.addEventListener('webglcontextrestored', () => clearTimeout(canvas._lostT));
 renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = isTouch ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; // phones: plain filtered shadows
