@@ -42,7 +42,7 @@ function updatePickups(dt) {
 const grenGeo = new THREE.SphereGeometry(.09, 10, 8);
 // hand grenade: "RGD-5" by Навіжена Лярва (sketchfab.com/khalibiorn), CC BY 4.0; textures downsized
 let rgdModel = null;
-import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/rgd.glb', gl => {
+import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/rgd.glb', gl => {
   const r = gl.scene; r.traverse(o => { if (o.isMesh) o.castShadow = true; });
   const m = new THREE.Group(); m.add(r); m.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()), k = .14 / Math.max(sz.x, sz.y, sz.z);

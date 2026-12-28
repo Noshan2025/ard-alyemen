@@ -34,7 +34,7 @@ function blob(geo, m, sx, sy, sz, x, y, z, parent) { const o = new THREE.Mesh(ge
 // shirt and trousers recoloured per soldier ----
 const OUTFITS = [[0x5b6142, 0x8c7b55], [0x9b8462, 0x535838], [0x44474b, 0xa08c64], [0x7d6f50, 0x3f432c]]; // [shirt, trousers]; 0 = the player
 let rifModel = null, SU = null; const rifMats = [];
-const rifReady = Promise.all([import('../lib/loaders/GLTFLoader.js'), import('../lib/utils/SkeletonUtils.js')]).then(([{ GLTFLoader }, su]) => new Promise(ok => new GLTFLoader().load('models/rif.glb', gl => {
+const rifReady = Promise.all([import('../lib/loaders/GLTF.js'), import('../lib/utils/SkeletonUtils.js')]).then(([{ GLTFLoader }, su]) => new Promise(ok => new GLTFLoader().load('models/rif.glb', gl => {
   SU = su; const root = gl.scene; let base = null;
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; const m = o.material; m.transparent = false; m.alphaTest = .5; m.depthWrite = true; if (m.name === 'rifle_man') base = m; } });
   if (base && base.map && base.map.image) {
@@ -65,7 +65,7 @@ const RIF_POSE = [['R_UpperArm', [0, 0, 1], 1.05], ['R_UpperArm', [1, 0, 0], -.3
   ['L_UpperArm', [0, 0, 1], -.95], ['L_UpperArm', [1, 0, 0], -.95], ['L_UpperArm', [0, 1, 0], -.25], ['L_Forearm', [0, 1, 0], -.55], ['L_Forearm', [1, 0, 0], -.45]];
 // mercenaries: "Soldier" by doctortex (sketchfab.com/doctortex), CC BY 4.0; mesh simplified, textures downsized, posed in code
 let mercModel = null;
-const mercReady = Promise.all([import('../lib/loaders/GLTFLoader.js'), import('../lib/utils/SkeletonUtils.js')]).then(([{ GLTFLoader }, su]) => new Promise(ok => new GLTFLoader().load('models/merc.glb', gl => {
+const mercReady = Promise.all([import('../lib/loaders/GLTF.js'), import('../lib/utils/SkeletonUtils.js')]).then(([{ GLTFLoader }, su]) => new Promise(ok => new GLTFLoader().load('models/merc.glb', gl => {
   SU = su; const root = gl.scene;
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.material.transparent = false; o.material.depthWrite = true; } });
   const m = new THREE.Group(); m.add(root); m.updateMatrixWorld(true);

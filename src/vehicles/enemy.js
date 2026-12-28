@@ -19,7 +19,7 @@ const shasMats = (() => {
     dinghyblack: S(0x2a2a27, .85, .05), chrome: metal, SILVER: metal, iT_mattmetal__PAINT_4: metal, red_3dad: S(0xa01010, .4, .1), RED_7ZAM: S(0xa01010, .4, .1),
     HEADLIGHT_ORANGE: S(0xe08a20, .4, .1), material: S(0x8a7a5c, .9, 0), carpaint: S(0xc9b48c) };
 })();
-const shasReady = import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/shas.glb', g => {
+const shasReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/shas.glb', g => {
   const root = g.scene, bb = new THREE.Box3().setFromObject(root), k = 5.3 / (bb.max.z - bb.min.z);
   root.scale.setScalar(k); root.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k + .04);
   shasModel = new THREE.Group(); shasModel.add(root); ok(true);
@@ -27,7 +27,7 @@ const shasReady = import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader }
 // old camo Hilux technical: "TOYOTA DO AFEGANISTÃO (LOW POLY)" by lm9241221 (sketchfab.com/lm9241221), CC BY 4.0; its fixed gun and ground disc removed
 // first-person AKM: "AK-47" by Lokeig (sketchfab.com/lokeig), CC BY-NC 4.0 (free, non-commercial use only); normal map dropped
 let akModel = null;
-import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/ak.glb', gl => {
+import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/ak.glb', gl => {
   const r = gl.scene; r.rotation.y = PI / 2;                     // the model's barrel points along +x; the view model's points along -z
   r.traverse(o => { if (o.isMesh) { o.castShadow = false; o.material.side = THREE.FrontSide; } });
   akModel = new THREE.Group(); akModel.add(r); akModel.updateMatrixWorld(true);
@@ -36,7 +36,7 @@ import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoade
 // first-person SVD: "SVD 63 - Dragunov" by Lokeig (sketchfab.com/lokeig), CC BY-NC 4.0 (free, non-commercial use only); spare scope removed, textures downsized
 // first-person M4A1: "M4A1 01 FBX" by Jeyhun1985 (sketchfab.com/Jeyhun1985), CC BY 4.0; sling removed, mesh simplified
 let m4Model = null;
-import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/m4.glb', gl => {
+import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/m4.glb', gl => {
   const r = gl.scene; r.rotation.y = PI / 2;                     // barrel along +x in the model
   r.traverse(o => { if (o.isMesh) { o.castShadow = false; const c = o.material.color; if (c.r + c.g + c.b < .05) c.setHex(0x1c1d1f); o.material.roughness = .5; o.material.metalness = .45; } });
   m4Model = new THREE.Group(); m4Model.add(r); m4Model.updateMatrixWorld(true);
@@ -44,7 +44,7 @@ import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoade
 })).catch(() => {});
 // first-person machine gun: "M60 Machine Gun - Vietnam War" by Kingy (sketchfab.com/kingy), CC BY-NC 4.0 (free, non-commercial use only); display copy removed, textures downsized
 let m60Model = null;
-import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/m60.glb', gl => {
+import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/m60.glb', gl => {
   const r = gl.scene; r.rotation.y = PI / 2;                     // barrel along +x in the model
   r.traverse(o => { if (o.isMesh) o.castShadow = false; });
   m60Model = new THREE.Group(); m60Model.add(r); m60Model.updateMatrixWorld(true);
@@ -55,7 +55,7 @@ import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoade
 // (the LAW scene's closed copy removed; both converted and downsized)
 let rpgModel = null, lawModel = null;
 for (const [file, set, rot, kind] of [['models/rpg.glb', m => rpgModel = m, PI / 2, 'rpg'], ['models/law.glb', m => lawModel = m, PI, 'law']])
-  import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load(file, gl => {
+  import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().load(file, gl => {
     const r = gl.scene; r.rotation.y = rot;
     r.traverse(o => { if (o.isMesh) o.castShadow = false; });
     const m = new THREE.Group(); m.add(r); m.updateMatrixWorld(true); set(m);
@@ -63,28 +63,28 @@ for (const [file, set, rot, kind] of [['models/rpg.glb', m => rpgModel = m, PI /
   })).catch(() => {});
 // .50 cal sniper: "Palestinian Ghoul Sniper" by Ahmad Qasem (sketchfab.com/ahmadqasem), CC BY 4.0; textures downsized
 let amrModel = null;
-import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/amr.glb', gl => {
+import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/amr.glb', gl => {
   const r = gl.scene; r.rotation.y = PI / 2;                     // barrel along +x in the model
   r.traverse(o => { if (o.isMesh) o.castShadow = false; });
   amrModel = new THREE.Group(); amrModel.add(r); amrModel.updateMatrixWorld(true);
   if (later.player.weapons?.length && later.curW().def.kind === 'amr') later.buildViewModel('amr');
 })).catch(() => {});
 let svdModel = null;
-import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/svd.glb', gl => {
+import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/svd.glb', gl => {
   const r = gl.scene; r.rotation.y = -PI / 2;                    // barrel along -x in the model
   r.traverse(o => { if (o.isMesh) o.castShadow = false; });
   svdModel = new THREE.Group(); svdModel.add(r); svdModel.updateMatrixWorld(true);
   if (later.player.weapons?.length && later.curW().def.kind === 'sn') later.buildViewModel('sn');
 })).catch(() => {});
 let hiluxModel = null;
-const hiluxReady = import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/hilux.glb', g => {
+const hiluxReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/hilux.glb', g => {
   const root = g.scene, bb = new THREE.Box3().setFromObject(root), k = 5.0 / (bb.max.z - bb.min.z);
   root.scale.setScalar(k); root.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k);
   hiluxModel = new THREE.Group(); hiluxModel.add(root); ok(true);
 }, undefined, () => ok(false)))).catch(() => false);
 let suvModel = null;
 // loaded on demand: where the loader or the model is unavailable the game simply runs without the SUV
-const suvReady = import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/suv.glb', g => {
+const suvReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/suv.glb', g => {
   const root = g.scene, glass = new THREE.MeshStandardMaterial({ color: 0x0d1418, roughness: .05, metalness: .7 });
   const paint = new THREE.MeshStandardMaterial({ color: 0x101113, roughness: .28, metalness: .55 });
   root.traverse(o => {
@@ -101,7 +101,7 @@ const suvReady = import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader })
 let boss = null;
 // ---- ballistic missile launchers on both sides: "Iskander-M (low-poly)" by Inmate (sketchfab.com/Inmate3108), CC BY 4.0 ----
 let iskModel = null;
-const iskReady = import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/isk.glb', gl => {
+const iskReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/isk.glb', gl => {
   const r = gl.scene; r.traverse(o => { if (o.isMesh) o.castShadow = true; });
   const m = new THREE.Group(); m.add(r); m.updateMatrixWorld(true);
   let bb = new THREE.Box3().setFromObject(m); const k = 13 / (bb.max.z - bb.min.z);
@@ -189,7 +189,7 @@ function updateLaunchers(dt) {
 }
 // ---- FPV suicide drones: "FPV-dron_NonStop" by Viktor_ (sketchfab.com/Viktor.Zhuravlev), CC BY 4.0; mesh simplified ----
 let fpvModel = null;
-import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/fpv.glb', gl => {
+import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/fpv.glb', gl => {
   const r = gl.scene; r.traverse(o => { if (o.isMesh) o.castShadow = true; });
   const m = new THREE.Group(); m.add(r); m.updateMatrixWorld(true);
   let bb = new THREE.Box3().setFromObject(m); const k = .9 / (bb.max.x - bb.min.x); m.scale.setScalar(k); m.updateMatrixWorld(true);

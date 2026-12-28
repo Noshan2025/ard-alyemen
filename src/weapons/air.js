@@ -17,7 +17,7 @@ const aircraft = [];
 // attack helicopter: "Boeing AH-64D Apache Combat Helicopter" by Muhamad Mirza Arrafi (Sketchfab), CC BY 4.0;
 // main and tail rotors split into their own parts so they can spin
 let heliModel = null;
-import('../../lib/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/heli.glb', gl => {
+import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/heli.glb', gl => {
   const r = gl.scene; r.rotation.y = -PI / 2;                    // nose along +x in the model -> +z here
   r.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
   const m = new THREE.Group(); m.add(r); m.updateMatrixWorld(true);
