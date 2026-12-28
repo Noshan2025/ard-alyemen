@@ -1,6 +1,6 @@
 // src/vehicles/enemy.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { mergeByMaterial, $, PI, WEAPONS, camera, canvas, clamp, isTouch, rnd, scene, later } from '../core.js';
+import { mergeByMaterial, $, PI, WEAPONS, camera, canvas, clamp, isTouch, rnd, scene, later, FOES, LV } from '../core.js';
 import { PLAY, box, hAt, roadA, roadB, seaY, solids, startPos, village } from '../levels/terrain.js';
 import { _c, _v, los } from '../weapons/rays.js';
 import { explode, puff, shake, tracer, __set_shake } from '../fx.js';
@@ -332,7 +332,7 @@ function spawnBoss() {
 }
 function bossDrive(t, dt) {
   const P = later.player.vehicle ? later.player.vehicle.pos : later.player.pos, d = Math.hypot(P.x - t.pos.x, P.z - t.pos.z), n = t.rider;
-  if (!t.run && (d < 110 || (n && n.alerted) || t.hp < 900)) { t.run = true; later.feed('قائد الغزاة يهرب بسيارته! طارده'); later.say('القائد يهرب! لحّقوه'); }
+  if (!t.run && (d < 110 || (n && n.alerted) || t.hp < 900)) { t.run = true; later.feed(FOES[LV.foe || 'ghuzat'].boss + ' يهرب بسيارته! طارده'); later.say('القائد يهرب! لحّقوه'); }
   if (!t.run || !n || !n.alive) { t.speed *= 1 - dt * 1.5; if (Math.abs(t.speed) > .05) moveVehicle(t, dt); return; }
   // run away from the player; slide along the map edge instead of stopping there
   let ax = t.pos.x - P.x, az = t.pos.z - P.z; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;

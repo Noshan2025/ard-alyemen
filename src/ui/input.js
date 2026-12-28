@@ -64,6 +64,7 @@ tbtn('bS', () => { if (player.airCd > 0 && player.droneCd > 0 && !(launchers.som
 tbtn('aH', () => callAir('heli'));
 tbtn('aJ', () => callAir('jet'));
 tbtn('aM', () => callMissile());
+tbtn('aT', () => later.callTactical());
 tbtn('aD', () => callDrone());
 tbtn('bQ', () => squadMenu());
 for (let i = 0; i < 3; i++) tbtn('sq' + i, () => setOrder(i));
@@ -121,6 +122,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF') { if (player.airCd > 0 && player.droneCd > 0 && !(launchers.some(o => o.team === 'ally' && !o.wrecked) && player.misCd <= 0)) later.say('الإسناد الجوي جاهز بعد ' + Math.ceil(player.airCd) + ' ثانية'); else $('air').classList.toggle('hide'); }
   if (e.code === 'KeyH') callAir('heli');
   if (e.code === 'KeyM') callMissile();
+  if (e.code === 'KeyT' && player.alive && !player.downed) later.callTactical();
   if (e.code === 'KeyV') { if (player.drone) blowDrone(player.drone); else callDrone(); }
   if (e.code === 'KeyJ') callAir('jet');
   if (e.code === 'KeyQ') squadMenu();

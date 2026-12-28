@@ -1,6 +1,6 @@
 // src/ui/lobby.js — the main menu / lobby: top bar, mission cards, loadout, fighter profile, and the map / tasks / logistics / settings windows.
 // Everything the player earns is kept in localStorage (yemen_profile, yemen_kit, yemen_set).
-import { $, LEVELS, LV, WEAPONS, SET, saveSet, isTouch, __set_loadout } from '../core.js';
+import { $, LEVELS, LV, WEAPONS, SET, saveSet, isTouch, __set_loadout, FOES } from '../core.js';
 import { setVolume } from '../audio.js';
 
 // ---------- icons: thin gold line art, one family ----------
@@ -44,7 +44,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 function daily() { if (P.daily.d !== today()) P.daily = { d: today(), kills: 0, wins: 0, acc: 0, hard: 0 }; return P.daily; }
 
 // ---------- loadout: primary / sidearm / attacker / equipment ----------
-const PRIMARY = ['ak', 'm4', 'sn', 'pkm', 'sg', 'amr'], ATTACK = ['gren', 'rpg', 'law', 'kon'], EQUIP = ['med', 'bino'];
+const PRIMARY = ['ak', 'm4', 'sn', 'pkm', 'sg', 'amr'], ATTACK = ['gren', 'rpg', 'law', 'kon', 'sam'], EQUIP = ['med', 'bino'];
 const IMG = { ak: 'ak', m4: 'm4', sn: 'svd', pkm: 'm60', amr: 'amr', rpg: 'rpg', law: 'law', gren: 'rgd' };
 const EXTRA = { gren: { name: 'قنابل يدوية ×8', note: 'ضعف عدد القنابل' }, med: { name: 'حزمة طبية ×4', note: 'ضعف حزم الإسعاف' }, bino: { name: 'منظار ميداني', note: 'يكشف الأعداء على الخريطة المصغّرة حتى 150م' } };
 const KIT = load('yemen_kit', { p: 'ak', a: 'rpg', e: 'med' });
@@ -76,15 +76,15 @@ const TASKS = [
   { id: 'd_a', day: 1, t: 'أنهِ معركة بدقة 40٪ أو أكثر', need: 1, cur: () => daily().acc, r: 250 },
   { id: 'd_h', day: 1, t: 'انتصر على الوضع الصعب', need: 1, cur: () => daily().hard, r: 800 },
   { id: 't_5', t: 'طهّر 5 مناطق مختلفة', need: 5, cur: () => Object.keys(P.done).length, r: 1500 },
-  { id: 't_10', t: 'طهّر المراحل العشر كلها', need: 10, cur: () => Object.keys(P.done).length, r: 5000 },
+  { id: 't_10', t: 'طهّر المراحل الثلاث عشرة كلها', need: 13, cur: () => Object.keys(P.done).length, r: 5000 },
   { id: 't_m', t: 'أكمل 20 مهمة', need: 20, cur: () => P.missions, r: 2500 },
   { id: 't_k', t: 'اقتل 500 عدو', need: 500, cur: () => P.kills, r: 3000 },
 ];
 const claimKey = t => t.day ? t.id + '@' + today() : t.id;
 
 // ---------- level facts for the cards and the map ----------
-const GOV = { haraz: 'محافظة صنعاء', sanaa: 'أمانة العاصمة', taiz: 'تعز', aden: 'عدن', shibam: 'حضرموت', marib: 'مأرب', socotra: 'أرخبيل سقطرى', hazm: 'الجوف', anan: 'الجوف', ghula: 'عمران' };
-const GEO = { sanaa: [44.21, 15.35], aden: [45.03, 12.79], shibam: [48.63, 15.93], haraz: [43.95, 15.1], taiz: [44.02, 13.58], marib: [45.32, 15.46], socotra: [53.99, 12.65], hazm: [44.77, 16.16], anan: [44.35, 16.7], ghula: [43.97, 15.78] };
+const GOV = { haraz: 'محافظة صنعاء', sanaa: 'أمانة العاصمة', taiz: 'تعز', aden: 'عدن', shibam: 'حضرموت', marib: 'مأرب', socotra: 'أرخبيل سقطرى', hazm: 'الجوف', anan: 'الجوف', ghula: 'عمران', amran: 'عمران', saada: 'صعدة', hodeidah: 'الحديدة' };
+const GEO = { sanaa: [44.21, 15.35], aden: [45.03, 12.79], shibam: [48.63, 15.93], haraz: [43.95, 15.1], taiz: [44.02, 13.58], marib: [45.32, 15.46], socotra: [53.99, 12.65], hazm: [44.77, 16.16], anan: [44.35, 16.7], ghula: [43.97, 15.78], amran: [43.94, 15.66], saada: [43.76, 16.94], hodeidah: [42.95, 14.8] };
 const YEMEN = [[42.75, 16.4], [43.2, 16.7], [44.2, 17.4], [45.2, 17.45], [46.4, 17.25], [47, 16.95], [47.6, 17.5], [48.8, 18.2], [49.1, 18.6], [52, 19], [53.1, 16.65], [52.2, 15.95], [51.2, 15.2], [49.6, 14.7], [48.7, 14], [47.9, 14], [47, 13.6], [45.6, 13.3], [45, 12.8], [44.3, 12.6], [43.5, 12.65], [43.25, 13.2], [43.2, 13.9], [42.9, 14.8], [42.65, 15.5], [42.8, 15.9]];
 
 let deps = {};
@@ -114,11 +114,11 @@ function renderCards() {
   $('lvls').innerHTML = LEVELS.map(l => {
     const done = P.done[l.id], cur = l === LV;
     return `<button class="card${cur ? ' sel' : ''}${l.on ? '' : ' locked'}" data-id="${l.id}" style="background-image:url(assets/lv/${l.id}.webp)" ${l.on ? '' : 'disabled'}>
-      <span class="c-name">${l.name}</span><span class="c-gov">${GOV[l.id] || ''} - اليمن</span>
+      <span class="c-name">${l.name}</span><span class="c-gov">${GOV[l.id] || ''} · ${FOES[l.foe || 'ghuzat'].name}</span>
       <span class="badge ${done ? 'done' : l.on ? 'ok' : 'soon'}">${done ? 'مكتمل ✓' : l.on ? (cur ? 'المختارة' : 'متاح') : 'قريباً'}</span></button>`;
   }).join('');
   for (const b of $('lvls').children) b.onclick = () => go(LEVELS.find(x => x.id === b.dataset.id));
-  $('msub').textContent = LV.sub;
+  $('msub').textContent = LV.sub + ' — العدو: ' + FOES[LV.foe || 'ghuzat'].name + (LV.convoy ? ' · مهمة اعتراض قافلة' : LV.ambush ? ' · مهمة تطهير كمائن' : '');
 }
 let slot = null;
 function renderKit() {
@@ -139,8 +139,11 @@ function renderKit() {
 function renderAll() { renderTop(); renderProfile(); renderCards(); renderKit(); }
 
 // ---------- windows ----------
-const NEWS_VER = 8;
+const NEWS_VER = 9;
 const NEWS = [
+  'ثلاث محافظات جديدة بتضاريس ومبانٍ وشوارع حقيقية: عمران، صعدة، والحديدة على البحر الأحمر مع الميناء · وتحديث تعز وجبل صبر',
+  'صاروخ ستريلا أرض-جو بقفل حراري لإسقاط المروحيات والدرونات، وصاروخ تكتيكي موجّه للأهداف البعيدة',
+  'أعداء جدد: المهرّبون (اعترض القوافل قبل هروبها) وقطّاع الطرق (طهّر الكمائن على الطرق الجبلية)',
   'واجهة جديدة بالكامل: ملف المقاتل، تجهيز السلاح بأربع خانات، المهام اليومية، والخريطة التكتيكية',
   'نداءات المعركة باللهجة اليمنية، ومسدس للاشتباك داخل البيوت (زر مسدس أو B)',
   'صدى الجبال والوديان، صفير وفرقعة الرصاص، وتأخر صوت الانفجارات البعيدة',
@@ -180,6 +183,8 @@ const VEH = [
   ['طائرة نفاثة', 'غارة واحدة مدمّرة على هدف بعيد'],
   ['درون FPV', 'تقوده بنفسك وتفجّره على الهدف'],
   ['منصة صواريخ', 'صاروخ بعيد المدى عند السيطرة على المنصة'],
+  ['صاروخ تكتيكي موجّه', 'من قائمة الإسناد (أو T): حدّد الهدف بالتصويب، فيصل الصاروخ من الخلف ويضرب من الأعلى · للمدرعات والتحصينات ومقرات العدو'],
+  ['مروحية معادية', 'تظهر في المعارك الطويلة وتقصف بالصواريخ · أسقطها بصاروخ ستريلا أرض-جو (اقفل عليها حتى تسمع النغمة الثابتة)'],
 ];
 function drawLogi(tab) {
   const W = Object.entries(WEAPONS).map(([k, w]) => `<div class="li">${IMG[k] ? `<img src="assets/wpn/${IMG[k]}.webp" alt="">` : ico(w.side ? 'pistol' : 'rifle')}<div><b>${w.name}</b><small>ضرر ${w.dmg}${w.pellets ? '×' + w.pellets : ''} · ${w.rpm} طلقة/د · مخزن ${w.mag} · مدى ${w.range} م${w.zoom ? ' · مكبّر ×' + w.zoom : ''}${w.rocket ? ' · مقذوف' : ''}</small></div></div>`).join('');

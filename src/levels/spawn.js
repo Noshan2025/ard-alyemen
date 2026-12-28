@@ -100,6 +100,7 @@ function spawnLevel() {
   $('feed').innerHTML = '';
 }
 let enemyTotal = 0, startTime = 0;
+export function __set_enemyTotal(v) { return (enemyTotal = v); }
 
 export function __set_checkpoint(v) { return (checkpoint = v); }
 

@@ -1,6 +1,8 @@
 // src/game.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
 import { initLobby, renderAll, recordBattle, kitToPlayer } from './ui/lobby.js';
+import { startMissions, updateMissions, missionDone } from './levels/missions.js';
+import { resetSam, updateSam, callTactical } from './weapons/sam.js';
 import { $, FOGC, LEVELS, LV, PI, SET, saveSet, SIDE, VH, VW, WEAPONS, camera, canvas, clamp, flash, isTouch, lerp, loadout, postCam, postMat, postScene, renderer, rnd, rt, scene, sideOn, sky, sun, sunDir, __set_loadout, __set_SIDE, later } from './core.js';
 import { PLAY, buildTerrain, castle, hAt, houses, prepareTerrain, roadA, roadB, seaY, solids, village } from './levels/terrain.js';
 import { OSM, buildNature, buildVillage, collapseHouse, posts, sites, trees, updateFires, __set_OSM } from './levels/cities.js';
@@ -146,13 +148,13 @@ function updatePlayer(dt) {
 let state = 'load';
 function checkWin() {
   if (state !== 'play') return;
-  if (!npcs.some(n => n.team === 'enemy' && n.alive)) setTimeout(() => endGame(true), 1500);
+  if (!npcs.some(n => n.team === 'enemy' && n.alive) && missionDone()) setTimeout(() => endGame(true), 1500);
 }
-function endGame(win) {
+function endGame(win, why) {
   if (state !== 'play') return;
   state = 'end'; document.exitPointerLock?.(); stopZamil(); battleAmb(false);
   const secs = (performance.now() - startTime) / 1000 | 0;
-  $('et').textContent = win ? LV.done : 'سقطت في المعركة';
+  $('et').textContent = win ? LV.done : why || 'سقطت في المعركة';
   const gain = recordBattle(player, win);
   $('es').textContent = `${gain} · القتلى: ${player.kills} · الدقة: ${player.shots ? Math.round(player.hits / player.shots * 100) : 0}% · الوقت: ${secs / 60 | 0}:${String(secs % 60).padStart(2, '0')}`;
   $('end').classList.remove('hide'); $('hud').classList.add('hide');
@@ -167,7 +169,7 @@ function startGame() {
   $('rot').classList.toggle('need', true); resize();
   if (isTouch) { try { document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch (e) {} }
   scene.fog.near = 30; scene.fog.far = LV.fogFar || 620;
-  spawnLevel(); kitToPlayer(player);
+  spawnLevel(); kitToPlayer(player); resetSam(); startMissions();
   state = 'play';
   say(isTouch ? LV.go : 'انقر للتحكم بالفأرة · WASD للحركة');
 }
@@ -259,7 +261,7 @@ function frame(now) {
     updateProjectiles(dt);
     updatePickups(dt);
     updateFires(dt);
-    updateAir(dt); updateLaunchers(dt); updateMissiles(dt);
+    updateAir(dt); updateLaunchers(dt); updateMissiles(dt); updateSam(dt); updateMissions(dt);
     updateHud(dt);
     if ((mmT += dt) > .1) { mmT = 0; drawMinimap(); }
   }

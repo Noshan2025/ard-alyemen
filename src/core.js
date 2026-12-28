@@ -18,6 +18,7 @@ const WEAPONS = {
   sn:  { name: 'قنّاص', dmg: 170, rpm: 45, mag: 5, reserve: 60, spread: .0015, auto: false, reload: 3.0, range: 650, kind: 'sn', zoom: 4.5, snd: [700, .25, 1.2] },
   amr: { name: 'قنّاص عيار 50', dmg: 420, rpm: 35, mag: 5, reserve: 45, spread: .001, auto: false, reload: 3.6, range: 900, kind: 'amr', zoom: 6, truck: 160, snd: [420, .45, 1.6] },
   kon: { name: 'كونكورس حراري', dmg: 650, rpm: 20, mag: 1, reserve: 9, spread: .002, auto: false, reload: 2.2, range: 700, kind: 'kon', rocket: true, guided: true, zoom: 2.4, snd: [380, .55, 1.3] },
+  sam: { name: 'ستريلا أرض-جو', dmg: 900, rpm: 15, mag: 1, reserve: 4, spread: .002, auto: false, reload: 3.4, range: 1400, kind: 'sam', rocket: true, guided: true, air: true, zoom: 1.8, snd: [300, .7, 1.5] },
   law: { name: 'لاو M72', dmg: 240, rpm: 30, mag: 1, reserve: 10, spread: .004, auto: false, reload: 1.4, range: 400, kind: 'law', rocket: true, snd: [540, .33, 1] },
   pst: { name: 'مسدس غلوك', dmg: 34, rpm: 420, mag: 17, reserve: 170, spread: .013, auto: false, reload: 1.3, range: 70, kind: 'pst', side: true, snd: [2300, .07, .55] }, // sidearm for close quarters inside houses
   rpg: { name: 'آر بي جي', dmg: 280, rpm: 30, mag: 1, reserve: 14, spread: .004, auto: false, reload: 1.6, range: 450, kind: 'rpg', rocket: true, snd: [500, .35, 1] },
@@ -27,6 +28,8 @@ let SIDE = false;
 const sideOn = () => SIDE && innerHeight > innerWidth && document.getElementById('rot')?.classList.contains('need');
 const VW = () => sideOn() ? innerHeight : innerWidth, VH = () => sideOn() ? innerWidth : innerHeight;
 const TX = t => sideOn() ? t.clientY : t.clientX, TY = t => sideOn() ? innerWidth - t.clientX : t.clientY;
+// the enemy faction of each level: invaders, smugglers or highway bandits
+const FOES = { ghuzat: { name: 'الغزاة', one: 'غازٍ', boss: 'قائد الغزاة', of: 'الغزاة' }, smug: { name: 'المهرّبون', one: 'مهرّب', boss: 'زعيم المهرّبين', of: 'المهرّبين' }, bandit: { name: 'قطّاع الطرق', one: 'قاطع طريق', boss: 'زعيم قطّاع الطرق', of: 'قطّاع الطرق' } };
 const LEVELS = [
   { id: 'haraz', name: 'جبال حراز', note: 'متاحة', on: true, file: 'haraz.json', osm: 'osm/haraz.json', terr: true, flatR: 62, road: 185, cp: .45, inner: 9, innerR: 46, roofs: 3,
     title: 'طهّر منطقة حراز', done: 'تم تطهير حراز', go: 'تقدّم على الطريق نحو القرية', load: 'تضاريس حراز', camR: 95, camH: 32,
@@ -43,19 +46,28 @@ const LEVELS = [
   { id: 'shibam', name: 'شبام حضرموت', on: true, file: 'shibam.json', osm: 'osm/shibam.json', at: [-27, -11], hs: .25, tree: 'palm', clearR: 110, treeN: 160, treeLow: 6, grove: true, flatR: 125, road: 210, cp: .35, inner: 16, innerR: 56, roofs: 9, rect: [96, 66], pal: 'shibam', fog: 0xd9bc96,
     title: 'طهّر شبام', done: 'تم تطهير شبام', go: 'تقدّم نحو بوابة السور', load: 'تضاريس وادي حضرموت', camR: 150, camH: 80,
     sub: 'شبام حضرموت: مدينة الأبراج الطينية داخل سورها في وادي حضرموت. القناصة فوق الأسطح العالية، فاستخدم القناص 12.7 والإسناد الجوي.' },
-  { id: 'marib', name: 'مأرب', on: true, file: 'marib.json', osm: 'osm/marib.json', hs: .14, dunes: 4, mound: 0, street: 150, chase: 2, median: 'palm', tree: 'acacia', treeN: 45, clearR: 60, flatR: 62, road: 230, cp: .4, inner: 10, innerR: 48, roofs: 5, sites: true, pal: 'marib', fog: 0xe3c491, extraTrucks: 3,
+  { id: 'marib', name: 'مأرب', on: true, file: 'marib.json', osm: 'osm/marib.json', hs: .14, dunes: 4, mound: 0, street: 150, chase: 2, median: 'palm', tree: 'acacia', treeN: 45, clearR: 60, flatR: 62, road: 230, cp: .4, inner: 10, innerR: 48, roofs: 5, sites: true, pal: 'marib', fog: 0xe3c491, extraTrucks: 3, foe: 'smug', convoy: true,
     title: 'طهّر مأرب', done: 'تم تطهير مأرب', go: 'تقدّم في الشارع نحو ميدان العلم', load: 'تضاريس مأرب', camR: 140, camH: 55,
     sub: 'مأرب: مدينة حديثة بشوارعها المزروعة بالنخيل وميدان العلم، وحولها المزارع وعرش بلقيس ومحرم بلقيس. سيارات رشاشات تطاردك في الشارع؛ استخدم الكونكورس الحراري ضدها.' },
   { id: 'socotra', name: 'سقطرى', on: true, file: 'socotra.json', osm: 'osm/socotra.json', hs: .2, sea: true, coast: 150, tree: 'dragon', treeN: 1300, forest: true, fogFar: 900, clearR: 40, flatR: 72, road: 180, cp: .4, inner: 11, innerR: 52, roofs: 4, pal: 'socotra', fog: 0xcfe2ea,
     title: 'طهّر سقطرى', done: 'تم تطهير سقطرى', go: 'تقدّم نحو القرية الساحلية', load: 'تضاريس سقطرى', camR: 140, camH: 55,
     sub: 'سقطرى: جزيرة أشجار دم الأخوين تحت جبال حجهر. المهربون على الساحل وقواربهم في البحر، طهّر القرية الساحلية والمرتفعات.' },
-  { id: 'hazm', name: 'الجوف – الحزم', on: true, file: 'hazm.json', osm: 'osm/hazm.json', hs: .3, tree: 'acacia', treeN: 70, clearR: 70, flatR: 92, road: 250, cp: .25, inner: 14, innerR: 66, roofs: 6, extraTrucks: 2, chase: 2, street: 160, pal: 'jawf', fog: 0xe0caa0,
+  { id: 'hazm', name: 'الجوف – الحزم', on: true, file: 'hazm.json', osm: 'osm/hazm.json', hs: .3, tree: 'acacia', treeN: 70, clearR: 70, flatR: 92, road: 250, cp: .25, inner: 14, innerR: 66, roofs: 6, extraTrucks: 2, chase: 2, street: 160, pal: 'jawf', fog: 0xe0caa0, foe: 'smug', convoy: true,
     title: 'طهّر الحزم', done: 'تم تطهير الحزم', go: 'تقدّم في شارع السوق نحو مركز المدينة', load: 'تضاريس الجوف', camR: 160, camH: 60,
     sub: 'الجوف – الحزم: مدينة صحراوية على طريق مأرب. شارع سوق طويل بالمحلات والسيارات، وسيارات رشاشات تطاردك فيه. احذر القناصة فوق المحلات.' },
-  { id: 'anan', name: 'برط العنان', on: true, zamil: 'voice/anan_shila.mp3', zamilName: 'شيلة برط العنان', file: 'anan.json', hs: .12, tree: 'acacia', treeN: 90, clearR: 60, flatR: 74, road: 210, cp: .35, inner: 12, innerR: 52, roofs: 6, street: 90, pal: 'anan', fog: 0xd6c6aa,
+  { id: 'anan', name: 'برط العنان', on: true, zamil: 'voice/anan_shila.mp3', zamilName: 'شيلة برط العنان', file: 'anan.json', hs: .12, tree: 'acacia', treeN: 90, clearR: 60, flatR: 74, road: 210, cp: .35, inner: 12, innerR: 52, roofs: 6, street: 90, pal: 'anan', fog: 0xd6c6aa, foe: 'bandit', ambush: true,
     title: 'طهّر العنان', done: 'تم تطهير العنان', go: 'تقدّم نحو بيوت الطين البرجية', load: 'تضاريس جبال برط', camR: 150, camH: 70,
     sub: 'برط العنان: مدينة الطين القديمة ببيوتها البرجية في جبال برط شمال الجوف. اشتباكات في شارع السوق، ثم بين أبراج الطين.' },
-  { id: 'ghula', name: 'غولة عجيب', on: true, file: 'ghula.json', osm: 'osm/ghula.json', hs: .2, terr: true, tree: 'acacia', treeN: 90, clearR: 60, flatR: 70, road: 200, cp: .4, inner: 26, innerR: 58, roofs: 12, street: 80, chase: 2, extraTrucks: 3, tough: 1.4, fog: 0xcfc6b4,
+  { id: 'amran', name: 'عمران', on: true, file: 'amran.json', osm: 'osm/amran.json', at: [0, 0], hs: .2, tree: 'acacia', treeN: 70, clearR: 60, flatR: 84, road: 200, cp: .35, inner: 16, innerR: 62, roofs: 8, street: 110, chase: 1, extraTrucks: 1, fog: 0xd2c8b4, foe: 'ghuzat',
+    title: 'طهّر عمران', done: 'تم تطهير عمران', go: 'تقدّم نحو المدينة القديمة', load: 'تضاريس عمران', camR: 150, camH: 60,
+    sub: 'عمران: مدينة البيوت الحجرية السوداء في القاع الواسع بين الجبال شمال صنعاء. الغزاة متحصّنون خلف دشم الـ HESCO وفي الأطقم حول المدينة القديمة. طهّرها بيتاً بيتاً.' },
+  { id: 'saada', name: 'صعدة', on: true, file: 'saada.json', osm: 'osm/saada.json', at: [0, 0], hs: .22, terr: true, tree: 'acacia', treeN: 60, clearR: 60, flatR: 86, road: 200, cp: .4, inner: 18, innerR: 64, roofs: 10, street: 90, chase: 1, extraTrucks: 1, tough: 1.2, fog: 0xd8c7a8, foe: 'ghuzat',
+    title: 'طهّر صعدة', done: 'تم تطهير صعدة', go: 'تقدّم عبر الشِّعاب نحو المدينة القديمة', load: 'تضاريس صعدة', camR: 150, camH: 64,
+    sub: 'صعدة: بيوت الطين المبنية بالزّبور طبقة فوق طبقة، وجبال وعرة تحيط بالمدينة. الغزاة في مواقع مشرفة على الشِّعاب والطرق؛ اصعد إليهم وطهّر المرتفعات قبل دخول المدينة.' },
+  { id: 'hodeidah', name: 'الحديدة', on: true, file: 'hodeidah.json', osm: 'osm/hodeidah.json', at: [0, 0], hs: .45, sea: true, coast: 170, tree: 'palm', clearR: 26, treeN: 140, treeLow: 16, flatR: 90, road: 200, cp: .35, inner: 14, innerR: 66, roofs: 7, street: 120, chase: 2, extraTrucks: 2, fog: 0xdcd6c6, foe: 'smug', convoy: true, port: true,
+    title: 'اعترض قافلة التهريب في الحديدة', done: 'تم اعتراض القافلة وتطهير الحديدة', go: 'تقدّم نحو الميناء قبل أن تهرب القافلة', load: 'ساحل تهامة', camR: 160, camH: 60,
+    sub: 'الحديدة على البحر الأحمر: نخيل وشاطئ رملي وطريق ساحلي وميناء. المهرّبون يحمّلون قافلة شاحنات وأطقم عند الميناء؛ اعترضها ودمّرها قبل أن تهرب، ثم طهّر المدينة.' },
+  { id: 'ghula', name: 'غولة عجيب', on: true, file: 'ghula.json', osm: 'osm/ghula.json', hs: .2, terr: true, tree: 'acacia', treeN: 90, clearR: 60, flatR: 70, road: 200, cp: .4, inner: 26, innerR: 58, roofs: 12, street: 80, chase: 2, extraTrucks: 3, tough: 1.4, fog: 0xcfc6b4, foe: 'bandit', ambush: true,
     title: 'طهّر غولة عجيب', done: 'تم تطهير غولة عجيب', go: 'تقدّم بين المزارع نحو القرية', load: 'تضاريس غولة عجيب', camR: 150, camH: 60,
     sub: 'غولة عجيب: قرى حجرية وسط المزارع والصوب الزراعية تحت الجبل، ونقيل الغولة يتلوّى صاعداً الجرف. أشدّ المراحل مقاومة: رجال كثيرون وقنّاصة فوق البيوت وسيارات رشاشات. طارد المهربين والغزاة بين البيوت والمزارع.' },
 ];
@@ -257,4 +269,4 @@ function mergeByMaterial(root, skip = [], flat = false) {
   return root;
 }
 
-export { SET, saveSet, mergeByMaterial, lowPoly, later, $, isTouch, rnd, clamp, lerp, PI, WEAPONS, SIDE, sideOn, VW, VH, TX, TY, LEVELS, LV, HEAVY, loadout, canvas, renderer, scene, FOGC, camera, sunDir, hemi, sun, rt, postCam, postScene, postMat, flash, skyTex, sky, canvasTex, canvasTexHi, groundTex, groundNor };
+export { FOES, SET, saveSet, mergeByMaterial, lowPoly, later, $, isTouch, rnd, clamp, lerp, PI, WEAPONS, SIDE, sideOn, VW, VH, TX, TY, LEVELS, LV, HEAVY, loadout, canvas, renderer, scene, FOGC, camera, sunDir, hemi, sun, rt, postCam, postScene, postMat, flash, skyTex, sky, canvasTex, canvasTexHi, groundTex, groundNor };

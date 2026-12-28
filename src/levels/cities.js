@@ -449,6 +449,9 @@ function buildVillage() {
   if (LV.id === 'hazm') later.buildHazm();
   if (LV.id === 'anan') later.buildAnan();
   if (LV.id === 'ghula') later.buildGhula();
+  if (LV.id === 'amran') later.buildAmran();
+  if (LV.id === 'saada') later.buildSaada();
+  if (LV.id === 'hodeidah') later.buildHodeidah();
   later.buildStreet();
   if (LV.id === 'haraz') later.buildHaraz();
   // low stone walls + sandbags
@@ -564,7 +567,10 @@ function buildTaiz() {
   // houses climbing the lower slopes of Jabal Sabir and the hills around
   const CC = later.jawfStyles().color;
   const real = realHouses(() => { const k = Math.random(); return k < .55 ? CC[(Math.random() * CC.length) | 0] : k < .75 ? 3 : k < .9 ? 4 : 0; },
-    { r0: R + 12, R: 260, max: 170, gap: 2.5, slope: .75, floors: () => 2 + (Math.random() * 4 | 0), skip: (x, z) => Math.hypot(x - castle.x, z - castle.z) < 32 });
+    { r0: R + 12, R: 330, max: 230, gap: 2.5, slope: .75, floors: () => 2 + (Math.random() * 4 | 0), skip: (x, z) => Math.hypot(x - castle.x, z - castle.z) < 32 });
+  // villages of brown stone clinging to the slopes of Jabal Sabir, with their field terraces, and the city's real streets
+  if (real) { realHouses(() => Math.random() < .6 ? 0 : CC[(Math.random() * CC.length) | 0], { r0: 330, R: 430, max: 60, gap: 2, slope: 1.2, floors: () => 2 + (Math.random() * 3 | 0) }); }
+  osmStreets(330);
   for (let i = 0, n = 0; i < 5000 && n < (real ? 0 : 150); i++) {
     const a = rnd(0, PI * 2), r = rnd(R + 12, 260), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
     if (Math.abs(x) > PLAY - 12 || Math.abs(z) > PLAY - 12 || segDist(x, z, roadA, roadB)[0] < 12 || Math.hypot(x - castle.x, z - castle.z) < 32) continue;
@@ -673,7 +679,7 @@ function osmClear(x, z) { // distance from (x,z) to the edge of the nearest real
   }
   return best;
 }
-function osmStreets(maxR) { // cobbled ribbons along the real streets, draped over the ground
+function osmStreets(maxR, asphalt) { // cobbled (or asphalt) ribbons along the real streets, draped over the ground
   const P = [], N = [], U = [], cx = village.x, cz = village.z;
   for (const [ax, az, bx, bz, h] of osmSegments()) {
     if (Math.hypot(ax - cx, az - cz) > maxR && Math.hypot(bx - cx, bz - cz) > maxR) continue;
@@ -688,7 +694,7 @@ function osmStreets(maxR) { // cobbled ribbons along the real streets, draped ov
   if (!P.length) return;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: later.paveYellow, color: 0xb2a38c, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: later.paveYellow, color: asphalt ? 0x7a7672 : 0xb2a38c, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
   m.receiveShadow = true; m.userData.dyn = true; scene.add(m);
 }
 function buildSanaa() {

@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { LV, PI, canvasTex, canvasTexHi, rnd, scene, later } from '../core.js';
 import { relief, stoneFill } from './houses.js';
-import { PLAY, addSolid, box, hAt, houses, roadA, roadB, segDist, village } from './terrain.js';
-import { arcadeTex, buildHouse, facadeTex, fmat, hex, plasterFill, regionStyles, tent, whiteMosque, realHouses } from './cities.js';
+import { PLAY, addSolid, box, hAt, houses, roadA, roadB, segDist, village, seaY } from './terrain.js';
+import { arcadeTex, buildHouse, facadeTex, fmat, hex, plasterFill, regionStyles, tent, whiteMosque, realHouses, osmStreets, seaBoats, makeBoat } from './cities.js';
 import { mat, spawnNpc } from '../characters.js';
 import { spawnTruck } from '../vehicles/trucks.js';
 import { asphaltTex, inStreet, spawnCar, street, streetPt } from './streets.js';
@@ -264,6 +264,109 @@ function buildAnan() {
   const u = new THREE.Vector2(roadA.x - cx, roadA.y - cz).normalize(), pp = new THREE.Vector2(-u.y, u.x);
   whiteMosque(cx - pp.x * 20 - u.x * 8, cz - pp.y * 20 - u.y * 8, 13, 10, [[0, 0, 3]], true);
 }
+
+// ---- Amran: black basalt houses with white gypsum window frames, packed around the old town on the wide plain ----
+function buildAmran() {
+  const H = harazStyles(), cx = village.x, cz = village.z;
+  // few styles on purpose: every style is its own set of materials, and so its own draw calls
+  const pick = r => r < 55 ? (Math.random() < .75 ? 1 : H[(Math.random() * 2) | 0]) : (Math.random() < .55 ? 1 : 0);
+  const real = realHouses(pick, { R: LV.flatR + 110, max: 170, gap: 1.6, floors: r => r < 55 ? 3 + (Math.random() * 3 | 0) : 1 + (Math.random() * 3 | 0) });
+  for (let i = 0, n = 0; i < 2000 && n < (real > 40 ? 0 : 50); i++) {
+    const a = rnd(0, PI * 2), r = rnd(8, LV.flatR - 6), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, w = rnd(6.5, 9), d = rnd(6.5, 9);
+    if (segDist(x, z, roadA, roadB)[0] < 8 + Math.max(w, d) / 2 || inStreet(x, z, 3) || houses.some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 1.6 && Math.abs(o.z - z) < (o.d + d) / 2 + 1.6)) continue;
+    buildHouse(x, z, w, d, 3 + (Math.random() * 3 | 0), pick(r)); n++;
+  }
+  osmStreets(LV.flatR + 110, true);
+  const u = new THREE.Vector2(roadA.x - cx, roadA.y - cz).normalize(), pp = new THREE.Vector2(-u.y, u.x);
+  whiteMosque(cx + pp.x * 22 - u.x * 6, cz + pp.y * 22 - u.y * 6, 15, 12, [[0, 0, 3.2]], true);
+}
+// ---- Sa'dah: tall houses of puddled mud (zabur), course on course, inside the old mud wall; rough mountains around ----
+function buildSaada() {
+  const S = jawfStyles(), cx = village.x, cz = village.z;
+  const pick = r => r < 70 || Math.random() < .7 ? S.zabur : S.jawf[0];
+  const real = realHouses(pick, { R: LV.flatR + 100, max: 160, gap: 1.4, slope: 1, floors: r => r < 60 ? 3 + (Math.random() * 3 | 0) : 2 + (Math.random() * 2 | 0) });
+  for (let i = 0, n = 0; i < 2000 && n < (real > 40 ? 0 : 40); i++) {
+    const a = rnd(0, PI * 2), r = rnd(8, LV.flatR - 6), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, w = rnd(6, 8.5), d = rnd(6, 8.5);
+    if (segDist(x, z, roadA, roadB)[0] < 8 + Math.max(w, d) / 2 || inStreet(x, z, 3) || houses.some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 1.5 && Math.abs(o.z - z) < (o.d + d) / 2 + 1.5)) continue;
+    buildHouse(x, z, w, d, 3 + (Math.random() * 4 | 0), S.zabur); n++;
+  }
+  // the old town wall: mud courses with round towers, open where the road runs in
+  const wm = S.zabur.g, R = LV.innerR + 6, tw = mat(0x94704c);
+  for (let a = 0; a < PI * 2; a += 6 / R) {
+    const x = cx + Math.cos(a) * R, z = cz + Math.sin(a) * R;
+    if (segDist(x, z, roadA, roadB)[0] < 9 || houses.some(o => Math.abs(o.x - x) < o.w / 2 + 1 && Math.abs(o.z - z) < o.d / 2 + 1) || inStreet(x, z, 2)) continue;
+    const y = hAt(x, z), m = box(6.4, 5, 1.4, wm, x, y + 2, z); m.rotation.y = -a + PI / 2; addSolid(x, z, 1.6, 1.6, y - 1, y + 4.6);
+    if (Math.random() < .14) { const t = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.5, 7.5, 10), tw); t.position.set(x, y + 3.2, z); scene.add(t); addSolid(x, z, 2.2, 2.2, y - 1, y + 7); }
+  }
+  osmStreets(LV.flatR + 60);
+  const u = new THREE.Vector2(roadA.x - cx, roadA.y - cz).normalize(), pp = new THREE.Vector2(-u.y, u.x);
+  whiteMosque(cx - pp.x * 18 + u.x * 4, cz - pp.y * 18 + u.y * 4, 15, 12, [[-3, 0, 3], [3, 0, 3], [0, 0, 3.6]], true); // the Hadi mosque's domes
+}
+// ---- Al-Hudaydah: white Tihama houses with wooden roshan balconies, palms along the corniche, and the port on the Red Sea ----
+let port = null;
+function buildHodeidah() {
+  const A = regionStyles().aden, S = jawfStyles(), cx = village.x, cz = village.z;
+  const pick = () => Math.random() < .6 ? A[(Math.random() * Math.min(3, A.length)) | 0] : S.color[(Math.random() * Math.min(2, S.color.length)) | 0];
+  const real = realHouses(pick, { R: LV.flatR + 110, max: 170, gap: 1.8, floors: () => 1 + (Math.random() * 3 | 0) + (Math.random() < .15 ? 2 : 0) });
+  for (let i = 0, n = 0; i < 2000 && n < (real > 40 ? 0 : 50); i++) {
+    const a = rnd(0, PI * 2), r = rnd(8, LV.flatR - 6), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, w = rnd(7, 11), d = rnd(7, 11);
+    if (hAt(x, z) < seaY + 1.2 || segDist(x, z, roadA, roadB)[0] < 9 + Math.max(w, d) / 2 || inStreet(x, z, 3) || houses.some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 2 && Math.abs(o.z - z) < (o.d + d) / 2 + 2)) continue;
+    buildHouse(x, z, w, d, 1 + (Math.random() * 3 | 0), pick()); n++;
+  }
+  osmStreets(LV.flatR + 110, true);
+  // the shore nearest the town: the port is built there
+  let best = null;
+  for (let k = 0; k < 48; k++) {
+    const a = k / 48 * PI * 2;
+    for (let r = 30; r < 280; r += 4) { const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (Math.abs(x) > PLAY - 30 || Math.abs(z) > PLAY - 30) break; if (hAt(x, z) < seaY - .5) { if (!best || r < best.r) best = { a, r, x, z }; break; } }
+  }
+  if (best) {
+    const a = best.a, ux = Math.cos(a), uz = Math.sin(a), vx = -uz, vz = ux, qx = cx + ux * (best.r - 6), qz = cz + uz * (best.r - 6), qy = Math.max(seaY + 1.4, hAt(qx, qz));
+    const conc = mat(0xb9b5aa), yard = mat(0x8e8a82), yaw = Math.atan2(ux, uz);
+    // quay: a long concrete apron running along the shore, a pier reaching out to sea
+    const quay = box(90, 1.6, 22, conc, qx, qy - .6, qz); quay.rotation.y = yaw + PI / 2;
+    const pier = box(10, 1.6, 60, conc, qx + ux * 36, qy - .6, qz + uz * 36); pier.rotation.y = yaw;
+    for (const s of [-1, 1]) { const b = box(.5, .6, 60, mat(0xd9b21f), qx + ux * 36 + vx * s * 4.7, qy + .5, qz + uz * 36 + vz * s * 4.7); b.rotation.y = yaw; } // yellow kerbs
+    // container stacks in the yard behind the quay
+    const CC = [0x2b5d8a, 0xb23b2c, 0x2f7a4a, 0xc9822a, 0xe2ddd2, 0x6b4a8a].map(c => mat(c));
+    for (let row = 0; row < 4; row++) for (let col = 0; col < 7; col++) {
+      const lx = -30 + col * 9, lz = -14 - row * 5, x = qx + vx * lx + ux * lz, z = qz + vz * lx + uz * lz, y = Math.max(seaY + 1.4, hAt(x, z));
+      if (hAt(x, z) < seaY + .4 || houses.some(o => Math.hypot(o.x - x, o.z - z) < 9)) continue;
+      box(8.5, .2, 4.4, yard, x, y + .05, z).rotation.y = yaw + PI / 2;
+      const h = 1 + (Math.random() * 3 | 0);
+      for (let k = 0; k < h; k++) { const c = box(6.1, 2.55, 2.45, CC[(Math.random() * CC.length) | 0], x, y + 1.3 + k * 2.6, z); c.rotation.y = yaw + PI / 2 + rnd(-.03, .03); }
+      addSolid(x, z, 3.2, 3.2, y - 1, y + h * 2.6);
+    }
+    // ship-to-shore gantry cranes on the quay edge
+    const steel = mat(0xd8a21c), dark = mat(0x3a3a38);
+    for (const lx of [-28, 0, 28]) {
+      const x = qx + vx * lx + ux * 6, z = qz + vz * lx + uz * 6, g = new THREE.Group(); g.position.set(x, qy, z); g.rotation.y = yaw; scene.add(g);
+      for (const [sx, sz] of [[-4, -5], [4, -5], [-4, 5], [4, 5]]) box(.8, 24, .8, steel, sx, 12, sz, g);
+      box(9, 1.2, 1, steel, 0, 23, -5, g); box(9, 1.2, 1, steel, 0, 23, 5, g);
+      box(1.6, 1.6, 44, steel, 0, 25, 8, g);                   // the boom out over the water
+      box(3.4, 2.4, 3.4, dark, 0, 23.4, 2, g);                 // trolley house
+      box(.08, 14, .08, dark, 0, 17, 16, g); box(3, .4, 2.4, dark, 0, 10, 16, g); // hoist and spreader
+      addSolid(x, z, 5, 6, qy - 1, qy + 26);
+    }
+    // warehouses
+    for (const lx of [-40, 40]) {
+      const x = qx + vx * lx - ux * 26, z = qz + vz * lx - uz * 26; if (hAt(x, z) < seaY + .5) continue;
+      const y = hAt(x, z), w = box(26, 8, 14, mat(0xcfc8b8), x, y + 3.8, z); w.rotation.y = yaw + PI / 2; box(26.4, .5, 14.4, mat(0x7c8a90), x, y + 8, z).rotation.y = yaw + PI / 2;
+      addSolid(x, z, 8, 8, y - 1, y + 8);
+    }
+    // a freighter alongside the pier, dhows in the harbour
+    makeBoat(qx + ux * 40 + vx * 16, qz + uz * 40 + vz * 16, yaw, 2.6);
+    port = { x: qx, z: qz, ux, uz, vx, vz, y: qy };
+  }
+  seaBoats(6);
+  // palms along the corniche
+  for (let i = 0, n = 0; i < 900 && n < 40; i++) {
+    const a = rnd(0, PI * 2), r = rnd(40, 240), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, y = hAt(x, z);
+    if (y < seaY + .8 || y > seaY + 3.5 || houses.some(o => Math.hypot(o.x - x, o.z - z) < 7) || inStreet(x, z, 2)) continue;
+    palm(x, z, rnd(6, 10)); n++;
+  }
+  whiteMosque(cx + rnd(-20, 20), cz + rnd(-20, 20), 16, 12, [[0, 0, 3.4]], true);
+}
 // street fighters: on the sidewalks, on parked cars and on shop roofs
 function spawnStreet() {
   for (const c of street.cars) c.t = spawnCar(c);
@@ -281,13 +384,19 @@ function spawnStreet() {
 }
 
 
-export { palmTrunk, palmLeaf, palm, fieldTex, fieldMats, fieldPatch, paveYellow, pavedDisc, wavers, flagPole, updateWavers, layPath, buildGhula, jawfStyles, buildHazm, harazStyles, buildHaraz, buildAnan, spawnStreet };
+export { buildAmran, buildSaada, buildHodeidah, port, palmTrunk, palmLeaf, palm, fieldTex, fieldMats, fieldPatch, paveYellow, pavedDisc, wavers, flagPole, updateWavers, layPath, buildGhula, jawfStyles, buildHazm, harazStyles, buildHaraz, buildAnan, spawnStreet };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   buildAnan: { get: () => buildAnan, enumerable: true },
   buildGhula: { get: () => buildGhula, enumerable: true },
   buildHaraz: { get: () => buildHaraz, enumerable: true },
   buildHazm: { get: () => buildHazm, enumerable: true },
+  buildAmran: { get: () => buildAmran, enumerable: true },
+  paveDark: { get: () => asphaltTex, enumerable: true },
+  harazStyles: { get: () => harazStyles, enumerable: true },
+  buildSaada: { get: () => buildSaada, enumerable: true },
+  buildHodeidah: { get: () => buildHodeidah, enumerable: true },
+  port: { get: () => port, enumerable: true },
   fieldPatch: { get: () => fieldPatch, enumerable: true },
   flagPole: { get: () => flagPole, enumerable: true },
   jawfStyles: { get: () => jawfStyles, enumerable: true },

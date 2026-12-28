@@ -168,6 +168,15 @@ function buildViewModel(kind) {
   } else if (kind === 'kon') { // Konkurs launch tube with the thermal sight block
     C(.075, 1.1, new THREE.MeshStandardMaterial({ color: 0x4a5236, roughness: .7 }), 0, .02, -.25);
     B(.1, .12, .2, dk, -.11, .06, -.05); C(.035, .12, dk, -.11, .07, .1); B(.05, .14, .06, dk, 0, -.12, .02); B(.04, .16, .04, dk, .06, -.18, -.35); mz = -.82;
+  } else if (kind === 'sam') { // Strela-style launch tube: olive tube, the seeker's glass dome, the gripstock, the battery and the open sight
+    const ol = new THREE.MeshStandardMaterial({ color: 0x4f5a3c, roughness: .7 }), glass = new THREE.MeshStandardMaterial({ color: 0x1c2a33, roughness: .15, metalness: .6 });
+    C(.055, 1.45, ol, 0, .02, -.32);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(.05, 12, 8, 0, PI * 2, 0, PI / 2), glass); dome.rotation.x = -PI / 2; dome.position.set(0, .02, -1.05); g.add(dome);
+    C(.065, .08, dk, 0, .02, -1.0); C(.062, .06, dk, 0, .02, .38);              // front and rear caps
+    B(.05, .16, .07, dk, 0, -.1, .0).rotation.x = .25;                           // gripstock
+    C(.03, .16, dk, .0, -.16, .12).rotation.x = 0;                               // battery / coolant unit
+    B(.012, .07, .012, dk, -.07, .1, -.55); B(.05, .05, .006, dk, -.07, .12, -.05); // open sight post and ring
+    mz = -1.08;
   } else if (kind === 'pst') { // Glock-style sidearm, polymer frame, both hands on the grip; the sight line sits at y = .047
     const poly = new THREE.MeshStandardMaterial({ color: 0x23231f, roughness: .8 }), slide = new THREE.MeshStandardMaterial({ color: 0x2c2d2e, roughness: .4, metalness: .7 });
     B(.03, .032, .19, slide, 0, .024, -.08);                 // slide

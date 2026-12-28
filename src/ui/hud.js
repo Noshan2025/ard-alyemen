@@ -64,7 +64,7 @@ function updateHud(dt) {
   else if (player.vehicle) { $('am').innerHTML = '∞'; $('heat').firstElementChild.style.width = clamp(player.vehicle.heat, 0, 1) * 100 + '%'; }
   else $('am').innerHTML = player.reloading > 0 ? '<small>تلقيم…</small>' : `${w.mag}<small> / ∞</small>`;
   const left = npcs.filter(n => n.team === 'enemy' && n.alive).length;
-  $('cnt').textContent = `الأعداء المتبقون: ${left} من ${enemyTotal}`;
+  $('cnt').textContent = `الأعداء المتبقون: ${left} من ${enemyTotal}` + later.missionLine();
   $('sq').innerHTML = npcs.filter(n => n.team === 'ally').map(n => `${n.name}: ${n.downed ? '<b style="color:#ffd23f">مُصاب</b>' : Math.max(0, n.hp | 0)}`).join('<br>');
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) $('msg').textContent = ''; }
   if (subT > 0) { __set_subT(subT - (dt)); if (subT <= 0) $('vsub').textContent = ''; }

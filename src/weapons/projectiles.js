@@ -21,7 +21,8 @@ function fireRocket(p, d, byPlayer, speed, dmg = 280, radius = 7) {
 let lockTgt = null, lockT = 0;
 function updateLock(dt) {
   const def = curW().def, el = $('lock');
-  if (!def.guided || player.vehicle || !player.alive || !player.ads) { lockTgt = null; lockT = 0; el.classList.add('hide'); canvas.style.filter = ''; return; }
+  if (!def.guided || player.vehicle || !player.alive || !player.ads) { lockTgt = null; lockT = 0; el.classList.add('hide'); canvas.style.filter = ''; later.samLock(dt); return; }
+  if (def.air) { lockTgt = null; lockT = 0; canvas.style.filter = ''; return later.samLock(dt); } // the anti-aircraft seeker has its own lock
   canvas.style.filter = player.adsK > .8 ? 'grayscale(1) contrast(1.5) brightness(1.15)' : '';
   const o = camera.position, d = camDir(_d); let best = null, bs = .1;
   const test = (p, w, obj) => { _b.copy(p).sub(o); const L = _b.length(); if (L > 700 || L < 15) return; const ang = Math.acos(clamp(_b.dot(d) / L, -1, 1)) * w; if (ang < bs && los(_a.copy(o), _c.copy(p))) { bs = ang; best = obj; } };

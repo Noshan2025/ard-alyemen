@@ -1,6 +1,6 @@
 // src/weapons/combat.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { $, HEAVY, PI, camera, clamp, flash, rnd, later, SET } from '../core.js';
+import { $, HEAVY, PI, camera, clamp, flash, rnd, later, SET, FOES, LV } from '../core.js';
 import { hAt } from '../levels/terrain.js';
 import { heatTree } from '../levels/cities.js';
 import { _v, castRay } from './rays.js';
@@ -23,7 +23,7 @@ function hurtNpc(n, dmg, byPlayer, head, from) {
     n.alive = false; n.deadT = 0;
     if (n.team === 'enemy' && !n.truck) { const r = Math.random(); if (r < .3) addPickup(Math.random() < .55 ? 'med' : 'gren', n.pos.x + .8, n.pos.z, n.roof ? n.pos.y : undefined); }
     if (byPlayer) { player.kills++; later.feed((head ? 'طلقة رأس: ' : 'قتلت ') + n.name); }
-    if (n.boss) { later.feed('سقط قائد الغزاة!'); later.say('سقط القائد! الله أكبر'); }
+    if (n.boss) { later.feed('سقط ' + FOES[LV.foe || 'ghuzat'].boss + '!'); later.say('سقط القائد! الله أكبر'); }
     if (n.truck) { const t = n.truck; t.gunner = null; n.truck = null; if (!t.wrecked) { t.team = 'free'; later.feed('سيارة رشاش صارت فاضية، استولِ عليها!'); } n.pos.x += 1.5; n.pos.y = hAt(n.pos.x, n.pos.z); }
     later.checkWin();
   }
@@ -126,7 +126,9 @@ function playerFire() {
   const now = performance.now() / 1000;
   if (now - player.lastShot > 14 && player.voiceCd <= 0 && npcs.some(n => n.team === 'enemy' && n.alive && n.pos.distanceTo(player.pos) < 160)) { speak('attack'); squadReady(); player.voiceCd = 8; }
   player.lastShot = now;
-  if (def.guided) {
+  if (def.air) {
+    later.samFire(o.clone().addScaledVector(base, .9), base.clone());
+  } else if (def.guided) {
     const p = later.fireRocket(o.clone().addScaledVector(base, .8), base.clone(), true, 62, def.dmg, 8);
     p.guided = true; p.tgt = later.lockT > .6 ? later.lockTgt : null; p.grav = 0; p.life = 14;
     if (p.tgt) later.feed('الصاروخ مقفل على الهدف الحراري');
@@ -143,6 +145,7 @@ function playerFire() {
       if (tr && p === 0) { pts[0] = mzw.clone(); arcTracer(pts, (BAL[def.kind] || BAL.ak)[0] * .6, def.kind === 'amr' ? .09 : .05); }
       else if (p < 2) tracer(mzw, hp, .02);
       if (shootDrones(o, d, Math.min(h.t, def.range), true)) { anyHit = true; continue; }
+      if (later.shootAir(o, d, Math.min(h.t, def.range), def.dmg)) { anyHit = true; continue; }
       if (h.kind === 'npc') { hurtNpc(h.obj, def.dmg * (h.head ? 2.6 : 1) * (h.obj.kind === 'merc' && !h.head ? .9 : 1), true, h.head, player.pos); blood(hp); anyHit = true; }
       else if (h.kind === 'truck') { hurtTruck(h.obj, def.truck || def.dmg * (def.kind === 'pkm' ? .45 : .3), true); puff(hp, { color: 0xffe0a0, size: .3, life: .08, add: true }); }
       else if (h.kind === 'tree') { heatTree(h.obj, def.dmg); puff(hp, { color: 0x5c6a32, size: .4, life: .4, grow: 1.5, op: .9, vel: new THREE.Vector3(0, -1, 0) }); }
@@ -160,7 +163,7 @@ function playerFire() {
   alertNear(player.pos, 80);
 }
 let recoil = 0, flashT = 0;
-const KICK = { pst: [.055, .018, .16], ak: [.036, .013, .3], m4: [.028, .009, .24], pkm: [.032, .011, .34], sg: [.09, .03, .5], sn: [.1, .032, .55], amr: [.17, .06, .9] };
+const KICK = { sam: [.05, .02, .7], pst: [.055, .018, .16], ak: [.036, .013, .3], m4: [.028, .009, .24], pkm: [.032, .011, .34], sg: [.09, .03, .5], sn: [.1, .032, .55], amr: [.17, .06, .9] };
 // ---- ballistics: rounds fly at their muzzle speed and drop under gravity; sights are zeroed, so a round crosses the aim line at the zero range ----
 const GRAV = 9.8 * 1.5, BAL = { ak: [715, 100], m4: [910, 100], pkm: [825, 150], sg: [400, 30], sn: [830, 200], amr: [850, 300], heavy: [840, 150] };
 const _bp = new THREE.Vector3(), _bv = new THREE.Vector3(), _bd = new THREE.Vector3();
@@ -199,7 +202,7 @@ function heavyFire(t, byPlayer) {
   const o = byPlayer ? camera.position.clone() : mp.clone(), pts = [];
   const h = ballistic(o, d, 'heavy', HEAVY.range, byPlayer ? 'ally' : 'enemy', pts);
   const hp = h.p;
-  if (byPlayer) shootDrones(o, d, Math.min(h.t, HEAVY.range), true);
+  if (byPlayer) { shootDrones(o, d, Math.min(h.t, HEAVY.range), true); later.shootAir(o, d, Math.min(h.t, HEAVY.range), HEAVY.dmg * 2.2); }
   const zu = t.kind === 'zu';
   // glowing red tracer; the 23 mm leaves a thick burning streak and a second faint glow around it
   pts[0] = mp.clone(); arcTracer(pts, BAL.heavy[0] * .6, zu ? .14 : .08);
