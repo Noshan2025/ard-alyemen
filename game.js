@@ -79,22 +79,70 @@ const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 3000);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
-const sunDir = new THREE.Vector3(-0.62, 0.32, -0.72).normalize();
-scene.add(new THREE.HemisphereLight(0xffe4c4, 0x5b4733, 1.1));
+// sun placed where it sits in the Poly Haven sky photo (CC0), so shadows match the sky
+const sunDir = (() => { const el = (.793 - .5) * PI, az = (.607 - .5) * 2 * PI; return new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).normalize(); })();
+const hemi = new THREE.HemisphereLight(0xffe4c4, 0x5b4733, 1.1); scene.add(hemi);
+// real sky light: image-based lighting from an HDR photo of the sky (reflections and soft fill on every model)
+import('./lib/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().setDataType(THREE.FloatType).load('models/env/sky.hdr', t => {
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  { // a "pure sky" photo is black below the horizon: fill that half with sunlit sand, so metal and shaded sides pick up ground bounce
+    const { data, width: W, height: H } = t.image, c = 4;
+    let hr = 0, hg = 0, hb = 0; for (let x = 0; x < W; x++) { const k = ((H / 2 - 2) * W + x) * c; hr += data[k]; hg += data[k + 1]; hb += data[k + 2]; }
+    const L = (hr + hg + hb) / 3 / W, sr = L * .95, sg = L * .74, sb = L * .5;
+    for (let y = H / 2 - 4; y < H; y++) { const f = Math.min(1, (y - (H / 2 - 4)) / 8); for (let x = 0; x < W; x++) { const k = (y * W + x) * c; data[k] += (sr - data[k]) * f; data[k + 1] += (sg - data[k + 1]) * f; data[k + 2] += (sb - data[k + 2]) * f; } }
+    t.needsUpdate = true;
+  }
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose();
+  scene.environmentIntensity = .8; hemi.intensity = .75; hemi.groundColor.set(0xa8835a); // warm light bounced off the sand
+})).catch(() => {});
 const sun = new THREE.DirectionalLight(0xffc68a, 3.0);
 sun.castShadow = true;
 sun.shadow.mapSize.set(isTouch ? 1024 : 2048, isTouch ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 500 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
 scene.add(sun, sun.target);
+// ---- camera look: the scene is drawn into an HDR buffer, then graded like footage from a real camera ----
+// (light sharpening, slight lens colour fringe at the edges, filmic tone curve, warm desert grade, vignette, fine grain)
+const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: isTouch ? 0 : 4 });
+const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), postScene = new THREE.Scene();
+const postMat = new THREE.ShaderMaterial({
+  uniforms: { t: { value: rt.texture }, px: { value: new THREE.Vector2(1, 1) }, time: { value: 0 }, hurt: { value: 0 } },
+  vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader: `uniform sampler2D t;uniform vec2 px;uniform float time,hurt;varying vec2 vU;
+float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){
+  vec2 d=vU-.5;float r2=dot(d,d);
+  vec2 ca=d*r2*.0035;
+  vec3 c=vec3(texture2D(t,vU+ca).r,texture2D(t,vU).g,texture2D(t,vU-ca).b);
+  vec3 nb=texture2D(t,vU+vec2(px.x,0.)).rgb+texture2D(t,vU-vec2(px.x,0.)).rgb+texture2D(t,vU+vec2(0.,px.y)).rgb+texture2D(t,vU-vec2(0.,px.y)).rgb;
+  vec3 sh=clamp(c*4.-nb,-.25,.25)/(1.+c);c=max(c+sh*.12,0.);
+  gl_FragColor=vec4(c,1.);
+  #include <tonemapping_fragment>
+  vec3 g=gl_FragColor.rgb;
+  float l=dot(g,vec3(.299,.587,.114));
+  g=mix(vec3(l),g,.9);
+  g=(g-.5)*1.07+.5;
+  g*=vec3(1.03,1.0,.95);
+  g+=vec3(.012,.008,0.)*(1.-l);
+  g*=1.-smoothstep(.15,.8,r2*1.6)*.3;
+  g=mix(g,vec3(.55,0.,0.),hurt*smoothstep(.05,.5,r2*2.)*.6);
+  g+=(hash(vU*1000.+fract(time)*61.)-.5)*.016;
+  gl_FragColor=vec4(clamp(g,0.,1.),1.);
+  #include <colorspace_fragment>
+}`
+});
+postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
 const flash = new THREE.PointLight(0xffb060, 0, 18, 2);
 scene.add(flash);
 
-const sky = new THREE.Mesh(new THREE.SphereGeometry(2400, 32, 16), new THREE.ShaderMaterial({
+const skyTex = new THREE.TextureLoader().load('models/env/sky.jpg'); skyTex.colorSpace = THREE.SRGBColorSpace;
+skyTex.generateMipmaps = false; skyTex.minFilter = THREE.LinearFilter; skyTex.wrapS = THREE.RepeatWrapping; // no seam where the image wraps round
+const sky = new THREE.Mesh(new THREE.SphereGeometry(2400, 48, 24), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { top: { value: new THREE.Color(0x6f92bd) }, hor: { value: FOGC.clone() }, sun: { value: sunDir } },
+  uniforms: { top: { value: new THREE.Color(0x6f92bd) }, hor: { value: FOGC.clone() }, sun: { value: sunDir }, map: { value: skyTex } },
   vertexShader: 'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: 'uniform vec3 top,hor,sun;varying vec3 vP;void main(){float h=max(vP.y,0.);vec3 c=mix(hor,top,pow(h,.5));float s=max(dot(vP,normalize(sun)),0.);c+=vec3(1.,.78,.5)*pow(s,300.)*6.+vec3(1.,.6,.3)*pow(s,6.)*.35;gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
+  // photographed sky (upper half of an equirect image); it fades into the level's haze colour at the horizon
+  fragmentShader: 'uniform vec3 top,hor,sun;uniform sampler2D map;varying vec3 vP;void main(){vec3 d=normalize(vP);float h=max(d.y,0.);vec2 uv=vec2(atan(d.z,d.x)*.1591549+.5,asin(h)*.6366198);vec3 ph=texture2D(map,uv).rgb;ph=mix(ph,hor*1.05,.3);vec3 c=mix(hor,ph,smoothstep(.0,.35,h));float s=max(dot(d,normalize(sun)),0.);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
 }));
 sky.renderOrder = -1;
 scene.add(sky);
@@ -119,16 +167,10 @@ function canvasTexHi(w, h, draw, rep) {
     g.restore();
   }, rep);
 }
-const groundTex = canvasTex(256, 256, (g, w, h) => {
-  const im = g.createImageData(w, h);
-  for (let i = 0; i < w * h; i++) { const v = 200 + Math.random() * 55; im.data[i * 4] = v; im.data[i * 4 + 1] = v; im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
-  g.putImageData(im, 0, 0);
-  for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '90,70,50' : '255,245,230'},${rnd(.08, .22)})`; g.beginPath(); g.arc(rnd(0, w), rnd(0, h), rnd(1, 5), 0, 7); g.fill(); }
-  // pebbles with a lit top and a shadow, and fine cracks in the dry ground
-  for (let i = 0; i < 140; i++) { const x = rnd(0, w), y = rnd(0, h), r = rnd(.8, 2.6); g.fillStyle = 'rgba(40,30,20,.35)'; g.beginPath(); g.ellipse(x + .8, y + .8, r, r * .7, 0, 0, 7); g.fill(); g.fillStyle = `rgba(${rnd(150, 230) | 0},${rnd(140, 210) | 0},${rnd(120, 190) | 0},.8)`; g.beginPath(); g.ellipse(x, y, r, r * .7, 0, 0, 7); g.fill(); }
-  g.strokeStyle = 'rgba(60,45,30,.18)'; g.lineWidth = .7;
-  for (let i = 0; i < 18; i++) { let x = rnd(0, w), y = rnd(0, h); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += rnd(-9, 9); y += rnd(-9, 9); g.lineTo(x, y); } g.stroke(); }
-}, 260);
+// photographed gravelly sand (Poly Haven, CC0) in grey, tinted per level by the terrain's vertex colours
+const groundTex = new THREE.TextureLoader().load('models/env/ground.jpg'), groundNor = new THREE.TextureLoader().load('models/env/ground_n.jpg');
+groundTex.colorSpace = THREE.SRGBColorSpace;
+for (const t of [groundTex, groundNor]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(300, 300); t.anisotropy = isTouch ? 4 : 8; }
 // ---- Yemeni tower houses (Haraz / Sana'a style) ----
 const STY = [
   { st: [92, 74, 58], up: [124, 96, 70], mor: '#463526' },   // Haraz brown stone
@@ -376,7 +418,7 @@ function buildTerrain() {
     col.set([c.r, c.g, c.b], k * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: groundTex, roughness: .97 }));
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: groundTex, normalMap: groundNor, normalScale: new THREE.Vector2(.9, .9), roughness: .97 }));
   m.receiveShadow = true;
   scene.add(m);
   if (LV.sea) {
@@ -3073,6 +3115,19 @@ function startFlee(n) {
   n.fled = true; n.flee = rnd(7, 11); n.target = null;
   if (player.fleeCd <= 0 && n.pos.distanceTo(player.pos) < 130) { player.fleeCd = 22; setTimeout(() => { speak('flee'); }, 400); }
 }
+// ---- compass strip along the bottom edge (bearing: north = -Z on the real map) ----
+const CMP_PX = 4; // pixels per degree
+{ const S = $('cmpS'), N = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' }; let h = '';
+  for (let d = -360; d <= 720; d += 5) { const a = ((d % 360) + 360) % 360, x = (d + 360) * CMP_PX;
+    h += `<b class="${a % 15 === 0 ? 'L' : ''}" style="left:${x}px"></b>`;
+    if (N[a] !== undefined) h += `<span class="c" style="left:${x}px">${N[a]}</span>`; else if (a % 15 === 0) h += `<span style="left:${x}px">${a}</span>`; }
+  S.innerHTML = h; }
+let cmpLast = 1e9;
+function updateCompass() {
+  const deg = ((-camera.rotation.y * 180 / PI) % 360 + 360) % 360;
+  if (Math.abs(deg - cmpLast) < .2) return; cmpLast = deg;
+  const w = $('cmp').clientWidth; $('cmpS').style.transform = `translateX(${(w / 2 - (deg + 360) * CMP_PX).toFixed(1)}px)`;
+}
 function hurtPlayer(d) {
   duckZamil(); battleAmb(true);
   if (!player.alive) return;
@@ -3991,6 +4046,7 @@ function resize() {
   document.body.style.width = sd ? innerHeight + 'px' : ''; document.body.style.height = sd ? innerWidth + 'px' : '';
   const w = VW(), h = VH();
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  const pr = renderer.getPixelRatio(); rt.setSize(Math.round(w * pr), Math.round(h * pr)); postMat.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr));
 }
 addEventListener('resize', resize);
 let last = performance.now(), mmT = 0, menuT = 0;
@@ -4032,7 +4088,9 @@ function frame(now) {
   sun.target.position.set(fp.x, fp.y, fp.z);
   sun.position.copy(fp).addScaledVector(sunDir, 250);
   sky.position.copy(camera.position);
-  renderer.render(scene, camera);
+  if (state === 'play') updateCompass();
+  renderer.setRenderTarget(rt); renderer.render(scene, camera);
+  renderer.setRenderTarget(null); postMat.uniforms.time.value = now / 1000; renderer.render(postScene, postCam);
 }
 
 // ================= BOOT =================
