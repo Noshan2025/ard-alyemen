@@ -342,8 +342,9 @@ function tent(x, z, rot) {
   addSolid(x, z, 3, 3, g.position.y, g.position.y + 1.4);
 }
 function buildMarib() {
-  const S = regionStyles(), cx = village.x, cz = village.z, sand = S.sand;
-  for (let i = 0, n = 0; i < 1200 && n < 30; i++) {
+  const S = regionStyles(), cx = village.x, cz = village.z, sand = S.sand, J0 = later.jawfStyles().jawf;
+  const real = realHouses(() => Math.random() < .8 ? J0[(Math.random() * J0.length) | 0] : S.mud, { R: LV.flatR + 90, max: 110, floors: () => 2 + (Math.random() * 4 | 0) });
+  for (let i = 0, n = 0; i < 1200 && n < (real ? 0 : 30); i++) {
     const a = rnd(0, PI * 2), r = rnd(10, LV.flatR - 10), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, w = rnd(6.5, 8.5), d = rnd(6.5, 8.5);
     if (segDist(x, z, roadA, roadB)[0] < 8 || houses.some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 1.8 && Math.abs(o.z - z) < (o.d + d) / 2 + 1.8)) continue;
     const modern = Math.random() < .8, J = later.jawfStyles().jawf;
@@ -409,10 +410,12 @@ function buildSocotra() {
   box(2.2, 9, 2.2, domeMat, ax + 6.5, ay + 4.5, az - 4); addSolid(ax + 6.5, az - 4, 1.1, 1.1, ay, ay + 9);
   const tp = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 8, 0, PI * 2, 0, PI / 2), domeMat); tp.position.set(ax + 6.5, ay + 9, az - 4); scene.add(tp);
   const R = LV.flatR - 6, sp = 13;
+  const real = realHouses(() => S.soco[Math.random() < .6 ? 0 : 1], { R: LV.flatR + 80, max: 90, floors: () => 1 + (Math.random() * 2.4 | 0), skip: (x, z) => Math.abs(x - ax) < 13 && Math.abs(z - az) < 12 });
   for (let gz = -R; gz <= R; gz += sp) for (let gx2 = -R; gx2 <= R; gx2 += sp) {
     const x = cx + gx2 + rnd(-2, 2), z = cz + gz + rnd(-2, 2), r = Math.hypot(x - cx, z - cz);
     if (r > R || r < 12 || Math.random() < .22 || segDist(x, z, roadA, roadB)[0] < 8 || hAt(x, z) < seaY + 1.2) continue;
     if (Math.abs(x - ax) < 12 && Math.abs(z - az) < 11) continue;
+    if (real && houses.some(h => Math.hypot(h.x - x, h.z - z) < 12)) continue;
     buildHouse(x, z, rnd(7, 10), rnd(6, 9), 1 + (Math.random() * 2.4 | 0), S.soco[Math.random() < .6 ? 0 : 1]);
   }
   seaBoats(5);
@@ -545,7 +548,9 @@ function buildTaiz() {
   }
   // houses climbing the lower slopes of Jabal Sabir and the hills around
   const CC = later.jawfStyles().color;
-  for (let i = 0, n = 0; i < 5000 && n < 150; i++) {
+  const real = realHouses(() => { const k = Math.random(); return k < .55 ? CC[(Math.random() * CC.length) | 0] : k < .75 ? 3 : k < .9 ? 4 : 0; },
+    { r0: R + 12, R: 260, max: 170, gap: 2.5, slope: .75, floors: () => 2 + (Math.random() * 4 | 0), skip: (x, z) => Math.hypot(x - castle.x, z - castle.z) < 32 });
+  for (let i = 0, n = 0; i < 5000 && n < (real ? 0 : 150); i++) {
     const a = rnd(0, PI * 2), r = rnd(R + 12, 260), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
     if (Math.abs(x) > PLAY - 12 || Math.abs(z) > PLAY - 12 || segDist(x, z, roadA, roadB)[0] < 12 || Math.hypot(x - castle.x, z - castle.z) < 32) continue;
     const sl = Math.abs(hAt(x + 4, z) - hAt(x - 4, z)) + Math.abs(hAt(x, z + 4) - hAt(x, z - 4));
@@ -618,6 +623,29 @@ function osmSegments() {
   osmSeg = [];
   for (const r of OSM.roads) { const h = Math.max(1.7, r.w * .55); for (let i = 1; i < r.p.length; i++) osmSeg.push([village.x + r.p[i - 1][0], village.z + r.p[i - 1][1], village.x + r.p[i][0], village.z + r.p[i][1], h, r]); }
   return osmSeg;
+}
+function realHouses(pick, o = {}) {
+  // houses standing where the real buildings are (footprints from OpenStreetMap / Microsoft / Google via Overture Maps).
+  // The terrain is squeezed about 3.7x into the map, so a real footprint is smaller than a game house: the position is
+  // real, the size is game-sized, and where real houses stand closer than that only some of them are built.
+  if (!OSM || !OSM.blds || !OSM.blds.length) return 0;
+  const cx = village.x, cz = village.z, r0 = o.r0 ?? 0, R = o.R ?? LV.flatR + 60, max = o.max ?? 120, gap = o.gap ?? 1.2;
+  const list = OSM.blds.map((b, i) => {
+    let A = 0, mx = 0, mz = 0; for (let k = 0; k < b.length; k++) { const [x1, z1] = b[k], [x2, z2] = b[(k + 1) % b.length]; A += x1 * z2 - x2 * z1; mx += x1; mz += z1; }
+    const x = cx + mx / b.length, z = cz + mz / b.length; return { x, z, A: Math.abs(A) / 2, f: OSM.fl ? OSM.fl[i] : 0, r: Math.hypot(x - cx, z - cz) };
+  }).filter(b => b.r >= r0 && b.r <= R).sort((a, b) => a.r - b.r);
+  let n = 0;
+  for (const b of list) {
+    if (n >= max) break;
+    const s = clamp(Math.sqrt(b.A) * (o.k ?? 1.6), o.min ?? 6, o.maxS ?? 11), w = s * rnd(.9, 1.1), d = s * rnd(.9, 1.1), { x, z } = b;
+    if (Math.abs(x) > PLAY - 10 || Math.abs(z) > PLAY - 10 || segDist(x, z, roadA, roadB)[0] < 6 + s / 2 || (LV.sea && hAt(x, z) < seaY + 1.2)) continue;
+    const sl = Math.abs(hAt(x + s / 2, z) - hAt(x - s / 2, z)) + Math.abs(hAt(x, z + s / 2) - hAt(x, z - s / 2));
+    if (sl > s * (o.slope ?? .9) || later.inStreet(x, z, 3) || (o.skip && o.skip(x, z, s))) continue;
+    if (houses.some(h => Math.abs(h.x - x) < (h.w + w) / 2 + gap && Math.abs(h.z - z) < (h.d + d) / 2 + gap)) continue;
+    if (solids.some(q => x > q.x0 - s / 2 - 1 && x < q.x1 + s / 2 + 1 && z > q.z0 - s / 2 - 1 && z < q.z1 + s / 2 + 1)) continue;
+    buildHouse(x, z, w, d, b.f > 0 ? clamp(b.f, 1, 9) : o.floors(b.r), pick(b.r)); n++;
+  }
+  return n;
 }
 function osmClear(x, z) { // distance from (x,z) to the edge of the nearest real street (negative = on the street)
   let best = 1e9;
@@ -867,7 +895,7 @@ function updateFires(dt) {
 
 export function __set_OSM(v) { return (OSM = v); }
 
-export { plasterFill, facadeTex, arcadeTex, fmat, hex, RS, regionStyles, roofEdge, buildHouse, crenIM, _cq, _cs, _cp, _up, _cm, _ce, crenMatrix, buildCrenels, rubbleIM, rubbleAdd, collapseHouse, restoreHouses, makeBoat, seaBoats, buildFort, whiteMosque, souq, sites, buildAden, buildShibam, tent, buildMarib, buildSocotra, buildVillage, rubbleBase, mergeStatic, castleTops, buildTaiz, wallTowers, gateTops, gardens, mudTex, mudMat, hescoTex, hescoMat, domeMat, minaret, stall, OSM, osmSeg, osmSegments, osmClear, osmStreets, buildSanaa, trees, trunkIM, crownIM, TREES, TT, crownGeo, BURNT, _col, buildNature, _tm, _tq, _ts, _tp, setTree, igniteTree, heatTree, fireLight, updateFires };
+export { plasterFill, facadeTex, arcadeTex, fmat, hex, RS, regionStyles, roofEdge, buildHouse, crenIM, _cq, _cs, _cp, _up, _cm, _ce, crenMatrix, buildCrenels, rubbleIM, rubbleAdd, collapseHouse, restoreHouses, makeBoat, seaBoats, buildFort, whiteMosque, souq, sites, buildAden, buildShibam, tent, buildMarib, buildSocotra, buildVillage, rubbleBase, mergeStatic, castleTops, buildTaiz, wallTowers, gateTops, gardens, mudTex, mudMat, hescoTex, hescoMat, domeMat, minaret, stall, OSM, osmSeg, osmSegments, osmClear, osmStreets, buildSanaa, trees, trunkIM, crownIM, TREES, TT, crownGeo, BURNT, _col, buildNature, _tm, _tq, _ts, _tp, setTree, igniteTree, heatTree, fireLight, updateFires, realHouses };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   sites: { get: () => sites, enumerable: true },

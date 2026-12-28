@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { LV, PI, canvasTex, canvasTexHi, rnd, scene, later } from '../core.js';
 import { relief, stoneFill } from './houses.js';
 import { PLAY, addSolid, box, hAt, houses, roadA, roadB, segDist, village } from './terrain.js';
-import { arcadeTex, buildHouse, facadeTex, fmat, hex, plasterFill, regionStyles, tent, whiteMosque } from './cities.js';
+import { arcadeTex, buildHouse, facadeTex, fmat, hex, plasterFill, regionStyles, tent, whiteMosque, realHouses } from './cities.js';
 import { mat, spawnNpc } from '../characters.js';
 import { spawnTruck } from '../vehicles/trucks.js';
 import { asphaltTex, inStreet, spawnCar, street, streetPt } from './streets.js';
@@ -82,8 +82,9 @@ function layPath(pts, hw, tex, lift = .18) {
 }
 function buildGhula() {
   const cx = village.x, cz = village.z, J = jawfStyles().jawf;
-  // the village: old stone tower houses and newer block houses
-  for (let i = 0, n = 0; i < 1500 && n < 26; i++) {
+  // the village: old stone tower houses and newer block houses (where the real houses are, when the map has them)
+  const real = realHouses(() => Math.random() < .6 ? (Math.random() < .7 ? 0 : 2) : J[(Math.random() * J.length) | 0], { R: LV.flatR + 70, max: 80, floors: () => 2 + (Math.random() * 3 | 0) });
+  for (let i = 0, n = 0; i < 1500 && n < (real ? 0 : 26); i++) {
     const a = rnd(0, PI * 2), r = rnd(10, LV.flatR - 8), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, w = rnd(6.5, 9), d = rnd(6.5, 9);
     if (segDist(x, z, roadA, roadB)[0] < 8 + Math.max(w, d) / 2 || inStreet(x, z, 3) || houses.some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 2.5 && Math.abs(o.z - z) < (o.d + d) / 2 + 2.5)) continue;
     buildHouse(x, z, w, d, 2 + (Math.random() * 3 | 0), Math.random() < .6 ? (Math.random() < .7 ? 0 : 2) : J[(Math.random() * J.length) | 0]); n++;
@@ -188,8 +189,9 @@ function jawfStyles() {
 }
 function buildHazm() {
   const S = jawfStyles(), cx = village.x, cz = village.z;
-  // a grid of concrete blocks around the centre, cut by the main road
-  for (let i = 0, n = 0; i < 1600 && n < 46; i++) {
+  // concrete blocks where the real town's buildings stand, cut by the main road
+  const real = realHouses(() => S.jawf[(Math.random() * S.jawf.length) | 0], { R: LV.flatR + 90, max: 150, floors: () => 1 + (Math.random() * 3 | 0) + (Math.random() < .2 ? 1 : 0) });
+  for (let i = 0, n = 0; i < 1600 && n < (real ? 0 : 46); i++) {
     const a = rnd(0, PI * 2), r = rnd(12, LV.flatR - 6), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, w = rnd(8, 12), d = rnd(8, 12);
     if (segDist(x, z, roadA, roadB)[0] < 9 + Math.max(w, d) / 2 || houses.some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 3.5 && Math.abs(o.z - z) < (o.d + d) / 2 + 3.5)) continue;
     buildHouse(x, z, w, d, 1 + (Math.random() * 3 | 0) + (Math.random() < .2 ? 1 : 0), S.jawf[(Math.random() * S.jawf.length) | 0]); n++;
@@ -231,6 +233,8 @@ function harazStyles() {
 }
 function buildHaraz() {
   const S = harazStyles(), cx = village.x, cz = village.z;
+  // the real houses scattered over the slopes, and the packed village on the crest
+  realHouses(() => S[(Math.random() * S.length) | 0], { r0: LV.flatR - 4, R: 300, max: 70, slope: 1.1, floors: () => 2 + (Math.random() * 3 | 0) });
   // packed tight like the mountain villages: narrow lanes, taller houses toward the crest
   for (let i = 0, n = 0; i < 2400 && n < 30; i++) {
     const a = rnd(0, PI * 2), r = Math.sqrt(Math.random()) * (LV.flatR - 12) + 4, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, w = rnd(6, 9), d = rnd(6, 9);
