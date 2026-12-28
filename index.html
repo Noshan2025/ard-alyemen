@@ -58,9 +58,11 @@ button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
 #ch:before{left:12px;top:0;width:2px;height:26px;clip-path:polygon(0 0,100% 0,100% 35%,0 35%,0 65%,100% 65%,100% 100%,0 100%)}
 #ch:after{top:12px;left:0;height:2px;width:26px;clip-path:polygon(0 0,35% 0,35% 100%,0 100%,0 0,65% 0,100% 0,100% 100%,65% 100%)}
 #ch.hit:before,#ch.hit:after{background:#ff3b2f}
-#scope{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0 min(38vh,38vw),#000 calc(min(38vh,38vw) + 1px))}
-#scope:after{content:"";position:absolute;left:50%;top:50%;width:min(76vh,76vw);height:1px;background:#000;transform:translate(-50%,0)}
-#scope:before{content:"";position:absolute;left:50%;top:50%;height:min(76vh,76vw);width:1px;background:#000;transform:translate(0,-50%)}
+#scope{position:absolute;inset:0;pointer-events:none;--R:min(41vh,41vw);--sx:0px;--sy:0px;background:radial-gradient(circle at calc(50% + var(--sx)) calc(50% + var(--sy)),rgba(40,70,60,.05) 0,rgba(0,0,0,0) calc(var(--R)*.72),rgba(0,0,0,.45) calc(var(--R)*.93),rgba(0,0,0,.92) calc(var(--R)*.99),#000 var(--R))}
+#scope svg{position:absolute;left:50%;top:50%;width:calc(var(--R)*2);height:calc(var(--R)*2);transform:translate(-50%,-50%);overflow:visible}
+#scope .ref{position:absolute;left:calc(50% - var(--R)*.62 + var(--sx));top:calc(50% - var(--R)*.7 + var(--sy));width:calc(var(--R)*.7);height:calc(var(--R)*.35);border-radius:50%;background:radial-gradient(ellipse,rgba(170,200,255,.07),transparent 70%);transform:rotate(-25deg)}
+#scopeRng{position:absolute;left:calc(50% + var(--R)*.32);top:calc(50% + var(--R)*.42);font:700 13px Cairo,Tahoma,Arial;color:#e8401c;text-shadow:0 0 3px #000;direction:ltr}
+#scopeBr{position:absolute;left:calc(50% - var(--R)*.95);top:calc(50% + var(--R)*.62);font:600 12px Cairo,Tahoma,Arial;color:#fff;opacity:.75;white-space:nowrap}
 #hurt{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,transparent 40%,rgba(170,0,0,.75));opacity:0;transition:opacity .25s}
 #top{position:absolute;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;text-shadow:0 1px 4px #000}
 #obj{font-weight:800;font-size:15px}
@@ -172,7 +174,12 @@ setTimeout(function(){if(!window.__game)window.__showErr('اللعبة لم تح
 
 <div id="hud" class="hide">
   <div id="tz"></div>
-  <div id="scope" class="hide"></div>
+  <div id="scope" class="hide"><i class="ref"></i><svg viewBox="-100 -100 200 200" stroke="#0b0b0b" fill="none" stroke-width=".55">
+<g id="retS"><path d="M-3.2 3.4 0 0 3.2 3.4"/><path d="M-2 9.4 0 7.4 2 9.4M-2 15.4 0 13.4 2 15.4M-2 21.4 0 19.4 2 21.4"/><path d="M0 26v40" stroke-width=".8"/>
+<path d="M-60 0h-40M60 0h40" stroke-width="1.1"/><path d="M-8 0h-4M-16 0h-4M-24 0h-4M-32 0h-4M-40 0h-4M8 0h4M16 0h4M24 0h4M32 0h4M40 0h4"/><path d="M-10-1.6v3.2M-20-2.4v4.8M-30-1.6v3.2M-40-2.4v4.8M10-1.6v3.2M20-2.4v4.8M30-1.6v3.2M40-2.4v4.8"/>
+<path d="M-58 16h26M-58 31Q-45 27-32 24" stroke-width=".45"/><g fill="#0b0b0b" stroke="none" font-size="4.2" font-family="Arial"><text x="-60" y="14">2</text><text x="-52" y="14">4</text><text x="-44" y="14">6</text><text x="-36" y="14">8</text><text x="-38" y="36">10</text><text x="-22" y="-3">10</text><text x="16" y="-3">10</text></g></g>
+<g id="retK" style="display:none" stroke="#fff"><path d="M-100 0h88M12 0h88M0-100v88M0 12v88" stroke-width=".8"/><rect x="-6" y="-4.5" width="12" height="9"/><circle r=".9" fill="#fff"/></g>
+</svg><i id="scopeRng"></i><i id="scopeBr"></i></div>
   <div id="hurt"></div>
   <div id="ch"></div>
   <canvas id="mm" width="128" height="128"></canvas>

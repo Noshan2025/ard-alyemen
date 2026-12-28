@@ -1956,6 +1956,11 @@ function makeTruck(color) {
     box(.04, .1, .25, gm, -.1, -.04, -.38, gun); box(.04, .1, .25, gm, .1, -.04, -.38, gun);
     box(.16, .2, .3, olive, .2, -.06, .1, gun);                                // ammo box
     box(.06, .3, .06, gm, 0, -.2, 1.0, gun).rotation.x = .4;                    // front sight post
+    // gun shield like the local technicals: a welded steel plate with a sighting window and two angled wings
+    const st = new THREE.MeshStandardMaterial({ color: 0x7a7458, roughness: .75, metalness: .2 });
+    box(1.4, .42, .04, st, 0, -.2, .6, turret); box(.32, .52, .04, st, -.54, .27, .6, turret); box(.32, .52, .04, st, .54, .27, .6, turret); box(1.4, .06, .04, st, 0, .56, .6, turret);
+    for (const sx of [-1, 1]) box(.45, .8, .04, st, sx * .86, .1, .46, turret).rotation.y = sx * -.6;
+    box(.03, .3, .03, gm, -.22, .38, .62, turret); box(.03, .3, .03, gm, .22, .38, .62, turret); // window bars
     mz = 2.0;
   } else {
     // twin 23 mm anti-aircraft gun: wide carriage, seat, two long barrels with flash hiders
@@ -1968,6 +1973,7 @@ function makeTruck(color) {
       const b2 = new THREE.Mesh(new THREE.CylinderGeometry(.04, .045, 2.1, 8), gm); b2.rotation.x = PI / 2; b2.position.set(sx, .22, 1.6); gun.add(b2);
       const f2 = new THREE.Mesh(new THREE.CylinderGeometry(.065, .05, .22, 8), gm); f2.rotation.x = PI / 2; f2.position.set(sx, .22, 2.7); gun.add(f2);
       box(.12, .28, .22, olive, sx * 2.2, .15, .15, gun);                       // magazine boxes on the sides
+      if (sx > 0) { const st = new THREE.MeshStandardMaterial({ color: 0x55593f, roughness: .6, metalness: .5 }); box(1.4, .55, .05, st, 0, .05, .42, turret); for (const k of [-1, 1]) box(.45, .55, .05, st, k * .82, .05, .28, turret).rotation.y = k * -.6; }
     }
     mz = 2.8;
   }
@@ -2013,6 +2019,10 @@ function hurtTruck(t, dmg, byPlayer) {
   }
 }
 function truckMount(t, out) { return out.set(0, 2.85, -2.15).applyMatrix4(t.g.matrixWorld); }
+function gunnerEye(t, out) { // behind the gun, looking through the shield's window
+  const k = t.kind; t.turret.updateWorldMatrix(true, false);
+  return out.set(0, k === 'zu' ? .62 : k === 'rkt' ? .95 : .42, k === 'zu' ? -.85 : k === 'rkt' ? -1.5 : -1.05).applyMatrix4(t.turret.matrixWorld);
+}
 
 // ================= MARKET STREETS: asphalt, sidewalks, shops, signs, stalls, poles, parked cars =================
 const street = { on: false, s0: 0, s1: 0, L: 0, cars: [], shops: [], spots: [], ang: 0 };
@@ -3240,10 +3250,15 @@ function updateCompass() {
   if (Math.abs(deg - cmpLast) < .2) return; cmpLast = deg;
   const w = $('cmp').clientWidth; $('cmpS').style.transform = `translateX(${(w / 2 - (deg + 360) * CMP_PX).toFixed(1)}px)`;
 }
-function hurtPlayer(d) {
+function hurtPlayer(d, from) {
   duckZamil(); battleAmb(true);
   if (!player.alive) return;
-  if (player.vehicle && !player.vehicle.wrecked && Math.random() < .5) { hurtTruck(player.vehicle, d * 3, false); return; }
+  const v = player.vehicle;
+  if (v && from && v.kind !== 'rkt' && !v.wrecked) { // bullets from the front ring off the steel plate
+    const fa = v.yaw + v.aimYaw, dx = from.x - v.pos.x, dz = from.z - v.pos.z, L = Math.hypot(dx, dz) || 1;
+    if ((Math.sin(fa) * dx + Math.cos(fa) * dz) / L > .55 && Math.random() < .75) { sfx('hit', 0, .5); puff(_v.copy(camera.position).add(new THREE.Vector3(Math.sin(fa) * .9 + rnd(-.3, .3), rnd(-.25, .1), Math.cos(fa) * .9)), { color: 0xffd08a, size: .22, life: .08, add: true }); return; }
+  }
+  if (v && !v.wrecked && Math.random() < .5) { hurtTruck(v, d * 3, false); return; }
   player.hp -= d; player.hurtT = 0;
   $('hurt').style.opacity = clamp(.35 + d / 30, 0, 1);
   if (player.hp <= 0) { player.hp = 0; player.alive = false; setTimeout(() => endGame(false), 1400); }
@@ -3274,7 +3289,7 @@ function npcFire(n, heavy) {
   sfx('gun', camera.position.distanceTo(mp), heavy ? .9 : .6, heavy ? HEAVY.snd : [1200, .1, .8]);
   if (hit) {
     const dmg = heavy ? 12 : n.dmg;
-    if (t === player) hurtPlayer(dmg);
+    if (t === player) hurtPlayer(dmg, mp);
     else { hurtNpc(t, dmg * (n.team === 'ally' ? 1 : 1.2), false, false, n.pos); blood(end); }
   } else if (Math.random() < .5) dust(end.setY(Math.max(end.y, hAt(end.x, end.z))));
   if (n.team === 'enemy') alertNear(n.pos, 30);
@@ -3283,6 +3298,7 @@ function alertNear(p, r) { for (const n of npcs) if (n.team === 'enemy' && n.ali
 
 function eyePos(out) { return out.copy(camera.position); }
 function camDir(out) { return camera.getWorldDirection(out); }
+const breath = { p: 0, y: 0, air: 1, hold: false, tired: 0, rt: 0 };
 let crossHitT = 0;
 function playerFire() {
   if (player.drone) { const d = player.drone; blowDrone(d); return; }
@@ -3841,7 +3857,7 @@ const input = { mx: 0, my: 0, lookX: 0, lookY: 0, fire: false, sprint: false, ke
 const touches = new Map();
 const joy = $('joy'), joyK = joy.firstElementChild;
 const tz = $('tz');
-function lookSens() { const z = player.ads ? (curW().def.zoom ? 1 / curW().def.zoom : .6) : 1; return z; }
+function lookSens() { const z = player.ads ? (player.vehicle ? .45 : curW().def.zoom ? 1 / curW().def.zoom : .6) : 1; return z; }
 tz.addEventListener('touchstart', e => {
   e.preventDefault(); audioInit();
   for (const t of e.changedTouches) {
@@ -3880,7 +3896,7 @@ function tbtn(id, fn) {
   b.addEventListener('click', e => { if (!isTouch) fn(e); });
 }
 tbtn('bF', e => { input.fire = true; $('bF').classList.add('act'); for (const t of e.changedTouches) touches.set(t.identifier, { type: 'fire', lx: TX(t), ly: TY(t) }); if (!curW().def.auto && !player.vehicle) playerFire(); });
-tbtn('bA', () => { if (!player.vehicle) { player.ads = !player.ads; $('bA').classList.toggle('act', player.ads); } });
+tbtn('bA', () => { player.ads = !player.ads; $('bA').classList.toggle('act', player.ads); });
 tbtn('bR', () => startReload());
 tbtn('bJ', () => jump());
 tbtn('bW', () => cycleWeapon());
@@ -3907,7 +3923,7 @@ function mdown(e) {
   audioInit();
   if (document.pointerLockElement !== canvas) { canvas.requestPointerLock?.(); return; }
   if (e.button === 0) { input.fire = true; if (!curW().def.auto && !player.vehicle) playerFire(); }
-  if (e.button === 2 && !player.vehicle) player.ads = true;
+  if (e.button === 2) player.ads = true;
 }
 let isTouchEvt = false;
 addEventListener('touchstart', () => { isTouchEvt = true; }, { capture: true, passive: true });
@@ -3995,7 +4011,7 @@ function updateHud(dt) {
   updateLock(dt);
   $('ch').classList.toggle('hit', crossHitT > 0); crossHitT -= dt;
   const sc = player.ads && curW().def.zoom && !player.vehicle && player.adsK > .9;
-  $('scope').classList.toggle('hide', !sc); $('ch').style.opacity = sc ? 0 : (player.ads ? .5 : 1);
+  $('scope').classList.toggle('hide', !sc); if (sc) { const kk = curW().def.kind === 'kon'; $('retS').style.display = kk ? 'none' : ''; $('retK').style.display = kk ? '' : 'none'; } $('ch').style.opacity = sc ? 0 : (player.ads ? .5 : 1);
   vm.visible = !sc && !player.vehicle && player.alive && !player.drone;
   const nt = !player.vehicle && nearestTruck();
   $('bE').classList.toggle('hide', !(player.vehicle || nt));
@@ -4013,7 +4029,7 @@ function updatePlayer(dt) {
   if (!player.alive) { camera.position.y = lerp(camera.position.y, player.pos.y + .4, dt * 3); camera.rotation.z = lerp(camera.rotation.z, .6, dt * 3); return; }
   const k = input.keys, mx = input.mx, my = input.my;
   const sens = .0042 * lookSens();
-  player.yaw -= input.lookX * sens; player.pitch -= input.lookY * sens;
+  player.yaw -= input.lookX * sens; player.pitch -= input.lookY * sens; player.lookDX = clamp((player.lookDX || 0) + input.lookX * .3, -14, 14);
   input.lookX = input.lookY = 0;
   player.pitch = clamp(player.pitch, -1.35, 1.35);
   player.hurtT += dt;
@@ -4026,7 +4042,7 @@ function updatePlayer(dt) {
   if (player.vehicle) {
     const t = player.vehicle;
     player.pos.copy(t.pos);
-    truckMount(t, camera.position);
+    gunnerEye(t, camera.position);
     player.vel.set(Math.sin(t.yaw) * t.speed, 0, Math.cos(t.yaw) * t.speed);
   } else {
     const sprint = (input.sprint || k.ShiftLeft) && !player.ads && my < -.3;
@@ -4069,10 +4085,27 @@ function updatePlayer(dt) {
   // camera
   player.adsK = lerp(player.adsK, player.ads ? 1 : 0, Math.min(1, dt * 12));
   const def = curW().def;
-  const fovT = player.vehicle ? 68 : lerp(72, def.zoom ? 72 / def.zoom : 50, player.adsK);
+  const fovT = player.vehicle ? lerp(72, 42, player.adsK) : lerp(72, def.zoom ? 72 / def.zoom : 50, player.adsK);
   if (Math.abs(camera.fov - fovT) > .05) { camera.fov = fovT; camera.updateProjectionMatrix(); }
   const sh = shake * shake;
-  camera.rotation.set(player.pitch + rnd(-1, 1) * sh * .03 + recoil * .3, player.yaw + rnd(-1, 1) * sh * .03, 0);
+  const scoped = player.ads && def.zoom && !player.vehicle && player.adsK > .5, now2 = performance.now() / 1000;
+  if (scoped) {
+    const hold = input.keys.ShiftLeft || input.keys.ShiftRight;
+    breath.hold = hold && breath.air > 0; breath.air = clamp(breath.air + (breath.hold ? -dt / 4.5 : dt / 3), 0, 1);
+    if (hold && breath.air <= 0) breath.tired = 2.5; if (breath.tired > 0) breath.tired -= dt;
+    const amp = (breath.hold ? .08 : breath.tired > 0 ? 2.2 : 1) * (isTouch ? .55 : 1) * (player.crouch ? .6 : 1) * (Math.hypot(player.vel.x, player.vel.z) > 1 ? 2.5 : 1) * .0032 / Math.max(1, def.zoom / 4.5);
+    breath.p = lerp(breath.p, Math.sin(now2 * 1.6) * amp + Math.sin(now2 * 3.9) * amp * .25, Math.min(1, dt * 6));
+    breath.y = lerp(breath.y, Math.sin(now2 * 1.05 + 1) * amp * .8 + Math.sin(now2 * 2.7) * amp * .2, Math.min(1, dt * 6));
+  } else { breath.p *= .8; breath.y *= .8; breath.air = Math.min(1, breath.air + dt / 3); }
+  camera.rotation.set(player.pitch + breath.p + rnd(-1, 1) * sh * .03 + recoil * .3, player.yaw + breath.y + rnd(-1, 1) * sh * .03, 0);
+  if (scoped) { // the scope's shadow drifts with the breathing and the walk, the reticle stays on the aim point
+    const st = $('scope').style, bob = Math.sin(now2 * 9) * Math.hypot(player.vel.x, player.vel.z) * 1.6;
+    st.setProperty('--sx', (clamp(breath.y * -2600 + player.lookDX * 2, -28, 28)).toFixed(1) + 'px'); st.setProperty('--sy', (clamp(breath.p * 2600 + bob + recoil * 140, -28, 28)).toFixed(1) + 'px');
+    player.lookDX *= .85;
+    if ((breath.rt -= dt) <= 0) { breath.rt = .2; const h = castRay(camera.position, camDir(_v), def.range, 'ally'); $('scopeRng').textContent = h && h.t < def.range ? Math.round(h.t) + ' m' : '---'; }
+    $('scopeBr').textContent = isTouch ? '' : breath.tired > 0 ? 'نفَسك متقطّع…' : breath.hold ? 'حابس النفَس' : 'اضغط Shift لحبس النفَس';
+  }
+
   shake = Math.max(0, shake - dt * 1.6);
   recoil = Math.max(0, recoil - dt * (recoil * 12 + .05));
   // view model pose
