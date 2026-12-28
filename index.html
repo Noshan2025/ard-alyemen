@@ -103,6 +103,7 @@ button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
 #lock.on{border:3px solid #ff3b2f;color:#ff3b2f}
 #bG{width:52px;height:52px;right:calc(186px + env(safe-area-inset-right));bottom:calc(200px + env(safe-area-inset-bottom));font-size:11px;background:rgba(77,85,54,.6)}
 #bM{width:52px;height:52px;right:calc(250px + env(safe-area-inset-right));bottom:calc(196px + env(safe-area-inset-bottom));font-size:11px;background:rgba(47,107,58,.6)}
+#bB{width:52px;height:52px;right:calc(314px + env(safe-area-inset-right));bottom:calc(196px + env(safe-area-inset-bottom));font-size:11px;line-height:1.1;background:rgba(120,100,60,.6)}#bB small{font-size:10px;opacity:.8}
 #rev{position:absolute;top:58%;left:50%;transform:translateX(-50%);width:160px;height:8px;background:rgba(0,0,0,.6);border-radius:4px;overflow:hidden;pointer-events:none}
 #rev i{display:block;height:100%;width:0;background:#7bd35a}
 #bleed{position:absolute;top:60%;left:50%;transform:translateX(-50%);text-align:center;color:#fff;font:700 18px Tajawal,sans-serif;text-shadow:0 1px 4px #000;pointer-events:none}
@@ -207,7 +208,7 @@ html.side body{position:fixed;top:0;left:0;width:100vh;height:100vw;transform-or
 .pf-stats>div:first-child{border:0}.pf-stats .ic{width:28px;height:28px}
 .pf-stats small{font-size:11px;opacity:.75}.pf-stats b{font-size:19px;font-weight:900}
 .lb-prof .hint{font-size:11.5px;opacity:.6;margin-top:10px;line-height:1.6}
-.lb-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:1100px;width:100%;justify-self:center}
+.lb-nav{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;max-width:1100px;width:100%;justify-self:center}
 .lb-nav button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:50px;font-size:18px;font-weight:800;border-radius:10px;background:var(--pn);border:1px solid var(--ln)}
 .lb-nav button .ic{width:28px;height:28px}
 .lb-nav button:hover,.lb-nav button.on{background:linear-gradient(180deg,rgba(93,107,53,.6),rgba(59,68,36,.7));border-color:var(--g2)}
@@ -255,7 +256,7 @@ html.side body{position:fixed;top:0;left:0;width:100vh;height:100vw;transform-or
  .lb-nav button{font-size:15px;min-height:44px;gap:6px}.lb-nav button .ic{width:22px;height:22px}
  .cards{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));max-height:none}
 }
-@media (max-width:560px){.lb-grid{grid-template-columns:1fr}.lb-nav{grid-template-columns:repeat(2,1fr)}.lb-rank span{display:none}}
+@media (max-width:560px){.lb-grid{grid-template-columns:1fr}.lb-nav{grid-template-columns:repeat(2,1fr)}.lb-nav .mp-nav{grid-column:1/-1}.lb-rank span{display:none}}
 /* phone in landscape: missions and kit side by side, the title shrinks */
 @media (max-height:520px) and (min-width:600px){
  .lb-hero{display:flex;align-items:center;gap:12px;justify-self:center}.lb-hero h1{font-size:34px}.lb-tag{display:none}
@@ -263,6 +264,17 @@ html.side body{position:fixed;top:0;left:0;width:100vh;height:100vw;transform-or
  .cards{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}.kit-view{min-height:70px}.kit-view img{max-height:60px}
  .pf-av{width:52px;height:52px}.lb-prof .hint{display:none}.lb-mis .sub{display:none}
 }
+
+/* online play */
+.lb-nav .mp-nav{background:linear-gradient(180deg,rgba(201,162,74,.35),rgba(120,92,30,.45));border-color:var(--g2)}
+#mpCode{width:120px;padding:8px 10px;border-radius:8px;border:1px solid var(--ln);background:rgba(0,0,0,.35);color:#fff;font:700 18px/1 monospace;letter-spacing:3px;text-align:center;text-transform:uppercase}
+.mp-b{padding:8px 18px;min-height:40px}
+.mp-code{font:800 26px/1 monospace;letter-spacing:5px;color:var(--g2)}
+.mp-list{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}.mp-list li{padding:8px 12px;border-radius:8px;background:rgba(0,0,0,.25);border:1px solid var(--ln)}.mp-list li.me{border-color:var(--g2)}
+#mpDead{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(rgba(80,0,0,.25),rgba(0,0,0,.65));color:#fff;font-size:20px;z-index:5;pointer-events:none}#mpDead b{font-size:42px;color:#ff5a4a}#mpDead.hide{display:none}
+#mpScore{position:absolute;top:70px;left:50%;transform:translateX(-50%);display:flex;gap:14px;padding:12px;border-radius:12px;background:rgba(10,12,8,.82);border:1px solid rgba(201,162,74,.5);z-index:6;color:#fff;direction:rtl}#mpScore.hide{display:none}
+#mpScore table{border-collapse:collapse;min-width:200px}#mpScore th,#mpScore td{padding:4px 10px;text-align:right}#mpScore th{color:#e8c36a;border-bottom:1px solid rgba(255,255,255,.2)}#mpScore tr.me td{color:#ffd770;font-weight:800}
+#obj{cursor:pointer}
 </style>
 <script>
 window.__showErr=function(m){var d=document.getElementById('bootErr');if(!d){d=document.createElement('div');d.id='bootErr';d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#a00;color:#fff;font:15px sans-serif;padding:12px;direction:rtl;text-align:right';(document.body||document.documentElement).appendChild(d);}d.textContent='خطأ: '+m+' — صوّر الشاشة وأرسلها';};
@@ -302,9 +314,24 @@ window.__bootT=setTimeout(function(){if(!window.__game&&!window.__lobbyOk)window
    <div class="pf-stats"><div data-ic="star"><small>مهام مكتملة</small><b id="sMis">0</b></div><div data-ic="target"><small>دقة</small><b id="sAcc">0%</b></div><div data-ic="cross"><small>K/D</small><b id="sKD">0</b></div></div>
   </section>
  </main>
- <nav class="lb-nav"><button data-m="set" data-ic="gear">الإعدادات</button><button data-m="logi" data-ic="box">اللوجستيات</button><button data-m="tasks" data-ic="target">المهام</button><button data-m="map" data-ic="map">الخريطة</button></nav>
+ <nav class="lb-nav"><button data-m="set" data-ic="gear">الإعدادات</button><button data-m="logi" data-ic="box">اللوجستيات</button><button data-m="tasks" data-ic="target">المهام</button><button data-m="map" data-ic="map">الخريطة</button><button data-m="online" data-ic="net" id="lbOnline" class="mp-nav">لعب جماعي أونلاين</button></nav>
  <footer class="lb-foot"><label class="lb-mode">الوضع: <select id="mode"><option value="real">واقعي</option><option value="std">قياسي</option><option value="hard">صعب</option></select></label><small>مقبرة الغزاة · لعبة مجانية غير تجارية</small></footer>
  <div id="lbModal" class="lb-modal hide"><div class="pnl lb-win"><div class="lb-wh"><h3 id="lbMT"></h3><button id="lbMX" aria-label="إغلاق">✕</button></div><div class="lb-wb">
+  <div class="lb-sec" data-s="online">
+   <p class="mhint">العب مع أصدقائك عبر الإنترنت مباشرة من المتصفح أو الجوال، بدون تسجيل. الخريطة هي المرحلة المختارة الآن في «اختيار المهمة».</p>
+   <div id="mpJoinRow">
+    <div class="srow"><span>النمط</span><span class="seg"><button class="chip on" id="mpPvp">مواجهة فريق ضد فريق</button><button class="chip" id="mpCoop">تعاوني ضد الغزاة</button></span></div>
+    <div class="srow"><span>غرفة جديدة</span><button class="btn-gold mp-b" id="mpCreate">إنشاء غرفة</button></div>
+    <div class="srow"><span>عندك رمز؟</span><span class="seg"><input id="mpCode" maxlength="6" placeholder="رمز الغرفة" autocomplete="off"><button class="btn-ol mp-b" id="mpJoin">انضمام</button></span></div>
+   </div>
+   <div id="mpRoom" class="hide">
+    <div class="srow"><span>رمز الغرفة</span><b id="mpCodeV" class="mp-code"></b><button class="chip on" id="mpCopy">نسخ رابط الدعوة</button></div>
+    <div class="srow"><span>النمط</span><b id="mpModeV"></b></div>
+    <ul id="mpList" class="mp-list"></ul>
+    <div class="srow"><button class="btn-gold mp-b" id="mpStart">ابدأ المواجهة</button><span id="mpWait" class="mhint">بانتظار المضيف ليبدأ…</span><button class="chip" id="mpTeam">بدّل الفريق</button><button class="chip" id="mpLeave">مغادرة الغرفة</button></div>
+   </div>
+   <p id="mpStat" class="mhint"></p>
+  </div>
   <div class="lb-sec" data-s="set">
    <div class="srow"><span>جودة الجرافيكس</span><span class="seg"><button class="chip" id="gfx0">عادي</button><button class="chip" id="gfx1">خفيف للجوال</button></span></div>
    <label class="srow">حساسية اللمس <input type="range" id="sens" min="0.4" max="2.2" step="0.1" value="1"><b id="sensV">1.0</b></label>
@@ -312,7 +339,7 @@ window.__bootT=setTimeout(function(){if(!window.__game&&!window.__lobbyOk)window
    <label class="srow">مستوى الصوت <input type="range" id="vol" min="0" max="1" step="0.05"><b id="volV"></b></label>
    <label class="srow">النداءات اليمنية <input type="range" id="voice" min="0" max="1.5" step="0.05"><b id="voiceV"></b></label>
    <div class="srow ctl"><span>التحكم</span><small id="hint"></small></div>
-   <details class="creds"><summary>حقوق النماذج والمصادر</summary><ul><li>موديل لاندكروزر 300: «2022-toyota-land-cruiser-300-vxr» من 007 (sketchfab.com/tangwang920)، رخصة CC BY 4.0، مع تعديلات</li><li>موديل الشاص 79: «Toyota Land Cruiser 2016 شاص 76» من DR1KING100K، وموديل الهايلكس: «TOYOTA DO AFEGANISTÃO (LOW POLY)» من lm9241221 (sketchfab.com)، رخصة CC BY 4.0، مع تعديلات</li><li>موديلا الكلاشنكوف «AK-47» والقناصة «SVD 63 - Dragunov» من Lokeig (sketchfab.com/lokeig)، رخصة CC BY-NC 4.0 (استخدام غير تجاري)</li><li>موديل الرشاش: «M60 Machine Gun - Vietnam War» من Kingy (sketchfab.com/kingy)، رخصة CC BY-NC 4.0 (استخدام غير تجاري)</li><li>موديل الآر بي جي: «RPG-7» من Tactical_Gamer، وموديل اللاو: «LAW Light Anti-Tank weapon M72» من Vziuh (sketchfab.com)، رخصة CC BY 4.0، مع تعديلات</li><li>موديل الهليكوبتر: «Boeing AH-64D Apache Combat Helicopter» من Muhamad Mirza Arrafi (sketchfab.com)، رخصة CC BY 4.0، مع تعديلات</li><li>موديل منصة الصواريخ: «Iskander-M (low-poly)» من Inmate (sketchfab.com/Inmate3108)، رخصة CC BY 4.0، مع تعديلات</li><li>موديل قناصة عيار 50: «Palestinian Ghoul Sniper» من Ahmad Qasem (sketchfab.com/ahmadqasem)، رخصة CC BY 4.0، مع تعديلات</li><li>موديل الدرون: «FPV-dron_NonStop» من Viktor_ (sketchfab.com/Viktor.Zhuravlev)، رخصة CC BY 4.0، مع تعديلات</li><li>موديل الجندي: «BPRE Rifleman» من Kihan_lee (sketchfab.com/dlrlgks1013)، رخصة CC BY 4.0، مع تعديلات في الوضعية والألوان</li><li>موديل الغزاة: «Soldier» من doctortex (sketchfab.com/doctortex)، رخصة CC BY 4.0، مع تعديلات</li><li>موديل القنبلة اليدوية: «RGD-5» من Навіжена Лярва (sketchfab.com/khalibiorn)، رخصة CC BY 4.0</li><li>موديل الإم 4: «M4A1 01 FBX» من Jeyhun1985 (sketchfab.com/Jeyhun1985)، رخصة CC BY 4.0، مع تعديلات</li><li>صورة السماء «Kloofendal 48d Partly Cloudy (Pure Sky)» وخامة الرمل «Gravelly Sand» من Poly Haven (polyhaven.com)، رخصة CC0</li><li>تضاريس المراحل: بيانات الارتفاع الحقيقية من AWS Terrain Tiles (Mapzen)</li><li>شوارع صنعاء القديمة ومباني شبام وكريتر الحقيقية: © OpenStreetMap contributors، رخصة ODbL</li><li>مواقع البيوت الحقيقية في تعز ومأرب وسقطرى والحزم وغولة عجيب وحراز: Overture Maps Foundation (© OpenStreetMap contributors، Microsoft Global ML Building Footprints، Google Open Buildings – CC BY 4.0 / ODbL)، رخصة ODbL</li><li>نداءات المعركة: صوت مولَّد (Microsoft Edge TTS – ar-YE-SalehNeural) مع فلتر لاسلكي</li><li>المسدس وصورة المقاتل والأيقونات: من تصميم اللعبة</li></ul></details>
+   <details class="creds"><summary>حقوق النماذج والمصادر</summary><ul><li>اللعب الجماعي: مكتبة PeerJS 1.5.5 (peerjs.com)، رخصة MIT.</li><li>موديل لاندكروزر 300: «2022-toyota-land-cruiser-300-vxr» من 007 (sketchfab.com/tangwang920)، رخصة CC BY 4.0، مع تعديلات</li><li>موديل الشاص 79: «Toyota Land Cruiser 2016 شاص 76» من DR1KING100K، وموديل الهايلكس: «TOYOTA DO AFEGANISTÃO (LOW POLY)» من lm9241221 (sketchfab.com)، رخصة CC BY 4.0، مع تعديلات</li><li>موديلا الكلاشنكوف «AK-47» والقناصة «SVD 63 - Dragunov» من Lokeig (sketchfab.com/lokeig)، رخصة CC BY-NC 4.0 (استخدام غير تجاري)</li><li>موديل الرشاش: «M60 Machine Gun - Vietnam War» من Kingy (sketchfab.com/kingy)، رخصة CC BY-NC 4.0 (استخدام غير تجاري)</li><li>موديل الآر بي جي: «RPG-7» من Tactical_Gamer، وموديل اللاو: «LAW Light Anti-Tank weapon M72» من Vziuh (sketchfab.com)، رخصة CC BY 4.0، مع تعديلات</li><li>موديل الهليكوبتر: «Boeing AH-64D Apache Combat Helicopter» من Muhamad Mirza Arrafi (sketchfab.com)، رخصة CC BY 4.0، مع تعديلات</li><li>موديل منصة الصواريخ: «Iskander-M (low-poly)» من Inmate (sketchfab.com/Inmate3108)، رخصة CC BY 4.0، مع تعديلات</li><li>موديل قناصة عيار 50: «Palestinian Ghoul Sniper» من Ahmad Qasem (sketchfab.com/ahmadqasem)، رخصة CC BY 4.0، مع تعديلات</li><li>موديل الدرون: «FPV-dron_NonStop» من Viktor_ (sketchfab.com/Viktor.Zhuravlev)، رخصة CC BY 4.0، مع تعديلات</li><li>موديل الجندي: «BPRE Rifleman» من Kihan_lee (sketchfab.com/dlrlgks1013)، رخصة CC BY 4.0، مع تعديلات في الوضعية والألوان</li><li>موديل الغزاة: «Soldier» من doctortex (sketchfab.com/doctortex)، رخصة CC BY 4.0، مع تعديلات</li><li>موديل القنبلة اليدوية: «RGD-5» من Навіжена Лярва (sketchfab.com/khalibiorn)، رخصة CC BY 4.0</li><li>موديل الإم 4: «M4A1 01 FBX» من Jeyhun1985 (sketchfab.com/Jeyhun1985)، رخصة CC BY 4.0، مع تعديلات</li><li>صورة السماء «Kloofendal 48d Partly Cloudy (Pure Sky)» وخامة الرمل «Gravelly Sand» من Poly Haven (polyhaven.com)، رخصة CC0</li><li>تضاريس المراحل: بيانات الارتفاع الحقيقية من AWS Terrain Tiles (Mapzen)</li><li>شوارع صنعاء القديمة ومباني شبام وكريتر الحقيقية: © OpenStreetMap contributors، رخصة ODbL</li><li>مواقع البيوت الحقيقية في تعز ومأرب وسقطرى والحزم وغولة عجيب وحراز: Overture Maps Foundation (© OpenStreetMap contributors، Microsoft Global ML Building Footprints، Google Open Buildings – CC BY 4.0 / ODbL)، رخصة ODbL</li><li>نداءات المعركة: صوت مولَّد (Microsoft Edge TTS – ar-YE-SalehNeural) مع فلتر لاسلكي</li><li>المسدس وصورة المقاتل والأيقونات: من تصميم اللعبة</li></ul></details>
   </div>
   <div class="lb-sec" data-s="logi" id="secLogi"></div>
   <div class="lb-sec" data-s="tasks" id="secTasks"></div>
@@ -322,7 +349,7 @@ window.__bootT=setTimeout(function(){if(!window.__game&&!window.__lobbyOk)window
 </div>
 
 
-<div id="hud" class="hide">
+<div id="hud" class="hide"><div id="mpDead" class="hide"><b>سقطت</b><span>العودة إلى المعركة بعد <i id="mpDeadT">5</i></span></div><div id="mpScore" class="hide"></div>
   <div id="tz"></div>
   <div id="scope" class="hide"><i class="ref"></i><svg viewBox="-100 -100 200 200" stroke="#0b0b0b" fill="none" stroke-width=".55">
 <g id="retS"><path d="M-3.2 3.4 0 0 3.2 3.4"/><path d="M-2 9.4 0 7.4 2 9.4M-2 15.4 0 13.4 2 15.4M-2 21.4 0 19.4 2 21.4"/><path d="M0 26v40" stroke-width=".8"/>
@@ -362,6 +389,7 @@ window.__bootT=setTimeout(function(){if(!window.__game&&!window.__lobbyOk)window
     <button class="b" id="bQ" aria-label="أمر الفرقة">الفرقة</button>
     <button class="b" id="bG" aria-label="قنبلة يدوية">قنبلة</button>
     <button class="b" id="bM" aria-label="إسعاف أولي">إسعاف</button>
+    <button class="b" id="bB" aria-label="بناء متراس">متراس<br><small id="bBn">3</small></button>
     <div id="air" class="hide"><button id="aH">هليكوبتر</button><button id="aJ">طائرة</button><button id="aM">صاروخ</button><button id="aT">موجّه</button><button id="aD">درون</button></div>
   </div>
   <button class="b" id="bP" aria-label="إيقاف مؤقت">II</button>

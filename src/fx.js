@@ -159,6 +159,7 @@ function muzzleSmoke(mp, d, ground) {
 const scorchMat = new THREE.MeshBasicMaterial({ color: 0x1a120c, transparent: true, opacity: .7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
 const scorches = [];
 function explode(p, radius, dmg, byPlayer, bld) {
+  if (byPlayer && later.net.on && !later.net.rx) later.net.boom(p, radius, dmg, bld); // everyone else sees it, and takes its damage
   if (bld) for (const h of houses) {
     if (h.dead) continue;
     const dx = Math.max(Math.abs(p.x - h.x) - h.w / 2, 0), dz = Math.max(Math.abs(p.z - h.z) - h.d / 2, 0), dd = Math.hypot(dx, dz);

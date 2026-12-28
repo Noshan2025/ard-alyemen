@@ -41,6 +41,21 @@ function rayTerrain(o, d, maxT) {
   }
   return Infinity;
 }
+// first wall, barricade or bit of ground between a and b: its distance from a, or Infinity when the line is clear.
+// The first metre is ignored, so a fighter leaning over their own sandbags can still shoot out.
+const _sd = new THREE.Vector3();
+function blockedShot(a, b) {
+  const L = a.distanceTo(b); if (L < 1.2) return Infinity;
+  _sd.subVectors(b, a).divideScalar(L);
+  const x0 = Math.min(a.x, b.x) - 1, x1 = Math.max(a.x, b.x) + 1, z0 = Math.min(a.z, b.z) - 1, z1 = Math.max(a.z, b.z) + 1;
+  let best = Infinity;
+  for (const s of solids) {
+    if (s.x1 < x0 || s.x0 > x1 || s.z1 < z0 || s.z0 > z1) continue;
+    const t = rayBox(a, _sd, s.x0, s.x1, s.y0, s.y1, s.z0, s.z1); if (t > 1 && t < best) best = t;
+  }
+  const tg = rayTerrain(a, _sd, L); if (tg > 1 && tg < best) best = tg;
+  return best < L - .35 ? best : Infinity;
+}
 const HITS = [[1.63, .15, 'head'], [1.28, .27], [.95, .25], [.5, .2]];
 const _c = new THREE.Vector3();
 // returns {t, kind, obj, head}
@@ -51,7 +66,7 @@ function castRay(o, d, maxT, shooterTeam) {
     if (!n.alive || n.team === shooterTeam || n.downed) continue;
     if (Math.abs(n.pos.x - o.x) > maxT + 2 && Math.abs(n.pos.z - o.z) > maxT + 2) continue;
     for (const [hy, r, part] of HITS) {
-      _c.set(n.pos.x, n.pos.y + hy, n.pos.z);
+      _c.set(n.pos.x, n.pos.y + hy * (n.prone ? .22 : n.crouch ? .62 : 1), n.pos.z); // crouched behind cover: everything sits lower
       const t = raySphere(o, d, _c, r);
       if (t < best.t) best = { t, kind: 'npc', obj: n, head: part === 'head' };
     }
@@ -75,7 +90,7 @@ function castRay(o, d, maxT, shooterTeam) {
 }
 
 
-export { _v, los, raySphere, rayBox, rayTerrain, HITS, _c, castRay };
+export { blockedShot, _v, los, raySphere, rayBox, rayTerrain, HITS, _c, castRay };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   _v: { get: () => _v, enumerable: true },

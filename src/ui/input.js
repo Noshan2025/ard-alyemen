@@ -60,7 +60,7 @@ tbtn('bH', () => togglePistol());
 $('wn').parentElement.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); cycleWeapon(); }, { passive: false });
 tbtn('bE', () => toggleVehicle());
 tbtn('bX', () => later.switchSeat());
-tbtn('bS', () => { if (player.airCd > 0 && player.droneCd > 0 && !(launchers.some(o => o.team === 'ally' && !o.wrecked) && player.misCd <= 0)) later.say('الإسناد الجوي جاهز بعد ' + Math.ceil(player.airCd) + ' ثانية'); else $('air').classList.toggle('hide'); });
+tbtn('bS', () => { if (later.net.on) return later.say('الإسناد الجوي غير متاح في اللعب الجماعي'); if (player.airCd > 0 && player.droneCd > 0 && !(launchers.some(o => o.team === 'ally' && !o.wrecked) && player.misCd <= 0)) later.say('الإسناد الجوي جاهز بعد ' + Math.ceil(player.airCd) + ' ثانية'); else $('air').classList.toggle('hide'); });
 tbtn('aH', () => callAir('heli'));
 tbtn('aJ', () => callAir('jet'));
 tbtn('aM', () => callMissile());
@@ -71,6 +71,7 @@ for (let i = 0; i < 3; i++) tbtn('sq' + i, () => setOrder(i));
 tbtn('bP', () => later.pauseGame());
 tbtn('bG', () => throwGrenade());
 tbtn('bM', () => useMed());
+tbtn('bB', () => { later.buildField(player); $('bBn').textContent = player.bags; });
 function jump() { if (player.stance) { setStance(0); return; } if (player.onGround && !player.vehicle) { player.vel.y = 5.2; player.onGround = false; } }
 function setStance(s) { if (player.vehicle || !player.alive) return; player.stance = player.stance === s ? 0 : s; player.crouch = player.stance > 0; showStance(); }
 function showStance() { const s = player.stance || 0; for (let i = 0; i < 3; i++) $('st' + i).style.display = i === s ? '' : 'none'; $('stance').title = ['واقف', 'جالس', 'منبطح'][s]; }
@@ -119,9 +120,11 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyB') togglePistol();
   if (e.code === 'KeyE') toggleVehicle();
   if (e.code === 'KeyX') later.switchSeat();
+  if (later.net.on && ['KeyF', 'KeyT', 'KeyM'].includes(e.code)) return later.say('الإسناد الجوي غير متاح في اللعب الجماعي');
   if (e.code === 'KeyF') { if (player.airCd > 0 && player.droneCd > 0 && !(launchers.some(o => o.team === 'ally' && !o.wrecked) && player.misCd <= 0)) later.say('الإسناد الجوي جاهز بعد ' + Math.ceil(player.airCd) + ' ثانية'); else $('air').classList.toggle('hide'); }
   if (e.code === 'KeyH') callAir('heli');
   if (e.code === 'KeyM') callMissile();
+  if (e.code === 'KeyN') { later.buildField(player); $('bBn').textContent = player.bags; }
   if (e.code === 'KeyT' && player.alive && !player.downed) later.callTactical();
   if (e.code === 'KeyV') { if (player.drone) blowDrone(player.drone); else callDrone(); }
   if (e.code === 'KeyJ') callAir('jet');

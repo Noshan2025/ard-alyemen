@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { initLobby, renderAll, recordBattle, kitToPlayer } from './ui/lobby.js';
 import { startMissions, updateMissions, missionDone } from './levels/missions.js';
+import { placeCover, resetField } from './levels/cover.js';
+import { initNet } from './net/net.js';
 import { resetSam, updateSam, callTactical } from './weapons/sam.js';
 import { $, FOGC, LEVELS, LV, PI, SET, saveSet, SIDE, VH, VW, WEAPONS, camera, canvas, clamp, flash, isTouch, lerp, loadout, postCam, postMat, postScene, renderer, rnd, rt, scene, sideOn, sky, sun, sunDir, __set_loadout, __set_SIDE, later } from './core.js';
 import { PLAY, buildTerrain, castle, hAt, houses, prepareTerrain, roadA, roadB, seaY, solids, village } from './levels/terrain.js';
@@ -148,10 +150,12 @@ function updatePlayer(dt) {
 let state = 'load';
 function checkWin() {
   if (state !== 'play') return;
+  if (later.net.on && !later.net.canWin()) return; // online: the host or the score decides
   if (!npcs.some(n => n.team === 'enemy' && n.alive) && missionDone()) setTimeout(() => endGame(true), 1500);
 }
 function endGame(win, why) {
   if (state !== 'play') return;
+  if (later.net.on) later.net.ended(win);
   state = 'end'; document.exitPointerLock?.(); stopZamil(); battleAmb(false);
   const secs = (performance.now() - startTime) / 1000 | 0;
   $('et').textContent = win ? LV.done : why || 'سقطت في المعركة';
@@ -161,7 +165,7 @@ function endGame(win, why) {
   rotor(false); canvas.style.filter = '';
 }
 function startGame() {
-  audioInit(); loadClips(); loadSnd(); startZamil(); suvReady.then(spawnBoss); iskReady.then(spawnLaunchers);
+  audioInit(); loadClips(); loadSnd(); startZamil(); if (!later.net.on) { suvReady.then(spawnBoss); iskReady.then(spawnLaunchers); }
   try { if (window.speechSynthesis) { pickVoice(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
   $('menu').classList.add('hide'); $('end').classList.add('hide'); $('pause').classList.add('hide');
   $('hud').classList.remove('hide');
@@ -169,7 +173,8 @@ function startGame() {
   $('rot').classList.toggle('need', true); resize();
   if (isTouch) { try { document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch (e) {} }
   scene.fog.near = 30; scene.fog.far = LV.fogFar || 620;
-  spawnLevel(); kitToPlayer(player); resetSam(); startMissions();
+  spawnLevel(); kitToPlayer(player); resetField(player); $('bBn').textContent = player.bags;
+  if (later.net.on) later.net.begin(); else { resetSam(); startMissions(); }
   state = 'play';
   say(isTouch ? LV.go : 'انقر للتحكم بالفأرة · WASD للحركة');
 }
@@ -202,11 +207,11 @@ function buildSettings() {
   applyGfx();
 }
 function buildMenu() {
-  if (!buildMenu.done) { buildMenu.done = true; initLobby({}); buildSettings(); }
+  if (!buildMenu.done) { buildMenu.done = true; initLobby({}); buildSettings(); initNet(); }
   renderAll();
   $('hint').textContent = isTouch
-    ? 'اليسار: عصا الحركة · اسحب على اليمين للنظر · زر "مسدس" للاشتباك القريب · "إسناد جوي" ثم صوّب على الهدف · اقترب من سيارة فاضية واضغط "ركوب"'
-    : 'WASD حركة · الفأرة نظر · نقر يسار إطلاق · يمين تصويب · R تلقيم · 1-3 السلاح · B المسدس · G قنبلة · V إسعاف · E ركوب · F إسناد جوي · Q أوامر الفرقة · Shift ركض';
+    ? 'اليسار: عصا الحركة · اسحب على اليمين للنظر · زر "مسدس" للاشتباك القريب · "إسناد جوي" ثم صوّب على الهدف · "متراس" يبني ساتر أكياس رمل أمامك (3 في المهمة) · اقترب من سيارة فاضية واضغط "ركوب"'
+    : 'WASD حركة · الفأرة نظر · نقر يسار إطلاق · يمين تصويب · R تلقيم · 1-3 السلاح · B المسدس · G قنبلة · V إسعاف · E ركوب · F إسناد جوي · T صاروخ موجّه · N بناء متراس · C جلوس · Z انبطاح · Q أوامر الفرقة · Shift ركض';
 }
 
 // ================= LOOP =================
@@ -261,8 +266,8 @@ function frame(now) {
     updateProjectiles(dt);
     updatePickups(dt);
     updateFires(dt);
-    updateAir(dt); updateLaunchers(dt); updateMissiles(dt); updateSam(dt); updateMissions(dt);
-    updateHud(dt);
+    updateAir(dt); updateLaunchers(dt); updateMissiles(dt); if (!later.net.on) { updateSam(dt); updateMissions(dt); }
+    updateHud(dt); later.net.update(dt);
     if ((mmT += dt) > .1) { mmT = 0; drawMinimap(); }
   }
   if (state === 'play' || state === 'menu' || state === 'end') {
@@ -298,6 +303,7 @@ async function boot() {
   prepareTerrain(data);
   buildTerrain();
   __set_checkpoint(buildVillage());
+  placeCover();
   buildNature();
   buildMinimap();
   spawnLevel();
@@ -341,6 +347,7 @@ export { updatePlayer, state, checkWin, endGame, startGame, pauseGame, toMenu, b
 Object.defineProperties(later, {
   checkWin: { get: () => checkWin, enumerable: true },
   endGame: { get: () => endGame, enumerable: true },
+  startGame: { get: () => startGame, enumerable: true },
   pauseGame: { get: () => pauseGame, enumerable: true },
   state: { get: () => state, enumerable: true },
 });

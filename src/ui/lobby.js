@@ -5,6 +5,7 @@ import { setVolume } from '../audio.js';
 
 // ---------- icons: thin gold line art, one family ----------
 const I = {
+  net: '<svg viewBox="0 0 24 24"><circle cx="7" cy="8" r="2.6"/><circle cx="17" cy="8" r="2.6"/><path d="M2.5 19c.5-3.4 2.2-5 4.5-5s4 1.6 4.5 5M12.5 19c.5-3.4 2.2-5 4.5-5s4 1.6 4.5 5"/><path d="M10 8h4"/></svg>',
   pin: '<svg viewBox="0 0 24 24"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg>',
   cross: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle cx="12" cy="12" r="1.2"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>',

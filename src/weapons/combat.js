@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { $, HEAVY, PI, camera, clamp, flash, rnd, later, SET, FOES, LV } from '../core.js';
 import { hAt } from '../levels/terrain.js';
 import { heatTree } from '../levels/cities.js';
-import { _v, castRay } from './rays.js';
+import { _v, castRay, blockedShot } from './rays.js';
 import { arcTracer, blood, dust, explode, muzzleSmoke, puff, shake, sup, tracer, __set_shake } from '../fx.js';
 import { battleAmb, crack, cry, duckZamil, sfx, speak, squadReady, whiz } from '../audio.js';
 import { npcs } from '../characters.js';
@@ -13,6 +13,7 @@ import { addPickup, curW, player, vmFlash, vmMuzzle } from './player.js';
 // ================= COMBAT =================
 function hurtNpc(n, dmg, byPlayer, head, from) {
   if (!n.alive || n.downed) return;
+  if (later.net.on && later.net.hurt(n, dmg, byPlayer, head, from)) return; // another player's body, or a co-op enemy run by the host
   n.hp -= dmg;
   n.alerted = true;
   if (from) n.last = from.clone ? from.clone() : from;
@@ -61,14 +62,14 @@ function hurtPlayer(d, from) {
   $('hurt').style.opacity = clamp(.35 + d / 30, 0, 1);
   if (player.hp <= 0) {
     // like Squad: a fatal hit puts you down bleeding while a squadmate can still reach you; otherwise it is over
-    if (!v && later.npcs.some(n => n.team === 'ally' && n.alive && !n.downed)) {
+    if (!v && !later.net.on && later.npcs.some(n => n.team === 'ally' && n.alive && !n.downed)) {
       player.hp = 1; player.downed = true; player.bleed = 18; player.stance = 0; player.ads = false;
       later.say('أُصبت! تنزف… انتظر المسعف'); speak('down', 'أنت', 1); return;
     }
     playerDies();
   }
 }
-function playerDies() { player.hp = 0; player.alive = false; player.downed = false; setTimeout(() => later.endGame(false), 1400); }
+function playerDies() { if (later.net.on) return later.net.died(); player.hp = 0; player.alive = false; player.downed = false; setTimeout(() => later.endGame(false), 1400); }
 function npcHitChance(n, tgt, d) {
   let c = (n.team === 'ally' ? clamp(.55 - d * .004, .12, .55) : clamp(.36 - d * .0045, .015, .36)) * n.acc;
   const moving = tgt === player ? (Math.hypot(player.vel.x, player.vel.z) > 3 || (player.vehicle && Math.abs(player.vehicle.speed) > 3)) : tgt.walk > 0;
@@ -80,7 +81,7 @@ function npcHitChance(n, tgt, d) {
 }
 function tgtPos(t, out) {
   if (t === player) return out.set(player.pos.x, player.pos.y + (player.vehicle ? (player.seat === 'drive' ? 1.75 : 2.6) : [1.3, .85, .3][player.stance || 0]), player.pos.z);
-  return out.set(t.pos.x, t.pos.y + 1.25, t.pos.z);
+  return out.set(t.pos.x, t.pos.y + (t.crouch ? .8 : 1.25), t.pos.z);
 }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3();
 function npcFire(n, heavy) {
@@ -88,9 +89,14 @@ function npcFire(n, heavy) {
   const mp = heavy ? n.truck.muzzle.getWorldPosition(_a) : n.muzzle.getWorldPosition(_a);
   tgtPos(t, _b);
   const d = mp.distanceTo(_b);
-  const hit = Math.random() < npcHitChance(n, t, d) * (heavy ? 1.1 : 1);
+  let hit = Math.random() < npcHitChance(n, t, d) * (heavy ? 1.1 : 1);
   const end = _d.copy(_b);
-  if (!hit) { end.add(new THREE.Vector3(rnd(-1, 1), rnd(-.6, 1), rnd(-1, 1)).multiplyScalar(1 + d * .03));
+  // the round has to get there: a wall, a barricade or a crest in between takes it instead
+  const bt = blockedShot(mp, _b);
+  if (bt < Infinity) { hit = false; end.copy(mp).addScaledVector(_v.subVectors(_b, mp).normalize(), bt); }
+  if (t !== player) t.supT = 3; // whoever is shot at feels it
+  if (!hit && bt < Infinity) { dust(end.clone()); if (t === player && d > 6) setTimeout(() => { crack(d, heavy); sup.v = Math.min(1, sup.v + .08); }, Math.min(450, d * 1.1)); }
+  else if (!hit) { end.add(new THREE.Vector3(rnd(-1, 1), rnd(-.6, 1), rnd(-1, 1)).multiplyScalar(1 + d * .03));
     // the round reaches you before its report does: crack + whine and the suppression land together, at the bullet's arrival
     if (t === player && d > 6 && (Math.random() < .75 || heavy)) setTimeout(() => { crack(d, heavy); sup.v = Math.min(1, sup.v + (heavy ? .3 : .14)); }, Math.min(450, d * 1.1)); }
   if (heavy) arcTracer(arcPts(mp, end, BAL.heavy[0]), BAL.heavy[0] * .6, .07); else tracer(mp, end, .03, 0xffd27a);
@@ -104,6 +110,7 @@ function npcFire(n, heavy) {
     else { hurtNpc(t, dmg * (n.team === 'ally' ? 1 : 1.2), false, false, n.pos); blood(end); }
   } else if (Math.random() < .5) dust(end.setY(Math.max(end.y, hAt(end.x, end.z))));
   if (n.team === 'enemy') alertNear(n.pos, 30);
+  if (later.net.on) later.net.efire(n, mp, end, heavy);
 }
 function alertNear(p, r) { for (const n of npcs) if (n.team === 'enemy' && n.alive && !n.alerted && n.pos.distanceTo(p) < r) { n.alerted = true; n.react = rnd(.8, 1.6); n.last = player.pos.clone().add(new THREE.Vector3(rnd(-15, 15), 0, rnd(-15, 15))); } }
 
@@ -142,6 +149,7 @@ function playerFire() {
       const hp = h.p;
       // every third rifle round is a tracer, every sniper round; the tracer flies the real curved path from the muzzle
       const tr = def.kind === 'sn' || def.kind === 'amr' || (def.kind !== 'sg' && (player.trc = ((player.trc || 0) + 1) % 3) === 0);
+      if (p === 0 && later.net.on) later.net.fire(mzw, hp, def.snd);
       if (tr && p === 0) { pts[0] = mzw.clone(); arcTracer(pts, (BAL[def.kind] || BAL.ak)[0] * .6, def.kind === 'amr' ? .09 : .05); }
       else if (p < 2) tracer(mzw, hp, .02);
       if (shootDrones(o, d, Math.min(h.t, def.range), true)) { anyHit = true; continue; }
@@ -167,6 +175,15 @@ const KICK = { sam: [.05, .02, .7], pst: [.055, .018, .16], ak: [.036, .013, .3]
 // ---- ballistics: rounds fly at their muzzle speed and drop under gravity; sights are zeroed, so a round crosses the aim line at the zero range ----
 const GRAV = 9.8 * 1.5, BAL = { ak: [715, 100], m4: [910, 100], pkm: [825, 150], sg: [400, 30], sn: [830, 200], amr: [850, 300], heavy: [840, 150] };
 const _bp = new THREE.Vector3(), _bv = new THREE.Vector3(), _bd = new THREE.Vector3();
+// rounds cracking past within a few metres pin enemies down: they break for the nearest cover
+function suppress(o, d, len) {
+  for (const n of npcs) {
+    if (n.team !== 'enemy' || !n.alive) continue;
+    const px = n.pos.x - o.x, py = n.pos.y + 1 - o.y, pz = n.pos.z - o.z, t = px * d.x + py * d.y + pz * d.z;
+    if (t < 0 || t > len) continue;
+    if ((px - d.x * t) ** 2 + (py - d.y * t) ** 2 + (pz - d.z * t) ** 2 < 9) n.supT = 3;
+  }
+}
 function ballistic(o, d, kind, range, team, pts) {
   const [v, Z] = BAL[kind] || BAL.ak;
   _bv.copy(d); _bv.y += GRAV * Z / (2 * v * v); _bv.normalize().multiplyScalar(v);
@@ -176,6 +193,7 @@ function ballistic(o, d, kind, range, team, pts) {
     const len = Math.min(_bv.length() * dt, range - flown);
     _bd.copy(_bv).normalize();
     const h = castRay(_bp, _bd, len, team);
+    if (team === 'ally') suppress(_bp, _bd, Math.min(len, h.t));
     if (h.t < len - 1e-4) { h.p = _bp.clone().addScaledVector(_bd, h.t); h.dist = flown + h.t; if (pts) pts.push(h.p.clone()); return h; }
     _bp.addScaledVector(_bd, len); flown += len; _bv.y -= GRAV * dt; if (pts) pts.push(_bp.clone());
   }

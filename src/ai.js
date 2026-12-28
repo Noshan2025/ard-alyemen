@@ -118,6 +118,7 @@ function updateNpc(n, dt) {
     }
     return;
   }
+  if (n.puppet) return later.net.puppet(n, dt); // moved by the network, not by the AI
   if (n.truck) { n.pos.copy(truckMount(n.truck, _v)); n.pos.y -= 1.0; }
   if (n.inside && n.onCar && !n.onCar.wrecked) { n.pos.set(...n.inside).applyMatrix4(n.onCar.g.matrixWorld); n.g.visible = false; }
   else if (!n.roof) n.pos.y = hAt(n.pos.x, n.pos.z);
@@ -161,7 +162,12 @@ function updateNpc(n, dt) {
   n.phase = (n.phase || 0) + dt * n.walk * 2.2;
   const sw = n.walk > 0 ? Math.sin(n.phase) * .6 : 0;
   n.legs[0].rotation.x = sw; n.legs[1].rotation.x = -sw; if (n.rig) n.rig.apply();
-  n.g.position.copy(n.pos);
+  // crouched behind cover between bursts, up to fire
+  n.supT = (n.supT || 0) - dt;
+  const inCover = n.cover && Math.hypot(n.pos.x - n.cover.x, n.pos.z - n.cover.z) < 1.1;
+  n.crouch = !!(inCover && n.target && n.fireCd > .35 && !n.truck);
+  n.ck = lerp(n.ck || 0, n.crouch ? 1 : 0, Math.min(1, dt * 8));
+  n.g.position.copy(n.pos); n.g.position.y -= n.ck * .45;
   if (n.crawl) { n.g.rotation.set(-PI / 2 * .92, n.yaw, 0); n.g.position.y += .18; } // flat on the belly, dragging towards the wounded
   else n.g.rotation.set(0, n.yaw, 0);
 }
@@ -208,6 +214,13 @@ function enemyMove(n, dt) {
     }
     return;
   }
+  // under heavy fire: break for the nearest wall or barricade on the far side from the shooter, and stay there
+  if (n.target && n.supT > 0 && !n.roof) {
+    tgtPos(n.target, _b);
+    n.coverT = (n.coverT || 0) - dt;
+    if (n.coverT <= 0) { n.coverT = rnd(1.8, 3); const cv = n._cv || (n._cv = new THREE.Vector3()); n.cover = coverSpot(n.pos.x, n.pos.z, _b.x, _b.z, 14, cv); }
+    if (n.cover) { if (n.pos.distanceTo(_v.set(n.cover.x, n.pos.y, n.cover.z)) > .8) moveNpc(n, n.cover.x, n.cover.z, 5.6, dt); return; }
+  } else if (n.team === 'enemy' && !(n.supT > 0)) n.cover = null;
   if (n.target) {
     n.strafe = (n.strafe || 0) - dt;
     if (n.strafe <= 0) { n.strafe = rnd(2, 4); n.goal = n.pos.clone().add(new THREE.Vector3(rnd(-5, 5), 0, rnd(-5, 5))); }
