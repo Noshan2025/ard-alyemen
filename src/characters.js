@@ -247,6 +247,12 @@ function spawnNpc(team, kind, x, z, opts = {}) {
     acc: team === 'ally' ? 1 : kind === 'merc' ? 1 : .8, dmg: team === 'ally' ? 28 : kind === 'merc' ? 7 : 6,
     rpm: kind === 'merc' ? 700 : 600, name: team === 'ally' ? opts.name : kind === 'merc' ? 'غازٍ' : 'مهرّب', flee: 0, cryT: 0
   };
+  if (opts.role) { // the squad's roles (SQUAD in core.js)
+    n.role = opts.role; n.img = opts.img;
+    if (n.role === 'sniper') Object.assign(n, { acc: 1.8, dmg: 95, rpm: 40 });
+    if (n.role === 'heavy') Object.assign(n, { acc: .95, dmg: 22, rpm: 650, hp: 200 });
+    if (n.role === 'medic') n.hp = 150;
+  }
   if (team === 'enemy' && LV.tough) { n.hp *= LV.tough; n.acc *= 1.15; n.dmg = Math.round(n.dmg * 1.25); }
   n.mhp = n.hp;
   npcs.push(n); return n;

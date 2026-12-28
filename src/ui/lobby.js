@@ -1,6 +1,6 @@
 // src/ui/lobby.js — the main menu / lobby: top bar, mission cards, loadout, fighter profile, and the map / tasks / logistics / settings windows.
 // Everything the player earns is kept in localStorage (yemen_profile, yemen_kit, yemen_set).
-import { $, LEVELS, LV, WEAPONS, SET, saveSet, isTouch, __set_loadout, FOES } from '../core.js';
+import { $, LEVELS, LV, WEAPONS, SET, saveSet, isTouch, __set_loadout, FOES, SQUAD } from '../core.js';
 import { setVolume } from '../audio.js';
 import { mountYMap } from '../geo/ymap.js';
 
@@ -167,6 +167,18 @@ function drawTasks() {
   $('secTasks').innerHTML = `<h4>${ico('target')} المهام اليومية <small>تتجدد كل يوم</small></h4>${TASKS.filter(t => t.day).map(row).join('')}<h4>${ico('star')} التحديات التكتيكية</h4>${TASKS.filter(t => !t.day).map(row).join('')}`;
   for (const b of $('secTasks').querySelectorAll('button[data-id]')) b.onclick = () => { const t = TASKS.find(x => x.id === b.dataset.id); if (t.cur() < t.need || P.claimed[claimKey(t)]) return; P.claimed[claimKey(t)] = 1; P.coins += t.r; saveP(); renderTop(); drawTasks(); };
 }
+// the squad card: four fighters; tap one for his role, weapon and strength
+function drawSquad() {
+  $('sqdRow').innerHTML = SQUAD.map(m => `<button class="sqd-c" data-id="${m.id}"><img src="${m.img}" alt="${m.name}" onerror="this.style.visibility='hidden'"><b>${m.name}</b><small>${m.role}</small></button>`).join('');
+  for (const b of $('sqdRow').children) b.onclick = () => {
+    const m = SQUAD.find(x => x.id === b.dataset.id), on = b.classList.contains('on');
+    for (const c of $('sqdRow').children) c.classList.remove('on');
+    if (on) { $('sqdInfo').classList.add('hide'); return; }
+    b.classList.add('on'); $('sqdInfo').classList.remove('hide');
+    $('sqdInfo').innerHTML = `<b>${m.name}</b> — ${m.role}${m.ai ? '' : ' (أنت)'}<br>السلاح: ${m.wpn}<br>${m.perk}`;
+  };
+}
+drawSquad();
 let mapOn = false;
 function drawMap() { // the interactive operations map of Yemen (src/geo/ymap.js)
   if (mapOn) return; mapOn = true;

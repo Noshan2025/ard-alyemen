@@ -42,13 +42,15 @@ function buildMinimap() {
   mmBase = c;
 }
 const mmc = $('mm').getContext('2d');
+let sqT = 0, sqK = '';
+const ROLE = { sniper: 'قناص', heavy: 'إسناد ثقيل', medic: 'مسعف' };
 function drawMinimap() {
   const W = x => (x / (PLAY * 2) + .5) * 128;
   mmc.drawImage(mmBase, 0, 0);
   for (const t of trucks) { mmc.fillStyle = t.wrecked ? '#333' : t.civ ? '#a8a8a8' : t.team === 'enemy' ? '#ff3b2f' : t.team === 'free' ? '#ffd23f' : '#6fe36a'; mmc.fillRect(W(t.pos.x) - 3, W(t.pos.z) - 3, 6, 6); }
   for (const n of npcs) {
     if (!n.alive) continue;
-    if (n.team === 'enemy' && !(n.alerted && n.target) && !(player.bino && n.alive && Math.hypot(n.pos.x - player.pos.x, n.pos.z - player.pos.z) < 150)) continue; // binoculars: spot them before they open fire
+    if (n.team === 'enemy' && !(n.alerted && n.target) && !(n.spotT > performance.now()) && !(player.bino && n.alive && Math.hypot(n.pos.x - player.pos.x, n.pos.z - player.pos.z) < 150)) continue; // binoculars: spot them before they open fire
     mmc.fillStyle = n.team === 'ally' ? (n.downed ? '#ffd23f' : '#6fe36a') : '#ff3b2f';
     mmc.beginPath(); mmc.arc(W(n.pos.x), W(n.pos.z), 2.4, 0, 7); mmc.fill();
   }
@@ -66,7 +68,10 @@ function updateHud(dt) {
   else $('am').innerHTML = player.reloading > 0 ? '<small>تلقيم…</small>' : `${w.mag}<small> / ∞</small>`;
   const left = npcs.filter(n => n.team === 'enemy' && n.alive).length;
   $('cnt').textContent = `الأعداء المتبقون: ${left} من ${enemyTotal}` + later.missionLine();
-  $('sq').innerHTML = npcs.filter(n => n.team === 'ally').map(n => `${n.name}: ${n.downed ? '<b style="color:#ffd23f">مُصاب</b>' : Math.max(0, n.hp | 0)}`).join('<br>');
+  if ((sqT -= dt) <= 0) { sqT = .25; // the squad bar: picture, name, role, health
+    const k = npcs.filter(n => n.team === 'ally').map(n => [n.name, n.downed ? -1 : n.alive ? Math.max(0, n.hp / n.mhp) : -2, !!n.patient]).map(a => a.join()).join('|');
+    if (k !== sqK) { sqK = k; $('sq').innerHTML = npcs.filter(n => n.team === 'ally').map(n => { const f = n.alive ? Math.max(0, n.hp / n.mhp) : 0, st = !n.alive ? 'سقط' : n.downed ? 'مُصاب' : n.patient ? 'يُسعف' : '';
+      return `<div class="sqm${n.downed ? ' dn' : ''}${!n.alive ? ' kia' : ''}">${n.img ? `<img src="${n.img}" alt="" onerror="this.style.visibility='hidden'">` : ''}<div><b>${n.name}</b><small>${st || ROLE[n.role] || ''}</small><i><u style="width:${(f * 100).toFixed(0)}%"></u></i></div></div>`; }).join(''); } }
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) $('msg').textContent = ''; }
   if (subT > 0) { __set_subT(subT - (dt)); if (subT <= 0) $('vsub').textContent = ''; }
   $('inv').textContent = `قنابل ${player.gren} · إسعاف ${player.med}`;

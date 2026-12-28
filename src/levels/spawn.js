@@ -1,6 +1,6 @@
 // src/levels/spawn.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { $, LV, PI, WEAPONS, clamp, lerp, loadout, rnd, scene, later } from '../core.js';
+import { $, LV, PI, WEAPONS, clamp, lerp, loadout, rnd, scene, later, SQUAD } from '../core.js';
 import { PLAY, hAt, houses, roadA, roadB, seaY, solids, startPos, village } from './terrain.js';
 import { castleTops, gateTops, posts, restoreHouses, setTree, trees, wallTowers } from './cities.js';
 import { rotor } from '../audio.js';
@@ -11,7 +11,7 @@ import { spawnStreet } from './regions.js';
 import { addPickup, pickups, player, setWeapon } from '../weapons/player.js';
 // ================= SPAWN WORLD =================
 let checkpoint, levelBuilt = false;
-const allyNames = ['أبو صايل', 'أبو ذيب', 'أبو نمر'];
+const MATES = SQUAD.filter(s => s.ai), allyNames = MATES.map(s => s.name); // أبو صقر، أبو رعد، أبو حيدر
 function spawnLevel() {
   for (const n of npcs) scene.remove(n.g);
   npcs.length = 0;
@@ -35,7 +35,7 @@ function spawnLevel() {
   player.weapons = [...loadout, 'pst'].map(k => ({ def: WEAPONS[k], mag: WEAPONS[k].mag, res: Infinity })); player.lastW = 0; // the pistol always rides along as the 4th
   setWeapon(0);
   // allies
-  allyNames.forEach((nm, i) => spawnNpc('ally', 'ally', startPos.x - dir.x * (3 + i * 2) + dir.y * (i - 1) * 3, startPos.z - dir.y * (3 + i * 2) - dir.x * (i - 1) * 3, { slot: i, name: nm }));
+  allyNames.forEach((nm, i) => spawnNpc('ally', 'ally', startPos.x - dir.x * (3 + i * 2) + dir.y * (i - 1) * 3, startPos.z - dir.y * (3 + i * 2) - dir.x * (i - 1) * 3, { slot: i, name: nm, role: MATES[i].ai, img: MATES[i].img }));
   // squad truck near start
   spawnTruck(startPos.x + dir.y * 6, startPos.z - dir.x * 6, Math.atan2(dir.x, dir.y), 'ally', 0xc9c2b0);
   // checkpoint (smugglers)

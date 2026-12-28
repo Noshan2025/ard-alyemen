@@ -230,7 +230,7 @@ function drawTac() {
   for (const e of exits) { const [px, py] = toPx(e.x, e.z, S); g.fillStyle = '#0f6a3a'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 8, 0, 7); g.fill(); g.stroke();
     g.font = '700 13px Tajawal, sans-serif'; g.fillStyle = '#9ff0b8'; g.textAlign = 'center'; g.strokeStyle = 'rgba(0,0,0,.85)'; g.lineWidth = 3.5; const t = `${e.name} ${e.km} كم`; g.strokeText(t, px, py - 13); g.fillText(t, px, py - 13); }
   // squad, vehicles and spotted enemies
-  for (const n of later.npcs) { if (!n.alive) continue; if (n.team === 'enemy' && !(n.alerted && n.target)) continue; const [px, py] = toPx(n.pos.x, n.pos.z, S); g.fillStyle = n.team === 'ally' ? '#6fe36a' : '#ff3b2f'; g.beginPath(); g.arc(px, py, 4, 0, 7); g.fill(); }
+  for (const n of later.npcs) { if (!n.alive) continue; if (n.team === 'enemy' && !(n.alerted && n.target) && !(n.spotT > performance.now())) continue; const [px, py] = toPx(n.pos.x, n.pos.z, S); g.fillStyle = n.team === 'ally' ? '#6fe36a' : '#ff3b2f'; g.beginPath(); g.arc(px, py, 4, 0, 7); g.fill(); }
   for (const t of later.trucks || []) { if (t.wrecked || t.civ) continue; const [px, py] = toPx(t.pos.x, t.pos.z, S); g.fillStyle = t.team === 'enemy' ? '#ff3b2f' : t.team === 'free' ? '#ffd23f' : '#6fe36a'; g.fillRect(px - 4, py - 4, 8, 8); }
   const P = later.player, [qx, qy] = toPx(P.pos.x, P.pos.z, S);
   g.save(); g.translate(qx, qy); g.rotate(-P.yaw + PI); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, 10); g.lineTo(7, -7); g.lineTo(-7, -7); g.closePath(); g.fill(); g.stroke(); g.restore();

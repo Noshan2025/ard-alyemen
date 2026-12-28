@@ -12,12 +12,12 @@ import { _a, _b, alertNear, npcFire, tgtPos, truckRocket } from './weapons/comba
 function findTarget(n) {
   const eye = _a.set(n.pos.x, n.pos.y + 1.55, n.pos.z);
   let best = null, bd = 1e9;
-  const range = n.team === 'ally' ? 120 : n.alerted ? 115 : 70;
+  const range = n.team === 'ally' ? (n.role === 'sniper' ? 230 : 120) : n.alerted ? 115 : 70;
   const fwdX = Math.sin(n.yaw), fwdZ = Math.cos(n.yaw);
   const consider = (t) => {
     tgtPos(t, _b);
-    const d = eye.distanceTo(_b);
-    if (d > range || d >= bd) return;
+    const d0 = eye.distanceTo(_b), d = n.role === 'heavy' && t.truck ? d0 * .35 : n.role === 'sniper' ? Math.abs(d0 - 90) : d0; // heavy support goes for the technicals first, the sniper for the far ones
+    if (d0 > range || d >= bd) return;
     if (n.team === 'enemy' && !n.alerted && d > 28) {
       const dot = ((_b.x - eye.x) * fwdX + (_b.z - eye.z) * fwdZ) / d;
       if (dot < .35) return;
@@ -82,14 +82,23 @@ function medicDuty(n, dt) {
   if (!ok) { n.patient = null; n.crawl = false; return false; }
   const pp = isP ? player.pos : pat.pos, d = Math.hypot(pp.x - n.pos.x, pp.z - n.pos.z);
   n.crawl = d < 7 && !!n.target;
-  if (d > 2) { moveNpc(n, pp.x, pp.z, n.crawl ? 1.3 : 6.2, dt); n.yawGoal = Math.atan2(pp.x - n.pos.x, pp.z - n.pos.z); n.revT = 0; return true; }
+  if (d > 2) { moveNpc(n, pp.x, pp.z, n.role === 'medic' ? (n.crawl ? 2 : 8.6) : n.crawl ? 1.3 : 6.2, dt); n.yawGoal = Math.atan2(pp.x - n.pos.x, pp.z - n.pos.z); n.revT = 0; return true; }
   n.walk = 0; n.revT = (n.revT || 0) + dt; turnTo(n, Math.atan2(pp.x - n.pos.x, pp.z - n.pos.z), dt, 6);
-  if (n.revT > 3.5) {
+  if (n.revT > (n.role === 'medic' ? 1.8 : 3.5)) {
     n.revT = 0; n.patient = null; n.crawl = false;
-    if (isP) { player.downed = false; player.bleed = 0; player.hp = 35; player.hurtT = 0; speak('revived', n.name); }
-    else { pat.downed = false; pat.hp = 60; pat.rev = 0; pat.deadT = 0; later.feed(n.name + ' أسعف ' + pat.name); }
+    const med = n.role === 'medic';
+    if (isP) { player.downed = false; player.bleed = 0; player.hp = med ? 60 : 35; player.hurtT = 0; speak('revived', n.name); }
+    else { pat.downed = false; pat.hp = med ? 100 : 60; pat.rev = 0; pat.deadT = 0; later.feed(n.name + ' أسعف ' + pat.name); }
   }
   return true;
+}
+// أبو صقر: scans with the binoculars and marks the far enemies for the squad (minimap and tactical map)
+function spot(n) {
+  if ((n.spotCd = (n.spotCd || 0) - .35) > 0) return; n.spotCd = 1.5;
+  const eye = _a.set(n.pos.x, n.pos.y + 1.6, n.pos.z), now = performance.now(); let fresh = 0;
+  for (const e of npcs) { if (e.team !== 'enemy' || !e.alive) continue; tgtPos(e, _b); const d = eye.distanceTo(_b);
+    if (d > 240 || !los(eye, _b)) continue; if (!(e.spotT > now)) fresh++; e.spotT = now + 9000; }
+  if (fresh >= 2 && !(n.spokeT > now)) { n.spokeT = now + 20000; later.feed(n.name + ': رصدت ' + fresh + ' أعداء — معلَّمين على الخريطة'); }
 }
 function pickMedics() {
   const hurt = [];
@@ -98,7 +107,7 @@ function pickMedics() {
   for (const h of hurt) {
     if (npcs.some(m => m.patient === h)) continue;
     let best = null, bd = 1e9; const hp = h.pos;
-    for (const m of npcs) if (m !== h && m.team === 'ally' && m.alive && !m.downed && !m.patient && !m.truck) { const d = m.pos.distanceTo(hp); if (d < bd) { bd = d; best = m; } }
+    for (const m of npcs) if (m !== h && m.team === 'ally' && m.alive && !m.downed && !m.patient && !m.truck) { const d = m.pos.distanceTo(hp) * (m.role === 'medic' ? .3 : 1); if (d < bd) { bd = d; best = m; } } // the medic answers first
     if (best) { best.patient = h; if (h === player) setTimeout(() => speak('medic', best.name), 1200); }
   }
 }
@@ -125,6 +134,7 @@ function updateNpc(n, dt) {
   n.think -= dt; n.react -= dt; n.fireCd -= dt;
   if (n.think <= 0) {
     n.think = rnd(.25, .45);
+    if (n.role === 'sniper') spot(n);
     const t = findTarget(n);
     if (t && t !== n.target && n.team === 'enemy') n.react = rnd(.7, 1.4);
     if (t && n.flee > 0) {} else if (t) { n.target = t; n.alerted = true; n.last = tgtPos(t, new THREE.Vector3()); if (n.team === 'enemy') alertNear(n.pos, 30); }
@@ -154,7 +164,8 @@ function updateNpc(n, dt) {
       if (rk) { const tr = n.truck, mp = tr.muzzle.getWorldPosition(new THREE.Vector3()); tgtPos(n.target, _b); const dd = mp.distanceTo(_b);
         const dir = _b.clone().sub(mp); dir.y += dd * dd * 1.1 / (2 * 70 * 70) * 2.2 / 1.1; truckRocket(tr, mp, dir.normalize(), false); }
       else npcFire(n, !!n.truck);
-      if (--n.burst <= 0) { n.burst = rk ? 4 : n.truck ? 6 + (Math.random() * 5 | 0) : 2 + (Math.random() * 3 | 0); n.fireCd = rk ? rnd(5, 8) : n.team === 'ally' ? (player.sqMode === 1 ? rnd(.25, .6) : rnd(.6, 1.4)) : rnd(1.8, 3.6); }
+      if (n.role === 'sniper') { n.burst = 1; n.fireCd = rnd(1.6, 2.6); }
+      else if (--n.burst <= 0) { n.burst = rk ? 4 : n.role === 'heavy' ? 7 + (Math.random() * 6 | 0) : n.truck ? 6 + (Math.random() * 5 | 0) : 2 + (Math.random() * 3 | 0); n.fireCd = rk ? rnd(5, 8) : n.team === 'ally' ? (player.sqMode === 1 ? rnd(.25, .6) : rnd(.6, 1.4)) : rnd(1.8, 3.6); }
       else n.fireCd = rk ? .35 : 60 / (n.truck ? HEAVY.rpm : n.rpm);
     }
   } else if (n.yawGoal != null && n.walk > 0) turnTo(n, n.yawGoal, dt, 6);

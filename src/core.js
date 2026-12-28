@@ -78,6 +78,13 @@ const LEVELS = [
     sub: 'ذمار: هضبة عالية واسعة تحيط بها جبال بركانية سوداء، وأحياء قديمة من الحجر والآجر ومآذن. المهرّبون يمرّرون قوافلهم ومخازنهم على طريق الهضبة؛ اعترضها عند نقاط التفتيش ثم طهّر المدينة.' },
 ];
 // lobby order: the big cities first, then the towns, then the mountains and countryside (5 rows of 3)
+// the squad: the player leads, the three others are the AI squadmates (src/ai.js reads their role)
+const SQUAD = [
+  { id: 'sayel', name: 'أبو صايل', role: 'قائد الفرقة / اقتحام', img: 'assets/avatar-abu-sayel.webp', wpn: 'التجهيز الذي تختاره', perk: 'يقود الفرقة ويصدر الأوامر: لحاق، تغطية، هجوم. يدخل أولاً ويحدد الأهداف للفريق.' },
+  { id: 'saqr', name: 'أبو صقر', role: 'قناص واستطلاع', img: 'assets/avatar-abu-saqr.webp', ai: 'sniper', wpn: 'بندقية قنص دراغونوف SVD + منظار', perk: 'يرصد الأعداء البعيدين ويكشفهم على الخريطة للفرقة، ويصيبهم بطلقة واحدة دقيقة من مسافة بعيدة.' },
+  { id: 'raad', name: 'أبو رعد', role: 'إسناد ثقيل ومضاد آليات', img: 'assets/avatar-abu-raad.webp', ai: 'heavy', wpn: 'رشاش ثقيل PKM + قاذف', perk: 'نيران إسناد كثيفة تثبّت العدو في مكانه، ويستهدف الأطقم والآليات أولاً ويُعطبها.' },
+  { id: 'haidar', name: 'أبو حيدر', role: 'مسعف ميداني', img: 'assets/avatar-abu-haidar.webp', ai: 'medic', wpn: 'كلاشنكوف قصير + حقيبة إسعاف', perk: 'يندفع أسرع من غيره لإنعاش أي مصاب، أنت أو أحد رفاقك، ويرفعه بوقت أقصر وبصحة أعلى.' },
+];
 const ORDER = ['sanaa', 'aden', 'taiz', 'hodeidah', 'dhamar', 'marib', 'amran', 'hajjah', 'saada', 'shibam', 'hazm', 'socotra', 'haraz', 'anan', 'ghula'];
 LEVELS.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 let LV = LEVELS[0];
@@ -283,4 +290,4 @@ function mergeByMaterial(root, skip = [], flat = false) {
   return root;
 }
 
-export { FOES, SET, saveSet, mergeByMaterial, lowPoly, later, $, isTouch, rnd, clamp, lerp, PI, WEAPONS, SIDE, sideOn, VW, VH, TX, TY, LEVELS, LV, HEAVY, loadout, canvas, renderer, scene, FOGC, camera, sunDir, hemi, sun, rt, postCam, postScene, postMat, flash, skyTex, sky, canvasTex, canvasTexHi, groundTex, groundNor };
+export { FOES, SET, saveSet, mergeByMaterial, lowPoly, later, $, isTouch, rnd, clamp, lerp, PI, WEAPONS, SIDE, sideOn, VW, VH, TX, TY, LEVELS, LV, HEAVY, loadout, canvas, renderer, scene, FOGC, camera, sunDir, hemi, sun, rt, postCam, postScene, postMat, flash, skyTex, sky, canvasTex, canvasTexHi, groundTex, groundNor, SQUAD };
