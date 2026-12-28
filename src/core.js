@@ -70,6 +70,12 @@ const LEVELS = [
   { id: 'ghula', name: 'غولة عجيب', on: true, zamil: 'voice/ghula_zamil.mp3', zamilName: 'زامل غولة عجيب', file: 'ghula.json', osm: 'osm/ghula.json', hs: .2, terr: true, tree: 'acacia', treeN: 90, clearR: 60, flatR: 70, road: 200, cp: .4, inner: 26, innerR: 58, roofs: 12, street: 80, chase: 2, extraTrucks: 3, tough: 1.4, fog: 0xcfc6b4, foe: 'bandit', ambush: true,
     title: 'طهّر غولة عجيب', done: 'تم تطهير غولة عجيب', go: 'تقدّم بين المزارع نحو القرية', load: 'تضاريس غولة عجيب', camR: 150, camH: 60,
     sub: 'غولة عجيب: قرى حجرية وسط المزارع والصوب الزراعية تحت الجبل، ونقيل الغولة يتلوّى صاعداً الجرف. أشدّ المراحل مقاومة: رجال كثيرون وقنّاصة فوق البيوت وسيارات رشاشات. طارد المهربين والغزاة بين البيوت والمزارع.' },
+  { id: 'hajjah', name: 'حجة', on: true, file: 'hajjah.json', osm: 'osm/hajjah.json', at: [0, 0], hs: .2, terr: true, castle: true, castleH: 30, tree: 'acacia', treeN: 70, clearR: 60, flatR: 74, road: 190, cp: .4, inner: 18, innerR: 60, roofs: 10, street: 80, chase: 1, extraTrucks: 1, tough: 1.2, fog: 0xd4c8b2, foe: 'ghuzat',
+    title: 'طهّر حجة', done: 'تم تطهير حجة', go: 'اصعد الطريق الجبلي نحو المدينة', load: 'تضاريس جبال حجة', camR: 150, camH: 70,
+    sub: 'حجة: مدينة البيوت الحجرية العالية على حافة الجبال، والمدرّجات تنحدر تحتها، وقلعة القاهرة فوق القمة. الغزاة خلف دشم الـ HESCO على الطرق المتعرّجة؛ اصعد إليهم واستعد القلعة.' },
+  { id: 'dhamar', name: 'ذمار', on: true, file: 'dhamar.json', osm: 'osm/dhamar.json', at: [0, 0], hs: .2, cones: 6, pal: 'dhamar', tree: 'acacia', treeN: 50, clearR: 60, flatR: 88, road: 230, cp: .35, inner: 16, innerR: 66, roofs: 8, street: 140, chase: 2, extraTrucks: 2, fog: 0xcfc9bc, foe: 'smug', convoy: true,
+    title: 'اعترض قافلة التهريب في ذمار', done: 'تم اعتراض القافلة وتطهير ذمار', go: 'تقدّم على طريق الهضبة نحو المدينة', load: 'هضبة ذمار', camR: 160, camH: 60,
+    sub: 'ذمار: هضبة عالية واسعة تحيط بها جبال بركانية سوداء، وأحياء قديمة من الحجر والآجر ومآذن. المهرّبون يمرّرون قوافلهم ومخازنهم على طريق الهضبة؛ اعترضها عند نقاط التفتيش ثم طهّر المدينة.' },
 ];
 let LV = LEVELS[0];
 try { const want = location.hash.slice(1) || localStorage.getItem('yemen_lvl'); const f = LEVELS.find(l => l.id === want && l.on); if (f) LV = f; } catch (e) {}

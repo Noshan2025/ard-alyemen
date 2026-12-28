@@ -45,6 +45,18 @@ function prepareTerrain(data) {
     const x = gx(i), z = gx(j), w = vnoise(x * .008 + 7, z * .008), r = Math.abs(Math.sin(x * .03 + z * .011 + vnoise(x * .012, z * .012) * 5));
     H[j * N + i] += LV.dunes * Math.pow(r, 2.5) * (.35 + w);
   }
+  if (LV.cones) { // dark volcanic cones standing up out of the plateau, well away from the town
+    const rng = (k) => (Math.sin(k * 91.7 + 3.1) * 43758.5) % 1, cs = [];
+    for (let k = 0; cs.length < LV.cones && k < 200; k++) {
+      const a = Math.abs(rng(k)) * PI * 2, r = 215 + Math.abs(rng(k + 50)) * 70, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (Math.abs(x) > PLAY - 30 || Math.abs(z) > PLAY - 30 || cs.some(c => Math.hypot(c[0] - x, c[1] - z) < 110)) continue;
+      cs.push([x, z, 30 + Math.abs(rng(k + 9)) * 26, 46 + Math.abs(rng(k + 17)) * 30]);
+    }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = gx(i), z = gx(j);
+      for (const [cx, cz, h, R] of cs) { const d = Math.hypot(x - cx, z - cz) / R; if (d < 1) { const w = 1 - d, crater = d < .22 ? (.22 - d) * 1.6 : 0; H[j * N + i] += h * (w * w * (3 - 2 * w) - crater) * (.85 + vnoise(x * .06, z * .06) * .3); } }
+    }
+  }
   // find flattest spot near center for the village
   let best = 1e9;
   const SR = LV.wallR ? 56 : LV.coast ? 200 : 130;
@@ -116,7 +128,7 @@ function prepareTerrain(data) {
       if (Math.abs(x) > PLAY - 30 || Math.abs(z) > PLAY - 30 || segDist(x, z, roadA, roadB)[0] < 45) continue;
       const h = hAt(x, z); if (h > bh) { bh = h; castle.set(x, h, z); }
     }
-    castle.y = Math.max(castle.y, village.y + 18); // the castle sits on its own knoll above the old city
+    castle.y = Math.max(castle.y, village.y + (LV.castleH || 18)); // the castle sits on its own knoll above the old city
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const x = gx(i), z = gx(j), k = j * N + i, d = Math.hypot(x - castle.x, z - castle.z);
       const w = clamp((58 - d) / 36, 0, 1); if (w > 0) H[k] = Math.max(H[k], lerp(H[k], castle.y, w * w * (3 - 2 * w)));
@@ -158,6 +170,8 @@ function buildTerrain() {
     if (LV.pal === 'marib') { t.setRGB(.86 + n2 * .05, .72 + n2 * .05, .5 + n2 * .04, THREE.SRGBColorSpace); c.lerp(t, dc < LV.flatR + 6 ? .35 : .8); }
     if (LV.pal === 'jawf') { t.setRGB(.82 + n2 * .05, .7 + n2 * .05, .52 + n2 * .04, THREE.SRGBColorSpace); c.lerp(t, dc < LV.flatR + 6 ? .3 : .65); }
     if (LV.pal === 'anan' && slope > .12) { t.setRGB(.42 + n2 * .08, .37 + n2 * .06, .32 + n2 * .05, THREE.SRGBColorSpace); c.lerp(t, clamp((slope - .12) * 3, 0, .85)); }
+    if (LV.pal === 'dhamar') { t.setRGB(.6 + n2 * .05, .55 + n2 * .05, .46 + n2 * .04, THREE.SRGBColorSpace); c.lerp(t, .55); // grey-brown soil of the high plateau
+      if (dc > LV.flatR + 20 && y > village.y + 1.5) { t.setRGB(.11 + n2 * .05, .1 + n2 * .04, .1 + n2 * .03, THREE.SRGBColorSpace); c.lerp(t, clamp((y - village.y - 1.5) / 5, 0, .95)); } } // black basalt and cinder of the volcanic cones
     if (LV.pal === 'socotra') { t.setRGB(.6 + n2 * .06, .58 + n2 * .05, .52 + n2 * .05, THREE.SRGBColorSpace); c.lerp(t, .6);
       if (slope > .08) { t.setRGB(.74 + n2 * .1, .73 + n2 * .1, .7 + n2 * .08, THREE.SRGBColorSpace); c.lerp(t, clamp((slope - .08) * 4, 0, .85)); } // grey-white limestone
       if (y > seaY + 5 && vnoise(x * .025 + 4, z * .025) > .38) { t.setRGB(.46 + n2 * .1, .5 + n2 * .1, .34, THREE.SRGBColorSpace); c.lerp(t, .35); }

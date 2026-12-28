@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { LV, PI, canvasTex, canvasTexHi, rnd, scene, later } from '../core.js';
 import { relief, stoneFill } from './houses.js';
-import { PLAY, addSolid, box, hAt, houses, roadA, roadB, segDist, village, seaY } from './terrain.js';
+import { PLAY, addSolid, box, castle, hAt, houses, roadA, roadB, segDist, village, seaY } from './terrain.js';
 import { arcadeTex, buildHouse, facadeTex, fmat, hex, plasterFill, regionStyles, tent, whiteMosque, realHouses, osmStreets, seaBoats, makeBoat } from './cities.js';
 import { mat, spawnNpc } from '../characters.js';
 import { spawnTruck } from '../vehicles/trucks.js';
@@ -383,8 +383,38 @@ function spawnStreet() {
   }
 }
 
+// ---- Hajjah: tall dressed-stone tower houses strung along the steep ridge, terraces falling away below; Al-Qahira castle crowns the summit ----
+function buildHajjah() {
+  const H = harazStyles(), cx = village.x, cz = village.z;
+  const pick = r => H[r < 60 ? (Math.random() < .7 ? 0 : 2) : (Math.random() < .6 ? 2 : 0)];
+  const nearFort = (x, z) => Math.hypot(x - castle.x, z - castle.z) < 36;
+  const real = realHouses(pick, { R: LV.flatR + 110, max: 170, gap: 1.5, slope: 1.1, skip: nearFort, floors: r => r < 60 ? 3 + (Math.random() * 3 | 0) : 2 + (Math.random() * 3 | 0) });
+  for (let i = 0, n = 0; i < 2000 && n < (real > 40 ? 0 : 46); i++) {
+    const a = rnd(0, PI * 2), r = rnd(8, LV.flatR - 6), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, w = rnd(6, 8.5), d = rnd(6, 8.5);
+    if (nearFort(x, z) || segDist(x, z, roadA, roadB)[0] < 8 + Math.max(w, d) / 2 || inStreet(x, z, 3) || houses.some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 1.5 && Math.abs(o.z - z) < (o.d + d) / 2 + 1.5)) continue;
+    buildHouse(x, z, w, d, 3 + (Math.random() * 3 | 0), pick(r)); n++;
+  }
+  osmStreets(LV.flatR + 110, true);
+  const u = new THREE.Vector2(roadA.x - cx, roadA.y - cz).normalize(), pp = new THREE.Vector2(-u.y, u.x);
+  whiteMosque(cx - pp.x * 22 - u.x * 6, cz - pp.y * 22 - u.y * 6, 14, 11, [[0, 0, 3]], true);
+}
+// ---- Dhamar: a wide high plateau ringed by dark volcanic cones; old quarters of stone and fired brick with minarets, a main road with checkpoints ----
+function buildDhamar() {
+  const H = harazStyles(), cx = village.x, cz = village.z;
+  const pick = r => H[r < 55 ? (Math.random() < .6 ? 3 : 1) : (Math.random() < .5 ? 1 : 3)];
+  const real = realHouses(pick, { R: LV.flatR + 120, max: 175, gap: 1.6, floors: r => r < 55 ? 2 + (Math.random() * 3 | 0) : 1 + (Math.random() * 3 | 0) });
+  for (let i = 0, n = 0; i < 2000 && n < (real > 40 ? 0 : 50); i++) {
+    const a = rnd(0, PI * 2), r = rnd(8, LV.flatR - 6), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, w = rnd(7, 10), d = rnd(7, 10);
+    if (segDist(x, z, roadA, roadB)[0] < 8 + Math.max(w, d) / 2 || inStreet(x, z, 3) || houses.some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 1.6 && Math.abs(o.z - z) < (o.d + d) / 2 + 1.6)) continue;
+    buildHouse(x, z, w, d, 2 + (Math.random() * 3 | 0), pick(r)); n++;
+  }
+  osmStreets(LV.flatR + 120, true);
+  const u = new THREE.Vector2(roadA.x - cx, roadA.y - cz).normalize(), pp = new THREE.Vector2(-u.y, u.x);
+  whiteMosque(cx + pp.x * 24 - u.x * 4, cz + pp.y * 24 - u.y * 4, 16, 12, [[0, 0, 3.4]], true);
+  whiteMosque(cx - pp.x * 30 + u.x * 26, cz - pp.y * 30 + u.y * 26, 12, 10, [[0, 0, 2.8]], true);
+}
 
-export { buildAmran, buildSaada, buildHodeidah, port, palmTrunk, palmLeaf, palm, fieldTex, fieldMats, fieldPatch, paveYellow, pavedDisc, wavers, flagPole, updateWavers, layPath, buildGhula, jawfStyles, buildHazm, harazStyles, buildHaraz, buildAnan, spawnStreet };
+export { buildHajjah, buildDhamar, buildAmran, buildSaada, buildHodeidah, port, palmTrunk, palmLeaf, palm, fieldTex, fieldMats, fieldPatch, paveYellow, pavedDisc, wavers, flagPole, updateWavers, layPath, buildGhula, jawfStyles, buildHazm, harazStyles, buildHaraz, buildAnan, spawnStreet };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   buildAnan: { get: () => buildAnan, enumerable: true },
@@ -392,6 +422,8 @@ Object.defineProperties(later, {
   buildHaraz: { get: () => buildHaraz, enumerable: true },
   buildHazm: { get: () => buildHazm, enumerable: true },
   buildAmran: { get: () => buildAmran, enumerable: true },
+  buildHajjah: { get: () => buildHajjah, enumerable: true },
+  buildDhamar: { get: () => buildDhamar, enumerable: true },
   paveDark: { get: () => asphaltTex, enumerable: true },
   harazStyles: { get: () => harazStyles, enumerable: true },
   buildSaada: { get: () => buildSaada, enumerable: true },

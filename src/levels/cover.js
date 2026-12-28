@@ -101,7 +101,7 @@ function put(kind, x, z, yaw, s = 1, field = false) {
 }
 // ---------- spreading them over the level ----------
 function placeCover() {
-  const cx = village.x, cz = village.z, mount = !!LV.terr || /haraz|ghula|anan|saada|taiz/.test(LV.id), coast = !!LV.sea;
+  const cx = village.x, cz = village.z, mount = !!LV.terr || /haraz|ghula|anan|saada|taiz|hajjah/.test(LV.id), coast = !!LV.sea;
   const mix = () => { const r = Math.random(); return coast ? (r < .45 ? 'bag' : r < .8 ? 'jersey' : 'stone') : mount ? (r < .55 ? 'stone' : r < .85 ? 'bag' : 'jersey') : (r < .45 ? 'bag' : r < .7 ? 'stone' : 'jersey'); };
   // 1) along the road in: positions on alternating sides, every 20-ish metres, facing the town
   const L = Math.hypot(roadB.x - roadA.x, roadB.y - roadA.y), ux = (roadB.x - roadA.x) / L, uz = (roadB.y - roadA.y) / L;

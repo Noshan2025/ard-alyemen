@@ -452,6 +452,8 @@ function buildVillage() {
   if (LV.id === 'amran') later.buildAmran();
   if (LV.id === 'saada') later.buildSaada();
   if (LV.id === 'hodeidah') later.buildHodeidah();
+  if (LV.id === 'hajjah') { later.buildHajjah(); buildFort(castle.x, castle.z, castle.y - .5, 26, 20); }
+  if (LV.id === 'dhamar') later.buildDhamar();
   later.buildStreet();
   if (LV.id === 'haraz') later.buildHaraz();
   // low stone walls + sandbags
@@ -693,6 +695,7 @@ function osmStreets(maxR, asphalt) { // cobbled (or asphalt) ribbons along the r
   const P = [], N = [], U = [], cx = village.x, cz = village.z;
   for (const [ax, az, bx, bz, h] of osmSegments()) {
     if (Math.hypot(ax - cx, az - cz) > maxR && Math.hypot(bx - cx, bz - cz) > maxR) continue;
+    if (LV.cones && Math.max(hAt(ax, az), hAt(bx, bz)) > village.y + 2.5) continue; // no street climbs the volcanic cones
     let dx = bx - ax, dz = bz - az; const L = Math.hypot(dx, dz); if (L < .01) continue; dx /= L; dz /= L;
     const sx = ax - dx * h * .6, sz = az - dz * h * .6, len = L + h * 1.2, n = Math.max(1, Math.ceil(len / 3)), px = -dz * h, pz = dx * h;
     for (let i = 0; i < n; i++) {
