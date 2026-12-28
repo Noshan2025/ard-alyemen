@@ -1,0 +1,280 @@
+// src/game.js — part of game.js, split into modules (same order, same behaviour)
+import * as THREE from 'three';
+import { $, FOGC, LEVELS, LV, PI, SIDE, VH, VW, WEAPONS, camera, canvas, clamp, flash, isTouch, lerp, loadout, postCam, postMat, postScene, renderer, rnd, rt, scene, sideOn, sky, sun, sunDir, __set_loadout, __set_SIDE, later } from './core.js';
+import { PLAY, buildTerrain, castle, hAt, houses, prepareTerrain, roadA, roadB, seaY, solids, village } from './levels/terrain.js';
+import { OSM, buildNature, buildVillage, collapseHouse, sites, trees, updateFires, __set_OSM } from './levels/cities.js';
+import { _v, castRay } from './weapons/rays.js';
+import { explode, shake, tracers, updatePlumes, updateSprites, __set_shake } from './fx.js';
+import { audioInit, battleAmb, loadClips, loadSnd, pickVoice, rotor, sfx, speak, startZamil, stopZamil } from './audio.js';
+import { mercReady, npcs, rifReady } from './characters.js';
+import { gunnerEye, trucks } from './vehicles/trucks.js';
+import { street } from './levels/streets.js';
+import { blowDrone, boss, callDrone, callMissile, drones, hiluxReady, iskReady, launchMissile, launchers, missiles, shasReady, spawnBoss, spawnDrone, spawnLaunchers, suvReady, updateDrones, updateLaunchers, updateMissiles } from './vehicles/enemy.js';
+import { updateWavers } from './levels/regions.js';
+import { curW, pickups, player, setWeapon, throwGrenade, updatePickups, useMed, vm, vmFlash } from './weapons/player.js';
+import { checkpoint, spawnLevel, startTime, __set_checkpoint } from './levels/spawn.js';
+import { breath, camDir, flashT, playerFire, recoil, startFlee, startReload, updateCompass, __set_recoil, __set_flashT } from './weapons/combat.js';
+import { projectiles, updateProjectiles } from './weapons/projectiles.js';
+import { aircraft, callAir, makeHeli, makeJet, updateAir } from './weapons/air.js';
+import { updateNpc } from './ai.js';
+import { enterVehicle, nearestTruck, updateTruck } from './vehicles/control.js';
+import { input, lookSens, touches } from './ui/input.js';
+import { buildMinimap, drawMinimap, say, updateHud } from './ui/hud.js';
+// ================= PLAYER UPDATE =================
+function updatePlayer(dt) {
+  if (!player.alive) { camera.position.y = lerp(camera.position.y, player.pos.y + .4, dt * 3); camera.rotation.z = lerp(camera.rotation.z, .6, dt * 3); return; }
+  const k = input.keys, mx = input.mx, my = input.my;
+  const sens = .0042 * lookSens();
+  player.yaw -= input.lookX * sens; player.pitch -= input.lookY * sens; player.lookDX = clamp((player.lookDX || 0) + input.lookX * .3, -14, 14);
+  input.lookX = input.lookY = 0;
+  player.pitch = clamp(player.pitch, -1.35, 1.35);
+  player.hurtT += dt;
+  if (player.hurtT > 4 && player.hp < 100) player.hp = Math.min(100, player.hp + dt * 18);
+  $('hurt').style.opacity = Math.max(0, parseFloat($('hurt').style.opacity || 0) - dt * .8);
+  if (player.airCd > 0) player.airCd -= dt;
+  player.voiceCd -= dt; player.fleeCd -= dt;
+  if (player.healT > 0) { player.healT -= dt; player.hp = Math.min(100, player.hp + dt * 22); }
+
+  if (player.vehicle) {
+    const t = player.vehicle;
+    player.pos.copy(t.pos);
+    gunnerEye(t, camera.position);
+    player.vel.set(Math.sin(t.yaw) * t.speed, 0, Math.cos(t.yaw) * t.speed);
+  } else {
+    const sprint = (input.sprint || k.ShiftLeft) && !player.ads && my < -.3;
+    const sp = player.ads ? 2.6 : sprint ? 7.2 : 4.6;
+    const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+    const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
+    const vx = (fx * -my + rx * mx) * sp, vz = (fz * -my + rz * mx) * sp;
+    player.vel.x = lerp(player.vel.x, vx, Math.min(1, dt * 10)); player.vel.z = lerp(player.vel.z, vz, Math.min(1, dt * 10));
+    let nx = player.pos.x + player.vel.x * dt, nz = player.pos.z + player.vel.z * dt;
+    const gh = hAt(player.pos.x, player.pos.z);
+    if ((player.onGround && hAt(nx, nz) - gh > 1.25 * Math.hypot(nx - player.pos.x, nz - player.pos.z) + .02) || hAt(nx, nz) < seaY - .5) { nx = player.pos.x; nz = player.pos.z; }
+    for (const s of solids) {
+      if (player.pos.y > s.y1 - .3) continue;
+      if (nx > s.x0 - .35 && nx < s.x1 + .35 && nz > s.z0 - .35 && nz < s.z1 + .35) {
+        if (player.pos.x > s.x0 - .35 && player.pos.x < s.x1 + .35) nz = player.pos.z; else nx = player.pos.x;
+      }
+    }
+    for (const t of trucks) {
+      const dx = nx - t.pos.x, dz = nz - t.pos.z, c = Math.cos(t.yaw), s = Math.sin(t.yaw);
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if (Math.abs(lx) < 1.35 && Math.abs(lz) < 2.7) { nx = player.pos.x; nz = player.pos.z; }
+    }
+    player.pos.x = clamp(nx, -PLAY, PLAY); player.pos.z = clamp(nz, -PLAY, PLAY);
+    player.vel.y -= 13 * dt; player.pos.y += player.vel.y * dt;
+    let floor = hAt(player.pos.x, player.pos.z);
+    for (const h of houses) if (Math.abs(player.pos.x - h.x) < h.w / 2 && Math.abs(player.pos.z - h.z) < h.d / 2 && player.pos.y >= h.top - .4) floor = Math.max(floor, h.top);
+    if (player.pos.y <= floor) { player.pos.y = floor; player.vel.y = 0; player.onGround = true; } else if (player.pos.y > floor + .3) player.onGround = false;
+    const bob = player.onGround ? Math.sin(performance.now() / (sprint ? 85 : 130)) * Math.hypot(player.vel.x, player.vel.z) * .006 : 0;
+    camera.position.set(player.pos.x, player.pos.y + 1.62 + bob, player.pos.z);
+    // weapon
+    const w = curW();
+    player.fireCd -= dt;
+    if (player.reloading > 0) {
+      player.reloading -= dt;
+      if (player.reloading <= 0) { const need = w.def.mag - w.mag; w.mag += need; w.res = Infinity; sfx('click'); }
+    }
+    if (input.fire && w.def.auto) playerFire();
+    if (w.mag === 0 && w.res > 0 && player.reloading <= 0 && player.fireCd <= 0 && !input.fire) startReload();
+  }
+  // camera
+  player.adsK = lerp(player.adsK, player.ads ? 1 : 0, Math.min(1, dt * 12));
+  const def = curW().def;
+  const fovT = player.vehicle ? lerp(72, 42, player.adsK) : lerp(72, def.zoom ? 72 / def.zoom : 50, player.adsK);
+  if (Math.abs(camera.fov - fovT) > .05) { camera.fov = fovT; camera.updateProjectionMatrix(); }
+  const sh = shake * shake;
+  const scoped = player.ads && def.zoom && !player.vehicle && player.adsK > .5, now2 = performance.now() / 1000;
+  if (scoped) {
+    const hold = input.keys.ShiftLeft || input.keys.ShiftRight;
+    breath.hold = hold && breath.air > 0; breath.air = clamp(breath.air + (breath.hold ? -dt / 4.5 : dt / 3), 0, 1);
+    if (hold && breath.air <= 0) breath.tired = 2.5; if (breath.tired > 0) breath.tired -= dt;
+    const amp = (breath.hold ? .08 : breath.tired > 0 ? 2.2 : 1) * (isTouch ? .55 : 1) * (player.crouch ? .6 : 1) * (Math.hypot(player.vel.x, player.vel.z) > 1 ? 2.5 : 1) * .0032 / Math.max(1, def.zoom / 4.5);
+    breath.p = lerp(breath.p, Math.sin(now2 * 1.6) * amp + Math.sin(now2 * 3.9) * amp * .25, Math.min(1, dt * 6));
+    breath.y = lerp(breath.y, Math.sin(now2 * 1.05 + 1) * amp * .8 + Math.sin(now2 * 2.7) * amp * .2, Math.min(1, dt * 6));
+  } else { breath.p *= .8; breath.y *= .8; breath.air = Math.min(1, breath.air + dt / 3); }
+  camera.rotation.set(player.pitch + breath.p + rnd(-1, 1) * sh * .03 + recoil * .3, player.yaw + breath.y + rnd(-1, 1) * sh * .03, 0);
+  if (scoped) { // the scope's shadow drifts with the breathing and the walk, the reticle stays on the aim point
+    const st = $('scope').style, bob = Math.sin(now2 * 9) * Math.hypot(player.vel.x, player.vel.z) * 1.6;
+    st.setProperty('--sx', (clamp(breath.y * -2600 + player.lookDX * 2, -28, 28)).toFixed(1) + 'px'); st.setProperty('--sy', (clamp(breath.p * 2600 + bob + recoil * 140, -28, 28)).toFixed(1) + 'px');
+    player.lookDX *= .85;
+    if ((breath.rt -= dt) <= 0) { breath.rt = .2; const h = castRay(camera.position, camDir(_v), def.range, 'ally'); $('scopeRng').textContent = h && h.t < def.range ? Math.round(h.t) + ' m' : '---'; }
+    $('scopeBr').textContent = isTouch ? '' : breath.tired > 0 ? 'نفَسك متقطّع…' : breath.hold ? 'حابس النفَس' : 'اضغط Shift لحبس النفَس';
+  }
+
+  __set_shake(Math.max(0, shake - dt * 1.6));
+  __set_recoil(Math.max(0, recoil - dt * (recoil * 12 + .05)));
+  // view model pose
+  const rl = player.reloading > 0 ? Math.sin(clamp(1 - player.reloading / def.reload, 0, 1) * PI) : 0;
+  const sway = Math.sin(performance.now() / 160) * Math.hypot(player.vel.x, player.vel.z) * .0025;
+  vm.position.set(lerp(.16, 0, player.adsK) + sway, lerp(-.17, def.kind === 'sn' ? -.085 : -.095, player.adsK) - rl * .15 + Math.abs(sway) * .5, lerp(-.5, -.36, player.adsK) + recoil * .8);
+  vm.rotation.set(recoil * 1.2 + rl * .6, rl * .4, rl * .3);
+  if (flashT > 0) { __set_flashT(flashT - (dt)); if (flashT <= 0) vmFlash.visible = false; }
+}
+
+// ================= GAME FLOW =================
+let state = 'load';
+function checkWin() {
+  if (state !== 'play') return;
+  if (!npcs.some(n => n.team === 'enemy' && n.alive)) setTimeout(() => endGame(true), 1500);
+}
+function endGame(win) {
+  if (state !== 'play') return;
+  state = 'end'; document.exitPointerLock?.(); stopZamil(); battleAmb(false);
+  const secs = (performance.now() - startTime) / 1000 | 0;
+  $('et').textContent = win ? LV.done : 'سقطت في المعركة';
+  $('es').textContent = `القتلى: ${player.kills} · الدقة: ${player.shots ? Math.round(player.hits / player.shots * 100) : 0}% · الوقت: ${secs / 60 | 0}:${String(secs % 60).padStart(2, '0')}`;
+  $('end').classList.remove('hide'); $('hud').classList.add('hide');
+  rotor(false); canvas.style.filter = '';
+}
+function startGame() {
+  audioInit(); loadClips(); loadSnd(); startZamil(); suvReady.then(spawnBoss); iskReady.then(spawnLaunchers);
+  try { if (window.speechSynthesis) { pickVoice(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+  $('menu').classList.add('hide'); $('end').classList.add('hide'); $('pause').classList.add('hide');
+  $('hud').classList.remove('hide');
+  $('tb').classList.toggle('hide', !isTouch);
+  $('rot').classList.toggle('need', true); resize();
+  if (isTouch) { try { document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch (e) {} }
+  spawnLevel();
+  state = 'play';
+  say(isTouch ? LV.go : 'انقر للتحكم بالفأرة · WASD للحركة');
+}
+function pauseGame() {
+  if (state !== 'play') return;
+  state = 'pause'; document.exitPointerLock?.();
+  $('pause').classList.remove('hide');
+}
+function toMenu() {
+  state = 'menu'; rotor(false); stopZamil(); battleAmb(false);
+  for (const id of ['end', 'pause', 'hud']) $(id).classList.add('hide');
+  $('menu').classList.remove('hide'); $('rot').classList.remove('need'); resize();
+}
+$('go').onclick = startGame;
+$('er').onclick = startGame;
+$('em').onclick = toMenu; $('pm').onclick = toMenu;
+$('pc').onclick = () => { $('pause').classList.add('hide'); state = 'play'; };
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+
+function buildMenu() {
+  $('lvls').innerHTML = LEVELS.map(l => `<button class="lv ${l.on ? 'on' : ''} ${l === LV ? 'sel' : ''}" data-id="${l.id}" ${l.on ? '' : 'disabled'}>${l.name}<small>${l === LV ? '✓ المرحلة المختارة' : l.on ? 'اضغط للانتقال' : l.note}</small></button>`).join('');
+  for (const b of $('lvls').children) b.onclick = () => {
+    const l = LEVELS.find(x => x.id === b.dataset.id);
+    if (!l?.on || l === LV) return;
+    try { localStorage.setItem('yemen_lvl', l.id); } catch (e) {}
+    $('load').classList.remove('hide'); $('lt').textContent = 'جاري تجهيز ' + l.name + '…';
+    location.hash = l.id; location.reload();
+  };
+  $('msub').textContent = LV.sub;
+  const draw = () => {
+    $('wps').innerHTML = Object.entries(WEAPONS).map(([k, w]) => `<button class="wp ${loadout.includes(k) ? 'on' : ''}" data-k="${k}">${w.name}</button>`).join('');
+    for (const b of $('wps').children) b.onclick = () => {
+      const k = b.dataset.k;
+      if (loadout.includes(k)) { if (loadout.length > 1) __set_loadout(loadout.filter(x => x !== k)); }
+      else { loadout.push(k); if (loadout.length > 3) loadout.shift(); }
+      try { localStorage.setItem('yemen_loadout', JSON.stringify(loadout)); } catch (e) {}
+      draw();
+    };
+  };
+  draw();
+  $('hint').textContent = isTouch
+    ? 'اليسار: عصا الحركة · اسحب على اليمين لتحريك النظر · زر "إسناد جوي" ثم صوّب على الهدف واختر هليكوبتر أو طائرة · اقترب من سيارة فاضية واضغط "ركوب"'
+    : 'WASD حركة · الفأرة نظر · نقر يسار إطلاق · يمين تصويب · R تلقيم · 1-3 السلاح · G قنبلة · V إسعاف · E ركوب · F إسناد جوي (H هليكوبتر، J طائرة) · Q أوامر الفرقة (هجوم = فوقهم) · Shift ركض';
+}
+
+// ================= LOOP =================
+function resize() {
+  const sd = sideOn(); document.documentElement.classList.toggle('side', sd);
+  document.body.style.width = sd ? innerHeight + 'px' : ''; document.body.style.height = sd ? innerWidth + 'px' : '';
+  const w = VW(), h = VH();
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  const pr = renderer.getPixelRatio(); rt.setSize(Math.round(w * pr), Math.round(h * pr)); postMat.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr));
+}
+addEventListener('resize', resize);
+let last = performance.now(), mmT = 0, menuT = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (state === 'load') return;
+  if (state === 'menu') {
+    menuT += dt * .05;
+    camera.position.set(village.x + Math.cos(menuT) * LV.camR, village.y + LV.camH, village.z + Math.sin(menuT) * LV.camR);
+    camera.lookAt(village.x, village.y + 6, village.z);
+    camera.rotation.order = 'YXZ';
+    vm.visible = false;
+  }
+  if (state === 'play') {
+    if (!touches.has('joy')) { const k = input.keys; input.mx = (k.KeyA || k.ArrowLeft ? -1 : 0) + (k.KeyD || k.ArrowRight ? 1 : 0); input.my = (k.KeyW || k.ArrowUp ? -1 : 0) + (k.KeyS || k.ArrowDown ? 1 : 0); }
+    for (const t of trucks) updateTruck(t, dt);
+    updateWavers(performance.now() / 1000);
+    const dIn = player.drone ? [input.mx, input.my] : null; if (dIn) { input.mx = 0; input.my = 0; }
+    updatePlayer(dt);
+    if (dIn) { input.mx = dIn[0]; input.my = dIn[1]; }
+    updateDrones(dt);
+    if (player.drone) { camera.position.copy(player.drone.pos).add(_v.set(0, .25, 0)); canvas.style.filter = 'saturate(.35) contrast(1.15)'; }
+    for (const n of npcs) updateNpc(n, dt);
+    updateProjectiles(dt);
+    updatePickups(dt);
+    updateFires(dt);
+    updateAir(dt); updateLaunchers(dt); updateMissiles(dt);
+    updateHud(dt);
+    if ((mmT += dt) > .1) { mmT = 0; drawMinimap(); }
+  }
+  if (state === 'play' || state === 'menu' || state === 'end') {
+    updateSprites(dt); updatePlumes(dt);
+    for (const o of tracers) if (o.life > 0) { o.life -= dt; if (o.life <= 0) o.m.visible = false; }
+    if (state !== 'play') for (const t of trucks) if (t.wrecked) updateTruck(t, dt);
+  }
+  flash.intensity = Math.max(0, flash.intensity - dt * 160);
+  const fp = state === 'play' ? player.pos : village;
+  sun.target.position.set(fp.x, fp.y, fp.z);
+  sun.position.copy(fp).addScaledVector(sunDir, 250);
+  sky.position.copy(camera.position);
+  if (state === 'play') updateCompass();
+  renderer.setRenderTarget(rt); renderer.render(scene, camera);
+  renderer.setRenderTarget(null); postMat.uniforms.time.value = now / 1000; renderer.render(postScene, postCam);
+}
+
+// ================= BOOT =================
+async function boot() {
+  resize();
+  const bar = $('bar').firstElementChild;
+  $('obj').textContent = LV.title;
+  scene.fog.far = LV.fogFar || 620;
+  if (LV.fog) { FOGC.set(LV.fog); scene.fog.color.copy(FOGC); sky.material.uniforms.hor.value.copy(FOGC); }
+  const res = await fetch(LV.file);
+  const total = +res.headers.get('content-length') || 0;
+  const reader = res.body.getReader(); const chunks = []; let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; bar.style.width = (total ? got / total * 100 : Math.min(95, got / 1600)) + '%'; $('lt').textContent = `جاري تحميل ${LV.load}… ${(got / 1024) | 0} ك.ب`; }
+  const data = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
+  await Promise.race([Promise.all([shasReady, hiluxReady, rifReady, mercReady]), new Promise(r => setTimeout(r, 15000))]);
+  if (LV.osm) try { __set_OSM(await (await fetch(LV.osm)).json()); } catch (e) { __set_OSM(null); }
+  prepareTerrain(data);
+  buildTerrain();
+  __set_checkpoint(buildVillage());
+  buildNature();
+  buildMinimap();
+  spawnLevel();
+  buildMenu();
+  $('load').classList.add('hide');
+  $('menu').classList.remove('hide');
+  state = 'menu';
+  window.__game = { WEAPONS, boss: () => boss, drones, spawnDrone, callDrone, blowDrone, aircraft, makeJet, makeHeli, launchers, missiles, launchMissile, callMissile, street, LV, village, roadA, roadB, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera, throwGrenade, useMed, collapseHouse, projectiles, pickups, speak, sites, seaY: () => seaY, explode, startFlee };
+}
+// keep the chosen loadout across page updates
+window.claude?.hot?.snapshot?.(() => ({ loadout }));
+const restore = d => { if (Array.isArray(d?.loadout) && d.loadout.every(k => WEAPONS[k])) __set_loadout(d.loadout); };
+if (window.claude?.hot?.ready) window.claude.hot.ready(restore); else restore(window.claude?.hot?.data ?? {});
+requestAnimationFrame(frame);
+boot().catch(e => { $('lt').textContent = 'تعذّر التحميل: ' + e.message; console.error(e); });
+$('sideBtn').addEventListener('click', () => { __set_SIDE(true); resize(); });
+$('sideBtn').addEventListener('touchend', e => { e.preventDefault(); __set_SIDE(true); resize(); }, { passive: false });
+
+
+export { updatePlayer, state, checkWin, endGame, startGame, pauseGame, toMenu, buildMenu, resize, last, mmT, menuT, frame, boot, restore };
+// names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
+Object.defineProperties(later, {
+  checkWin: { get: () => checkWin, enumerable: true },
+  endGame: { get: () => endGame, enumerable: true },
+  pauseGame: { get: () => pauseGame, enumerable: true },
+  state: { get: () => state, enumerable: true },
+});

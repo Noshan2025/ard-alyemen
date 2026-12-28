@@ -1,0 +1,114 @@
+// src/ui/input.js — part of game.js, split into modules (same order, same behaviour)
+import * as THREE from 'three';
+import { $, TX, TY, VW, canvas, isTouch, later } from '../core.js';
+import { allyReply, audioInit, speak, squadReady } from '../audio.js';
+import { blowDrone, callDrone, callMissile, launchers } from '../vehicles/enemy.js';
+import { curW, player, setWeapon, throwGrenade, useMed } from '../weapons/player.js';
+import { playerFire, startReload } from '../weapons/combat.js';
+import { callAir } from '../weapons/air.js';
+import { enterVehicle, exitVehicle, nearestTruck } from '../vehicles/control.js';
+// ================= INPUT =================
+const input = { mx: 0, my: 0, lookX: 0, lookY: 0, fire: false, sprint: false, keys: {} };
+const touches = new Map();
+const joy = $('joy'), joyK = joy.firstElementChild;
+const tz = $('tz');
+function lookSens() { const z = player.ads ? (player.vehicle ? .45 : curW().def.zoom ? 1 / curW().def.zoom : .6) : 1; return z; }
+tz.addEventListener('touchstart', e => {
+  e.preventDefault(); audioInit();
+  for (const t of e.changedTouches) {
+    if (TX(t) < VW() * .42 && !touches.has('joy')) {
+      touches.set(t.identifier, { type: 'joy', sx: TX(t), sy: TY(t) }); touches.set('joy', 1);
+      joy.style.left = TX(t) + 'px'; joy.style.top = TY(t) + 'px'; joy.classList.remove('hide');
+    } else touches.set(t.identifier, { type: 'look', lx: TX(t), ly: TY(t) });
+  }
+}, { passive: false });
+addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) {
+    const o = touches.get(t.identifier); if (!o) continue;
+    e.preventDefault();
+    if (o.type === 'joy') {
+      let dx = TX(t) - o.sx, dy = TY(t) - o.sy; const l = Math.hypot(dx, dy), m = 50;
+      if (l > m) { dx *= m / l; dy *= m / l; }
+      input.mx = dx / m; input.my = dy / m; input.sprint = l > 70;
+      joyK.style.transform = `translate(${dx}px,${dy}px)`;
+    } else {
+      input.lookX += (TX(t) - o.lx); input.lookY += (TY(t) - o.ly); o.lx = TX(t); o.ly = TY(t);
+    }
+  }
+}, { passive: false });
+function endTouch(e) {
+  for (const t of e.changedTouches) {
+    const o = touches.get(t.identifier); if (!o) continue;
+    if (o.type === 'joy') { touches.delete('joy'); input.mx = input.my = 0; input.sprint = false; joy.classList.add('hide'); joyK.style.transform = ''; }
+    if (o.type === 'fire') { input.fire = false; $('bF').classList.remove('act'); }
+    touches.delete(t.identifier);
+  }
+}
+addEventListener('touchend', endTouch); addEventListener('touchcancel', endTouch);
+function tbtn(id, fn) {
+  const b = $(id);
+  b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); audioInit(); fn(e); }, { passive: false });
+  b.addEventListener('click', e => { if (!isTouch) fn(e); });
+}
+tbtn('bF', e => { input.fire = true; $('bF').classList.add('act'); for (const t of e.changedTouches) touches.set(t.identifier, { type: 'fire', lx: TX(t), ly: TY(t) }); if (!curW().def.auto && !player.vehicle) playerFire(); });
+tbtn('bA', () => { player.ads = !player.ads; $('bA').classList.toggle('act', player.ads); });
+tbtn('bR', () => startReload());
+tbtn('bJ', () => jump());
+tbtn('bW', () => cycleWeapon());
+// tapping the weapon name / ammo box also switches weapon
+$('wn').parentElement.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); cycleWeapon(); }, { passive: false });
+tbtn('bE', () => toggleVehicle());
+tbtn('bS', () => { if (player.airCd > 0 && player.droneCd > 0 && !(launchers.some(o => o.team === 'ally' && !o.wrecked) && player.misCd <= 0)) later.say('الإسناد الجوي جاهز بعد ' + Math.ceil(player.airCd) + ' ثانية'); else $('air').classList.toggle('hide'); });
+tbtn('aH', () => callAir('heli'));
+tbtn('aJ', () => callAir('jet'));
+tbtn('aM', () => callMissile());
+tbtn('aD', () => callDrone());
+tbtn('bQ', () => cycleSquad());
+tbtn('bP', () => later.pauseGame());
+tbtn('bG', () => throwGrenade());
+tbtn('bM', () => useMed());
+function jump() { if (player.onGround && !player.vehicle) { player.vel.y = 5.2; player.onGround = false; } }
+function cycleWeapon() { setWeapon((player.w + 1) % player.weapons.length); }
+function toggleVehicle() { if (player.vehicle) exitVehicle(); else { const t = nearestTruck(); if (t) enterVehicle(t); } }
+function cycleSquad() { player.sqMode = (player.sqMode + 1) % 3; if (player.sqMode === 1) { speak('attack'); squadReady(); player.voiceCd = 6; } else if (Math.random() < .5) allyReply(); later.say('الفرقة: ' + ['لحاق بي', 'هجوم', 'ثبات في المكان'][player.sqMode]); $('bQ').innerHTML = ['الفرقة<br>لحاق', 'الفرقة<br>هجوم', 'الفرقة<br>ثبات'][player.sqMode]; }
+
+// desktop
+function mdown(e) {
+  if (later.state !== 'play' || isTouchEvt) return;
+  audioInit();
+  if (document.pointerLockElement !== canvas) { canvas.requestPointerLock?.(); return; }
+  if (e.button === 0) { input.fire = true; if (!curW().def.auto && !player.vehicle) playerFire(); }
+  if (e.button === 2) player.ads = true;
+}
+let isTouchEvt = false;
+addEventListener('touchstart', () => { isTouchEvt = true; }, { capture: true, passive: true });
+tz.addEventListener('mousedown', mdown);
+addEventListener('mouseup', e => { if (e.button === 0) input.fire = false; if (e.button === 2) player.ads = false; });
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { input.lookX += e.movementX * .8; input.lookY += e.movementY * .8; } });
+addEventListener('keydown', e => {
+  input.keys[e.code] = true;
+  if (later.state !== 'play') return;
+  if (e.code === 'KeyR') startReload();
+  if (e.code === 'Space') jump();
+  if (/^Digit[1-3]$/.test(e.code) && +e.code[5] <= player.weapons.length) setWeapon(+e.code[5] - 1);
+  if (e.code === 'KeyE') toggleVehicle();
+  if (e.code === 'KeyF') { if (player.airCd > 0 && player.droneCd > 0 && !(launchers.some(o => o.team === 'ally' && !o.wrecked) && player.misCd <= 0)) later.say('الإسناد الجوي جاهز بعد ' + Math.ceil(player.airCd) + ' ثانية'); else $('air').classList.toggle('hide'); }
+  if (e.code === 'KeyH') callAir('heli');
+  if (e.code === 'KeyM') callMissile();
+  if (e.code === 'KeyV') { if (player.drone) blowDrone(player.drone); else callDrone(); }
+  if (e.code === 'KeyJ') callAir('jet');
+  if (e.code === 'KeyQ') cycleSquad();
+  if (e.code === 'KeyG') throwGrenade();
+  if (e.code === 'KeyV') useMed();
+  if (e.code === 'Escape' || e.code === 'KeyP') later.pauseGame();
+});
+addEventListener('keyup', e => { input.keys[e.code] = false; });
+addEventListener('wheel', e => { if (later.state === 'play') setWeapon((player.w + (e.deltaY > 0 ? 1 : player.weapons.length - 1)) % player.weapons.length); });
+
+
+export { input, touches, joy, joyK, tz, lookSens, endTouch, tbtn, jump, cycleWeapon, toggleVehicle, cycleSquad, mdown, isTouchEvt };
+// names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
+Object.defineProperties(later, {
+  input: { get: () => input, enumerable: true },
+});

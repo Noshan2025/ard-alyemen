@@ -1,0 +1,86 @@
+// src/levels/houses.js — part of game.js, split into modules (same order, same behaviour)
+import * as THREE from 'three';
+import { PI, canvasTex, canvasTexHi, rnd } from '../core.js';
+// ---- Yemeni tower houses (Haraz / Sana'a style) ----
+const STY = [
+  { st: [92, 74, 58], up: [124, 96, 70], mor: '#463526' },   // Haraz brown stone
+  { st: [74, 71, 68], up: [94, 88, 82], mor: '#35312d' },    // dark basalt
+  { st: [104, 80, 58], up: [146, 100, 66], mor: '#563823' }, // fired-brick upper floors
+  { st: [120, 108, 92], up: [214, 206, 190], mor: '#cbbfa9' }, // lime-plastered (Taiz)
+  { st: [112, 96, 78], up: [206, 172, 120], mor: '#c09a64' },  // ochre-painted (Taiz)
+];
+function stoneFill(g, w, h, base, bh, mor) {
+  g.fillStyle = mor; g.fillRect(0, 0, w, h);
+  const m = Math.max(.6, bh * .1), e = Math.max(.5, bh * .1);
+  for (let y = 0; y < h; y += bh) {
+    let x = -Math.random() * bh * 2;
+    while (x < w) {
+      const bw = rnd(bh * 1.3, bh * 2.7), v = rnd(-16, 16);
+      g.fillStyle = `rgb(${base[0] + v | 0},${base[1] + v * .9 | 0},${base[2] + v * .8 | 0})`;
+      g.fillRect(x + m, y + m, bw - 2 * m, bh - 2 * m);
+      g.fillStyle = 'rgba(255,240,220,.14)'; g.fillRect(x + m, y + m, bw - 2 * m, e);              // lit top edge
+      g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x + m, y + bh - m - e, bw - 2 * m, e);           // shadowed lower edge
+      if (bh > 8) for (let k = 0; k < 3; k++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,245,230'},.07)`; g.fillRect(x + rnd(2, bw - 5), y + rnd(2, bh - 4), rnd(2, 6), rnd(1, 3)); }
+      x += bw;
+    }
+  }
+}
+const QCOL = ['#c0392b', '#2e6fb5', '#e2b93b', '#3e9a5a'];
+function qamariya(g, cx, y, r, seed) {
+  g.fillStyle = '#f2ede3'; g.beginPath(); g.arc(cx, y, r + 6, PI, 0); g.fill();
+  for (let k = 0; k < 6; k++) { g.fillStyle = QCOL[(k + seed) % 4]; g.beginPath(); g.moveTo(cx, y); g.arc(cx, y, r, PI + k * PI / 6, PI + (k + 1) * PI / 6); g.fill(); }
+  g.strokeStyle = '#f2ede3'; g.lineWidth = 2.5;
+  for (let k = 0; k <= 6; k++) { g.beginPath(); g.moveTo(cx, y); g.lineTo(cx + Math.cos(PI + k * PI / 6) * r, y + Math.sin(PI + k * PI / 6) * r); g.stroke(); }
+  g.beginPath(); g.arc(cx, y, r * .42, PI, 0); g.stroke();
+}
+function frieze(g, w, y) {
+  g.fillStyle = '#efe9de'; g.fillRect(0, y, w, 4); g.fillRect(0, y + 15, w, 3); g.fillRect(0, y + 21, w, 1.5);
+  for (let x = 0; x < w; x += 12) { g.beginPath(); g.moveTo(x, y + 4); g.lineTo(x + 6, y + 13); g.lineTo(x + 12, y + 4); g.fill(); }
+  for (let x = 6; x < w; x += 12) { g.beginPath(); g.moveTo(x, y + 18.5); g.lineTo(x + 2.5, y + 16); g.lineTo(x + 5, y + 18.5); g.lineTo(x + 2.5, y + 21); g.fill(); } // diamond row
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, y + 22.5, w, 2);
+}
+function upperTex(s, seed) {
+  return canvasTexHi(256, 256, (g, w, h) => {
+    stoneFill(g, w, h, s.up, 6.5, s.mor);
+    for (let f = 0; f < 2; f++) {
+      const fy = f * 128;
+      frieze(g, w, fy);
+      for (let b = 0; b < 2; b++) {
+        const cx = 64 + b * 128, top = fy + 66;
+        g.fillStyle = '#efe9de'; g.fillRect(cx - 34, top - 6, 68, 62);
+        g.fillStyle = s.mor; g.fillRect(cx - 31, top - 3, 62, 56);
+        g.fillStyle = '#efe9de'; g.fillRect(cx - 29, top - 1, 58, 52);
+        for (let k = 0; k < 9; k++) { g.beginPath(); g.arc(cx - 32 + k * 8, top + 58, 1.8, 0, 7); g.fill(); } // dotted sill band
+        for (const sx of [-48, 48]) { g.fillRect(cx + sx - 5, top + 6, 10, 10); g.fillStyle = '#1b120b'; g.fillRect(cx + sx - 3, top + 8, 6, 6); g.fillStyle = '#efe9de'; } // small lights
+        g.fillStyle = '#5b3a22'; g.fillRect(cx - 24, top, 48, 46);
+        g.fillStyle = '#2a1a10'; g.fillRect(cx - 1.5, top, 3, 46);
+        for (let k = 1; k < 4; k++) g.fillRect(cx - 24, top + k * 11.5, 48, 1.5);
+        qamariya(g, cx, top - 8, 23, seed + b + f);
+        g.fillStyle = '#efe9de';
+        for (let k = -2; k <= 2; k++) { g.beginPath(); g.arc(cx + k * 11, top - 40, 2.2, 0, 7); g.fill(); }
+      }
+    }
+  });
+}
+function floorTex(s) {
+  return canvasTexHi(256, 128, (g, w, h) => {
+    stoneFill(g, w, h, s.st, 10.5, s.mor);
+    for (const cx of [64, 192]) { g.fillStyle = '#e8e1d4'; g.fillRect(cx - 9, 34, 18, 30); g.fillStyle = '#140d08'; g.fillRect(cx - 4, 38, 8, 22); }
+  });
+}
+const doorTex = canvasTexHi(64, 128, (g) => {
+  g.fillStyle = '#efe9de'; g.fillRect(0, 0, 64, 128); g.beginPath(); g.arc(32, 34, 30, PI, 0); g.fill();
+  g.fillStyle = '#4b2d18'; g.fillRect(8, 36, 48, 92); g.beginPath(); g.arc(32, 36, 24, PI, 0); g.fill();
+  g.fillStyle = '#2f1c0f'; for (let x = 8; x < 56; x += 8) g.fillRect(x, 36, 1.5, 92);
+  g.fillStyle = '#b89a5a'; for (let y = 50; y < 128; y += 18) for (let x = 13; x < 56; x += 12) { g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill(); }
+});
+const relief = (t, r = .93) => new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 2.2, roughness: r });
+const upperMats = STY.map((s, i) => relief(upperTex(s, i)));
+const groundMats = STY.map(s => relief(floorTex(s), .97));
+const doorMat = new THREE.MeshStandardMaterial({ map: doorTex, roughness: .8 });
+const whiteMat = new THREE.MeshStandardMaterial({ color: 0xece5d8, roughness: .9 });
+const roofMat = new THREE.MeshStandardMaterial({ color: 0xbfae94, roughness: .97 });
+const soft = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.4, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+
+
+export { STY, stoneFill, QCOL, qamariya, frieze, upperTex, floorTex, doorTex, relief, upperMats, groundMats, doorMat, whiteMat, roofMat, soft };

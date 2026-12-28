@@ -1,0 +1,194 @@
+// src/vehicles/trucks.js — part of game.js, split into modules (same order, same behaviour)
+import * as THREE from 'three';
+import { PI, scene, later } from '../core.js';
+import { box, hAt } from '../levels/terrain.js';
+import { _v } from '../weapons/rays.js';
+import { explode } from '../fx.js';
+import { mat, npcs } from '../characters.js';
+// ================= TRUCKS =================
+const trucks = [];
+function makeTruck(color) {
+  // single-cab desert pickup (the classic "shas"): sand body, brown door stripe, black bumper and grille, white steel rims
+  const g = new THREE.Group(), body = new THREE.MeshStandardMaterial({ color, roughness: .55, metalness: .15 }), dark = mat(0x161616), trim = mat(0x2b2b2b);
+  const glass = new THREE.MeshStandardMaterial({ color: 0x1b2630, roughness: .08, metalness: .6 });
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xe9e9e9, roughness: .3, metalness: .7 }), lamp = new THREE.MeshStandardMaterial({ color: 0xfffbe8, emissive: 0x6b6450, roughness: .2 });
+  const stripe = mat(0x5a2f1e), red = new THREE.MeshStandardMaterial({ color: 0xa31612, emissive: 0x3a0605 }), amber = new THREE.MeshStandardMaterial({ color: 0xe39a2a, emissive: 0x3a2405 });
+  // body panels are side profiles extruded across the width with rounded (bevelled) edges, so the silhouette matches the real truck
+  const ext = (pts, width, m, bev = .04, x = 0, holes) => {
+    const sh = new THREE.Shape(pts.map(([u, v]) => new THREE.Vector2(u, v)));
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: width - bev * 2, bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelSegments: 3, curveSegments: 10 });
+    geo.rotateY(-PI / 2); geo.translate(x + (width - bev * 2) / 2, 0, 0);
+    const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; g.add(o); return o;
+  };
+  const arch = (cz, r, n = 10) => { const out = []; for (let i = 0; i <= n; i++) { const a = PI * i / n; out.push([cz + Math.cos(a) * r, .43 + Math.sin(a) * r]); } return out; };
+  box(1.5, .22, 4.6, dark, 0, .6, -.05, g);                                          // ladder frame
+  // lower body: nose, front wings, doors, bed sides; wheel arches cut into the bottom edge
+  const cut = cz => arch(cz, .58).reverse().filter(([, v]) => v > .82);      // rear-to-front along the bottom edge
+  ext([[2.4, .82], [2.44, 1.18], [2.36, 1.33], [1.2, 1.38], [-.4, 1.4], [-2.48, 1.38], [-2.5, .82], [-2.04, .82], ...cut(-1.45), [-.86, .82], [.96, .82], ...cut(1.55), [2.14, .82]], 1.86, body, .05);
+  // wheel arches: the bottom edge follows the wheel, built as panels around each arch
+  for (const cz of [1.55, -1.45]) for (const sx of [-1, 1]) {
+    const ring = new THREE.Shape(); ring.absarc(0, 0, .64, 0, PI, false); ring.lineTo(-.56, 0); ring.absarc(0, 0, .56, PI, 0, true); ring.lineTo(.64, 0);
+    const rg2 = new THREE.ExtrudeGeometry(ring, { depth: .16, bevelEnabled: true, bevelThickness: .02, bevelSize: .02, bevelSegments: 2 }); rg2.rotateY(PI / 2);
+    const fl = new THREE.Mesh(rg2, trim); fl.position.set(sx > 0 ? .9 : -1.06, .5, cz); fl.castShadow = true; g.add(fl);
+    box(.02, .55, 1.12, dark, sx * .9, .6, cz, g);                                    // dark wheel well behind the tyre
+  }
+  // cab: upright greenhouse with a raked windscreen, rounded roof edges
+  ext([[-.44, 1.38], [-.44, 2.1], [-.38, 2.16], [.8, 2.16], [.88, 2.1], [1.16, 1.4]], 1.8, body, .06);
+  ext([[-.3, 1.52], [-.3, 2.0], [.76, 2.0], [.98, 1.52]], 1.87, glass, 0);           // side windows (both sides)
+  ext([[.93, 2.1], [1.21, 1.44], [1.24, 1.44], [.96, 2.1]], 1.64, glass, 0);         // windscreen
+  ext([[-.52, 1.56], [-.52, 2.02], [-.5, 2.02], [-.5, 1.56]], 1.5, glass, 0);       // rear window
+  for (const sx of [-1, 1]) box(.03, .5, .05, dark, sx * .92, 1.76, .14, g);          // vent-window divider
+  ext([[.92, 1.39], [.92, 1.42], [2.3, 1.37], [2.3, 1.34]], 1.7, body, .03);         // hood crease
+  for (const sx of [-1, 1]) {
+    box(.06, .36, .36, dark, sx * .63, 1.12, 2.49, g);                                // square headlamp housing
+    const hl = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .05, 18), lamp); hl.rotation.x = PI / 2; hl.position.set(sx * .63, 1.12, 2.53); g.add(hl);
+    box(.16, .08, .05, amber, sx * .66, .9, 2.5, g);                               // indicator
+    box(.04, .05, .38, dark, sx * 1.02, 1.62, 1.0, g).rotation.y = sx * .35;        // mirror arm
+    box(.05, .26, .2, dark, sx * 1.14, 1.66, .9, g);                                 // mirror
+    box(.02, .08, 3.7, stripe, sx * .985, 1.26, .0, g);                              // side stripe
+    box(.02, .035, 3.7, stripe, sx * .985, 1.16, .0, g);
+    box(.2, .05, 1.3, trim, sx * 1.0, .7, .35, g);                                   // side step
+    box(.08, .16, .05, red, sx * .8, 1.05, -2.57, g);                               // tail lamp
+    box(.04, .04, .14, chrome, sx * .985, 1.34, .55, g);                             // door handle
+    for (const [z0, z1] of [[-.44, -.4], [1.15, 1.18]]) box(.02, .5, z1 - z0, dark, sx * .985, 1.1, (z0 + z1) / 2, g); // door shut lines
+  }
+  box(1.0, .38, .05, dark, 0, 1.12, 2.5, g);                                         // grille
+  for (let i = 0; i < 4; i++) box(.96, .025, .06, trim, 0, .98 + i * .09, 2.52, g);
+  ext([[2.38, .56], [2.62, .56], [2.66, .7], [2.62, .82], [2.38, .82]], 1.98, dark, .03); // front bumper
+  for (const sx of [-.5, .5]) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .72, 8), dark); bar.position.set(sx, 1.08, 2.66); g.add(bar); }
+  box(1.12, .05, .05, dark, 0, 1.43, 2.66, g);                                        // brush-guard top bar
+  box(.5, .12, .02, mat(0xf2f2ea), 0, .69, 2.68, g);                                  // number plate
+  // bed: floor, flat sides with a top rail, tailgate
+  box(1.76, .08, 2.02, trim, 0, .98, -1.45, g);
+  for (const sx of [-1, 1]) box(.1, .06, 2.06, body, sx * .9, 1.41, -1.45, g);
+  box(1.86, .06, .1, body, 0, 1.41, -2.47, g);
+  // wheels: black tyres, white steel rims
+  const wg = new THREE.CylinderGeometry(.43, .43, .32, 18); wg.rotateZ(PI / 2);
+  const rg = new THREE.CylinderGeometry(.25, .25, .34, 14); rg.rotateZ(PI / 2);
+  const hg = new THREE.CylinderGeometry(.08, .08, .36, 8); hg.rotateZ(PI / 2);
+  const wheels = [];
+  for (const [x, z] of [[-.95, 1.55], [.95, 1.55], [-.95, -1.45], [.95, -1.45]]) {
+    const w = new THREE.Mesh(wg, dark); w.position.set(x, .43, z); w.castShadow = true;
+    w.add(new THREE.Mesh(rg, chrome)); w.add(new THREE.Mesh(hg, trim)); g.add(w); wheels.push(w);
+  }
+  // load on the bed: rolled brown tarpaulin behind the cab, blue rope, a jerrycan
+  const tarp = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, 1.7, 10), mat(0x8a5a32)); tarp.rotation.z = PI / 2; tarp.position.set(0, 1.27, -.15); tarp.scale.set(1, 1, .8); tarp.castShadow = true; g.add(tarp);
+  for (const x of [-.5, .1, .6]) { const r = new THREE.Mesh(new THREE.TorusGeometry(.33, .02, 5, 12), mat(0x2f5fa8)); r.rotation.y = PI / 2; r.position.set(x, 1.27, -.15); g.add(r); }
+  box(.22, .34, .14, mat(0x3f5a2a), .72, 1.13, -2.3, g);
+  // swoosh stripe in red-brown, as painted on many Yemeni pickups
+  for (const sx of [-1, 1]) for (const [z, l, r] of [[1.2, 1.3, .1], [.1, 1.1, -.05], [-1.3, 1.6, 0]]) { const st = box(.02, .08, l, mat(0x8e2a1c), sx * 1.005, .98 + r * 2, z, g); st.rotation.x = r; }
+  // the real Land Cruiser 79 model replaces the drawn body when it has loaded; the guns below stay the same
+  // about a third of them are the old battered camo Hilux with a roll bar instead
+  const useHilux = later.hiluxModel && (!later.shasModel || Math.random() < .5);
+  if (useHilux || later.shasModel) {
+    for (const c of [...g.children]) g.remove(c);
+    wheels.length = 0;
+    const m = (useHilux ? later.hiluxModel : later.shasModel).clone(true), M = later.shasMats;
+    if (useHilux) m.traverse(o => { if (o.isMesh) { if (o.material.name === 'FrontColor') o.material = M._; o.castShadow = true; } });
+    else m.traverse(o => { if (o.isMesh) { o.material = o.material.name === 'body' ? body : (M[o.material.name] || M._); o.castShadow = true; } });
+    g.add(m);
+  }
+  const kr = Math.random(), kind = kr < .3 ? 'zu' : kr < .55 ? 'rkt' : 'dshk', gm = mat(0x23251f), olive = mat(0x5d6148);
+  let turret, gun, mz;
+  if (kind === 'rkt') {
+    // rocket technical: a 12-tube rocket pod on a pivot frame in the truck bed
+    box(.9, .5, .8, olive, 0, 1.35, -1.35, g); box(.16, .5, .16, gm, 0, 1.75, -1.35, g);
+    turret = new THREE.Group(); turret.position.set(0, 2.05, -1.35); g.add(turret);
+    box(.7, .08, .5, gm, 0, -.04, 0, turret);
+    gun = new THREE.Group(); gun.position.y = .38; turret.add(gun);
+    box(.92, .7, .12, olive, 0, 0, -.55, gun); box(.92, .7, .1, olive, 0, 0, .55, gun);
+    const tube = new THREE.CylinderGeometry(.085, .085, 1.4, 10), tm = mat(0x4b5038), hole = new THREE.MeshBasicMaterial({ color: 0x0b0b0a });
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+      const x = -.3 + c * .2, y = -.2 + r * .2;
+      const m = new THREE.Mesh(tube, tm); m.rotation.x = PI / 2; m.position.set(x, y, 0); gun.add(m);
+      const h = new THREE.Mesh(new THREE.CircleGeometry(.065, 10), hole); h.position.set(x, y, .705); gun.add(h);
+    }
+    box(.06, .5, .06, gm, -.52, -.3, -.2, gun);
+    mz = .75;
+  } else if (kind === 'dshk') {
+    // 12.7 mm DShK on a tall pedestal: finned barrel, conical flash hider, spade grips, ammo box
+    box(.14, 1.2, .14, gm, 0, 1.65, -1.25, g); box(.5, .06, .5, gm, 0, 1.08, -1.25, g);
+    turret = new THREE.Group(); turret.position.set(0, 2.3, -1.25); g.add(turret);
+    gun = new THREE.Group(); turret.add(gun);
+    box(.16, .2, .8, gm, 0, 0, .1, gun);
+    const fin = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .7, 10), gm); fin.rotation.x = PI / 2; fin.position.set(0, .02, .75); gun.add(fin);
+    const brl = new THREE.Mesh(new THREE.CylinderGeometry(.035, .04, .8, 8), gm); brl.rotation.x = PI / 2; brl.position.set(0, .02, 1.45); gun.add(brl);
+    const fh = new THREE.Mesh(new THREE.CylinderGeometry(.08, .04, .18, 8), gm); fh.rotation.x = PI / 2; fh.position.set(0, .02, 1.9); gun.add(fh);
+    box(.04, .1, .25, gm, -.1, -.04, -.38, gun); box(.04, .1, .25, gm, .1, -.04, -.38, gun);
+    box(.16, .2, .3, olive, .2, -.06, .1, gun);                                // ammo box
+    box(.06, .3, .06, gm, 0, -.2, 1.0, gun).rotation.x = .4;                    // front sight post
+    // gun shield like the local technicals: a welded steel plate with a sighting window and two angled wings
+    const st = new THREE.MeshStandardMaterial({ color: 0x7a7458, roughness: .75, metalness: .2 });
+    box(1.4, .42, .04, st, 0, -.2, .6, turret); box(.32, .52, .04, st, -.54, .27, .6, turret); box(.32, .52, .04, st, .54, .27, .6, turret); box(1.4, .06, .04, st, 0, .56, .6, turret);
+    for (const sx of [-1, 1]) box(.45, .8, .04, st, sx * .86, .1, .46, turret).rotation.y = sx * -.6;
+    box(.03, .3, .03, gm, -.22, .38, .62, turret); box(.03, .3, .03, gm, .22, .38, .62, turret); // window bars
+    mz = 2.0;
+  } else {
+    // twin 23 mm anti-aircraft gun: wide carriage, seat, two long barrels with flash hiders
+    box(1.1, .6, .9, olive, 0, 1.42, -1.3, g);
+    turret = new THREE.Group(); turret.position.set(0, 2.05, -1.3); g.add(turret);
+    box(1.0, .5, .6, olive, 0, -.1, 0, turret); box(.35, .05, .35, gm, -.45, -.05, -.45, turret);
+    gun = new THREE.Group(); turret.add(gun);
+    for (const sx of [-.2, .2]) {
+      box(.18, .26, .9, olive, sx, .2, .1, gun);
+      const b2 = new THREE.Mesh(new THREE.CylinderGeometry(.04, .045, 2.1, 8), gm); b2.rotation.x = PI / 2; b2.position.set(sx, .22, 1.6); gun.add(b2);
+      const f2 = new THREE.Mesh(new THREE.CylinderGeometry(.065, .05, .22, 8), gm); f2.rotation.x = PI / 2; f2.position.set(sx, .22, 2.7); gun.add(f2);
+      box(.12, .28, .22, olive, sx * 2.2, .15, .15, gun);                       // magazine boxes on the sides
+      if (sx > 0) { const st = new THREE.MeshStandardMaterial({ color: 0x55593f, roughness: .6, metalness: .5 }); box(1.4, .55, .05, st, 0, .05, .42, turret); for (const k of [-1, 1]) box(.45, .55, .05, st, k * .82, .05, .28, turret).rotation.y = k * -.6; }
+    }
+    mz = 2.8;
+  }
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0, .02, mz); gun.add(muzzle);
+  scene.add(g);
+  return { g, turret, gun, muzzle, wheels, kind };
+}
+const SHAS = [0xd8cbb0, 0xe6e0d2, 0xcdbd9b, 0xbfae8c];
+function spawnTruck(x, z, yaw, team, color) {
+  color = SHAS[(Math.random() * SHAS.length) | 0];
+  const t = { ...makeTruck(color), pos: new THREE.Vector3(x, hAt(x, z), z), yaw, speed: 0, hp: 700, team, gunner: null, wrecked: false, heat: 0, fireCd: 0, aimYaw: 0, aimPitch: 0, fireT: 0 };
+  trucks.push(t); placeTruck(t, 0); return t;
+}
+const _n = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
+function placeTruck(t, dt) {
+  const fx = Math.sin(t.yaw), fz = Math.cos(t.yaw);
+  const hf = hAt(t.pos.x + fx * 1.6, t.pos.z + fz * 1.6), hb = hAt(t.pos.x - fx * 1.6, t.pos.z - fz * 1.6);
+  const hl = hAt(t.pos.x + fz * .9, t.pos.z - fx * .9), hr = hAt(t.pos.x - fz * .9, t.pos.z + fx * .9);
+  t.pos.y = (hf + hb + hl + hr) / 4;
+  const pitch = Math.atan2(hb - hf, 3.2), roll = Math.atan2(hl - hr, 1.8);
+  t.g.position.copy(t.pos);
+  t.g.rotation.set(0, 0, 0); t.g.rotation.order = 'YXZ';
+  t.g.rotation.set(pitch, t.yaw, roll);
+  t.slope = (hf - hb) / 3.2;
+}
+function hurtTruck(t, dmg, byPlayer) {
+  if (t.wrecked) return;
+  t.hp -= dmg; if (byPlayer) t.lastBy = true;
+  if (t.hp < 220 && !t.onFire) { t.onFire = true; if (t.team === 'enemy' || later.player.vehicle === t) later.say(later.player.vehicle === t ? 'السيارة تحترق! انزل بسرعة' : t.launcher ? 'منصة العدو تحترق' : 'سيارة العدو تحترق'); }
+  if (t.hp <= 0) {
+    t.wrecked = true; t.hp = 0;
+    t.g.traverse(o => { if (o.isMesh) o.material = mat(0x1c1915); });
+    explode(_v.copy(t.pos).setY(t.pos.y + 1.2), t.civ ? 7.5 : 9, t.civ ? 170 : 220, byPlayer);
+    for (const n of npcs) if (n.onCar === t && n.alive) later.hurtNpc(n, 999, byPlayer);
+    t.smoke = 20;
+    if (t.gunner && t.gunner.alive) later.hurtNpc(t.gunner, 999, byPlayer);
+    if (later.player.vehicle === t) { later.exitVehicle(); later.hurtPlayer(70); }
+    if (t.launcher && t.team === 'ally') { later.feed('العدو دمّر منصة صواريخنا!'); later.say('خسرنا منصة الصواريخ'); }
+    if (t.team === 'enemy') {
+      later.feed(t.launcher ? (byPlayer ? 'دمّرت منصة صواريخ العدو!' : 'تدمير منصة صواريخ العدو!') : t.boss ? 'تفجّرت سيارة قائد المرتزقة!' : byPlayer ? 'دمّرت سيارة رشاش للعدو' : 'تدمير سيارة رشاش للعدو');
+      for (const n of npcs) if (n.team === 'enemy' && n.alive && !n.fled && !n.roof && !n.truck && n.pos.distanceTo(t.pos) < 30 && Math.random() < .45) later.startFlee(n);
+    }
+  }
+}
+function truckMount(t, out) { return out.set(0, 2.85, -2.15).applyMatrix4(t.g.matrixWorld); }
+function gunnerEye(t, out) { // behind the gun, looking through the shield's window
+  const k = t.kind; t.turret.updateWorldMatrix(true, false);
+  return out.set(0, k === 'zu' ? .62 : k === 'rkt' ? .95 : .42, k === 'zu' ? -.85 : k === 'rkt' ? -1.5 : -1.05).applyMatrix4(t.turret.matrixWorld);
+}
+
+
+export { trucks, makeTruck, SHAS, spawnTruck, _n, _q, _m, placeTruck, hurtTruck, truckMount, gunnerEye };
+// names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
+Object.defineProperties(later, {
+  hurtTruck: { get: () => hurtTruck, enumerable: true },
+  trucks: { get: () => trucks, enumerable: true },
+});
