@@ -106,8 +106,8 @@ const sup = { v: 0 }; // suppression: rounds cracking past and blasts nearby (0.
 // ---- glowing red tracers that fly along the bullet's real (dropping) path ----
 const flights = [], _fa = new THREE.Vector3(), _fb = new THREE.Vector3();
 for (let i = 0; i < 48; i++) {
-  const core = new THREE.Mesh(trGeo, new THREE.MeshBasicMaterial({ color: 0xff6a3a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-  const glow = new THREE.Mesh(trGeo, new THREE.MeshBasicMaterial({ color: 0xff1e06, transparent: true, opacity: .32, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  const core = new THREE.Mesh(trGeo, new THREE.MeshBasicMaterial({ color: 0xffa24a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  const glow = new THREE.Mesh(trGeo, new THREE.MeshBasicMaterial({ color: 0xff3a0a, transparent: true, opacity: .45, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   core.visible = glow.visible = false; scene.add(core, glow); flights.push({ core, glow, busy: false });
 }
 function arcTracer(pts, v, w = .055) {
@@ -127,7 +127,7 @@ function updateFlights(dt) {
     const head = flightAt(f, f.s, _fa), tail = flightAt(f, Math.max(0, f.s - clamp(f.v * .014, 3, 11)), _fb), len = head.distanceTo(tail);
     const near = Math.min(head.distanceTo(camera.position), tail.distanceTo(camera.position)) < 2.2;
     f.core.visible = f.glow.visible = len > .05 && !near; if (!f.core.visible) continue;
-    for (const [m, k] of [[f.core, 1], [f.glow, 3.6]]) { m.position.lerpVectors(head, tail, .5); m.scale.set(f.w * k, f.w * k, len); m.lookAt(head); }
+    for (const [m, k] of [[f.core, 1], [f.glow, 4.6]]) { m.position.lerpVectors(head, tail, .5); m.scale.set(f.w * k, f.w * k, len); m.lookAt(head); }
   }
 }
 // ---- flying debris: dark chunks thrown out by a blast, some still burning ----

@@ -160,7 +160,16 @@ function buildM4(g) {
 }
 const vm = new THREE.Group(); vm.scale.setScalar(.5); camera.add(vm);
 let vmGun = null, vmMuzzle = new THREE.Object3D(), vmFlash;
-vmFlash = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0xffc070, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false }));
+// the muzzle flame: a hot white-yellow core with ragged orange tongues of fire bursting out
+const flameTex = canvasTex(128, 128, (g, w, h) => {
+  const c = w / 2; g.translate(c, c);
+  for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2 + rnd(-.2, .2), L = rnd(36, 62), wd = rnd(5, 10);
+    const gr = g.createLinearGradient(0, 0, Math.cos(a) * L, Math.sin(a) * L); gr.addColorStop(0, 'rgba(255,240,180,1)'); gr.addColorStop(.45, 'rgba(255,150,40,.9)'); gr.addColorStop(1, 'rgba(255,60,0,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(Math.cos(a + 1.57) * wd, Math.sin(a + 1.57) * wd); g.lineTo(Math.cos(a) * L, Math.sin(a) * L); g.lineTo(Math.cos(a - 1.57) * wd, Math.sin(a - 1.57) * wd); g.fill(); }
+  const gr = g.createRadialGradient(0, 0, 0, 0, 0, 34); gr.addColorStop(0, 'rgba(255,255,235,1)'); gr.addColorStop(.5, 'rgba(255,200,90,.85)'); gr.addColorStop(1, 'rgba(255,110,20,0)');
+  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 34, 0, 7); g.fill();
+});
+vmFlash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: 0xffffff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false }));
 vmFlash.renderOrder = 999;
 // replace the drawn rifle in g with a textured model fitted to the same length and position; returns the new muzzle z
 function fitGunModel(g, model, top, grow = 1) {
