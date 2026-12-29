@@ -1,9 +1,9 @@
 // src/levels/streets.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
 import { mergeByMaterial, LV, PI, canvasTex, canvasTexHi, lerp, rnd, scene, later } from '../core.js';
-import { roofMat, whiteMat } from './houses.js';
+import { roofMat, whiteMat, stoneFill } from './houses.js';
 import { addSolid, box, crenels, hAt, houses, roadA, roadB, seaY, segDist, solids, texBox } from './terrain.js';
-import { facadeTex, fmat } from './cities.js';
+import { facadeTex, fmat, plasterFill } from './cities.js';
 import { mat } from '../characters.js';
 import { placeTruck, trucks } from '../vehicles/trucks.js';
 // ================= MARKET STREETS: asphalt, sidewalks, shops, signs, stalls, poles, parked cars =================
@@ -95,6 +95,20 @@ function buildStreet() {
     rotBox(2.3, .22, 4.02, sideM, P.x, y + .02, P.y, a);
     streetPt(s + 2, sd * 3.72, P); rotBox(.22, .3, 4.02, curbM, P.x, hAt(P.x, P.y) + .06, P.y, a);
   }
+  // tall street lamps over the curbs, each with a small blue banner sign, as on Sana'a's avenues
+  if (cityLevel()) {
+    const poleM = mat(0x8d9399), lampM = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
+    const banM = new THREE.MeshStandardMaterial({ roughness: .6, side: THREE.DoubleSide, map: canvasTex(64, 128, (g, w, h) => { g.fillStyle = '#1f6fb2'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(6, 6, w - 12, 3); g.fillRect(6, h - 9, w - 12, 3); g.fillStyle = '#f0c419'; g.beginPath(); g.arc(w / 2, h / 2, 14, 0, 7); g.fill(); }) });
+    for (let s = s0 + 6; s < s1 - 4; s += 22) for (const sd of [-1, 1]) {
+      if (Math.abs(s - cps) < 8) continue;
+      const Q = streetPt(s + (sd > 0 ? 11 : 0), sd * 4.1), y = hAt(Q.x, Q.y); if (y < seaY + 1) continue;
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(.07, .12, 9, 7), poleM); p.position.set(Q.x, y + 4.5, Q.y); p.castShadow = true; scene.add(p);
+      const R = streetPt(s + (sd > 0 ? 11 : 0), sd * 2.9), arm = new THREE.Vector3(R.x - Q.x, 0, R.y - Q.y);
+      const ar = new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, arm.length() + .2, 5), poleM); ar.position.set((Q.x + R.x) / 2, y + 8.8, (Q.y + R.y) / 2); ar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), arm.normalize()); scene.add(ar);
+      const head = rotBox(.35, .12, .7, poleM, R.x, y + 8.75, R.y, a + PI / 2); const lens = rotBox(.28, .03, .6, lampM, R.x, y + 8.68, R.y, a + PI / 2);
+      const ban = new THREE.Mesh(new THREE.PlaneGeometry(.55, 1.1), banM); ban.position.set(Q.x, y + 4.6, Q.y); ban.rotation.y = a; ban.translateX(.32); scene.add(ban);
+    }
+  }
   // a planted median with painted curbs down the boulevard
   if (LV.median) for (let s = s0 + 4; s < s1 - 4; s += 16) {
     const Q = streetPt(s + 5, 0), y = hAt(Q.x, Q.y);
@@ -108,7 +122,7 @@ function buildStreet() {
   for (const sd of [-1, 1]) {
     let s = s0 + rnd(2, 6);
     while (s < s1 - 6) {
-      const w = rnd(5.5, 8.5), D = rnd(7, 9.5), floors = Math.random() < .55 ? 1 : 2, mid = s + w / 2;
+      const city = cityLevel(), w = city ? rnd(7, 12) : rnd(5.5, 8.5), D = rnd(7, 9.5), floors = city ? [1, 2, 3, 3, 4, 4, 5, 6, 7][(Math.random() * 9) | 0] : Math.random() < .55 ? 1 : 2, mid = s + w / 2;
       if (Math.abs(mid - cps) < 11 || Math.random() < .12) { s += w + rnd(2.5, 5); continue; }
       const C = streetPt(mid, sd * (6.3 + D / 2)); const y0g = hAt(C.x, C.y);
       const aw = Math.abs(Math.cos(a)) * D + Math.abs(Math.sin(a)) * w, ad = Math.abs(Math.sin(a)) * D + Math.abs(Math.cos(a)) * w;
@@ -186,11 +200,66 @@ function laySurface(sa, sb, hw, tex, lift, rep) {
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: .92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   m.receiveShadow = true; scene.add(m); return m;
 }
+// ---- city blocks like today's Sana'a, Taiz and Aden: every building its own style ----
+// one texture tile = two storeys (7 m) by two bays (7 m)
+function cityFacade(st) {
+  return canvasTexHi(256, 256, (g, w, h) => {
+    const C = st.base;
+    if (st.kind === 'glass') { // blue mirror glass with white mullions and spandrel bands
+      const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, st.g1); gr.addColorStop(.5, st.g2); gr.addColorStop(1, st.g1);
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(255,255,255,.16)'; for (let i = 0; i < 6; i++) g.fillRect(rnd(0, w), 0, rnd(6, 30), h);
+      g.fillStyle = st.frame; for (let f = 0; f < 2; f++) { g.fillRect(0, f * 128, w, 12); g.fillRect(0, f * 128 + 120, w, 8); }
+      for (let x = 0; x <= w; x += 32) g.fillRect(x - 2, 0, 4, h);
+      return;
+    }
+    if (st.kind === 'stone') stoneFill(g, w, h, C, st.bh || 10, st.mor || '#cfc4b2'); else plasterFill(g, w, h, C, true);
+    for (let f = 0; f < 2; f++) {
+      const fy = f * 128;
+      if (st.band) { g.fillStyle = st.band; g.fillRect(0, fy, w, 9); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(0, fy + 9, w, 3); }
+      const cols = st.cols || 2;
+      for (let b = 0; b < cols; b++) {
+        const cx = (b + .5) * w / cols, ww = st.ww || 40, wh = st.wh || 52, top = fy + (st.wy || 42);
+        if (st.trim) { g.fillStyle = st.trim; g.fillRect(cx - ww / 2 - 6, top - 6, ww + 12, wh + 12);
+          if (st.arch) { g.beginPath(); g.arc(cx, top - 6, ww / 2 + 6, PI, 0); g.fill(); } }
+        if (st.arch) { // the Yemeni arched window with a coloured qamariya fanlight above
+          g.fillStyle = st.qam || '#f2efe6'; g.beginPath(); g.arc(cx, top, ww / 2, PI, 0); g.fill();
+          if (st.qam) { const cs = ['#d83a2a', '#2f7fd0', '#f0c419', '#2fa05a']; for (let k = 0; k < 4; k++) { g.fillStyle = cs[k]; g.beginPath(); g.moveTo(cx, top); g.arc(cx, top, ww / 2 - 4, PI + k * PI / 4, PI + (k + 1) * PI / 4); g.fill(); } }
+        }
+        g.fillStyle = st.frame || '#5a3a22'; g.fillRect(cx - ww / 2, top, ww, wh);
+        g.fillStyle = st.pane || '#1c2228'; g.fillRect(cx - ww / 2 + 3, top + 3, ww - 6, wh - 6);
+        g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(cx - ww / 2 + 3, top + 3, (ww - 6) / 2, wh - 6);
+        g.fillStyle = st.frame || '#5a3a22'; g.fillRect(cx - 1.5, top, 3, wh);
+        if (st.sill) { g.fillStyle = st.sill; g.fillRect(cx - ww / 2 - 8, top + wh + 2, ww + 16, 6); }
+        if (st.balcony && b === 0) { g.fillStyle = st.balcony; g.fillRect(cx - ww / 2 - 10, top + wh - 4, ww + 20, 14); g.fillStyle = 'rgba(0,0,0,.3)'; for (let k = 0; k < 8; k++) g.fillRect(cx - ww / 2 - 8 + k * (ww + 16) / 7, top + wh - 18, 2, 14); }
+      }
+    }
+  });
+}
+const CITY_STYLES = [
+  { kind: 'stone', base: [150, 92, 62], mor: '#e9dfcc', bh: 9, arch: true, trim: '#f4f1ea', qam: true, frame: '#3a2a1c', band: '#f4f1ea', ww: 34, wh: 50, wy: 48 }, // Sana'a brown stone, white-trimmed arches
+  { kind: 'stone', base: [205, 178, 138], mor: '#d9ccb4', bh: 12, frame: '#4a4a4a', pane: '#2a3a48', sill: '#efe8da', band: '#e8dfcc', ww: 46, wh: 54 }, // beige limestone flats
+  { kind: 'plaster', base: [226, 212, 182], arch: true, trim: '#8a5a36', frame: '#6a4a2c', pane: '#24303a', band: '#b08a62', ww: 30, wh: 60, wy: 40 }, // cream with tall brown arches
+  { kind: 'plaster', base: [186, 184, 178], frame: '#2c2c2c', pane: '#2c5a5a', sill: '#d8d6d0', balcony: '#9a9890', ww: 48, wh: 50 }, // grey concrete block, green glass
+  { kind: 'plaster', base: [238, 236, 230], frame: '#d0d4d8', pane: '#2a6fb0', band: '#2a6fb0', ww: 52, wh: 56 }, // white with blue glazing
+  { kind: 'stone', base: [176, 130, 96], mor: '#d8cdb8', bh: 11, arch: true, trim: '#e8e0cc', frame: '#2f2f2f', pane: '#30404c', ww: 40, wh: 48, balcony: '#e8e0cc' }, // tan stone with balconies
+  { kind: 'plaster', base: [214, 160, 110], frame: '#f2efe6', pane: '#203040', sill: '#f2efe6', band: '#f2efe6', ww: 42, wh: 50 }, // apricot plaster
+];
+let cityMats = null, glassMats = null;
+function cityMatsInit() {
+  if (cityMats) return;
+  cityMats = CITY_STYLES.map(st => fmat(cityFacade(st)));
+  glassMats = [['#3d7fc4', '#9cd0f2', '#f2f4f6'], ['#2b5f8a', '#6fb0d8', '#dfe4e8'], ['#4a8fa8', '#b9e4ee', '#ffffff']].map(([g1, g2, frame]) =>
+    new THREE.MeshStandardMaterial({ map: cityFacade({ kind: 'glass', g1, g2, frame }), metalness: .75, roughness: .12, envMapIntensity: 1.6 }));
+}
+const cityLevel = () => !(LV.pal === 'shibam' || LV.pal === 'marib' || LV.pal === 'anan' || LV.pal === 'socotra');
 function buildShop(x, z, w, D, floors, sd, a, s) {
   const c0 = scene.children.length;
   let y0 = 1e9; for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const px = x + Math.cos(a) * u * D / 2 + Math.sin(a) * v * w / 2, pz = z - Math.sin(a) * u * D / 2 + Math.cos(a) * v * w / 2; y0 = Math.min(y0, hAt(px, pz)); }
   y0 -= .5;
-  const H = floors * 3.5 + .5, wm = shopWall[(Math.random() * shopWall.length) | 0];
+  let wm = shopWall[(Math.random() * shopWall.length) | 0];
+  if (cityLevel()) { cityMatsInit(); wm = floors >= 5 && Math.random() < .35 ? glassMats[(Math.random() * glassMats.length) | 0] : cityMats[(Math.random() * cityMats.length) | 0]; }
+  const H = floors * 3.5 + .5;
   texBox(D, H, w, wm, roofMat, x, y0 + H / 2, z, 7, 7).rotation.y = a;
   rotBox(D + .35, .28, w + .35, whiteMat, x, y0 + H + .14, z, a); // cornice
   // the face toward the road
