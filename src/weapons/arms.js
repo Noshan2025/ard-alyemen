@@ -90,16 +90,99 @@ function arm(spec, side) {
   g.userData.base = g.position.clone();
   return g;
 }
+// ---- real arms: the tanned, dusty forearms and hands of a soldier model (models/arms.glb, cut from Microsoft
+// Rocketbox, MIT) posed onto each weapon. The hand bones are put on the grip, the fingers curl round it and a
+// two-bone solve brings the forearm and upper arm back to a shoulder off-screen. Until the model has loaded the
+// simple arms above stand in, and are swapped out as soon as it arrives.
+let REAL = null; const waiting = new Map();
+Promise.all([import('../../lib/loaders/GLTF.js'), import('../../lib/utils/SkeletonUtils.js')]).then(([{ GLTFLoader }, su]) =>
+  new GLTFLoader().load('models/arms.glb', gl => {
+    gl.scene.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; if (o.material.normalMap) o.material.normalScale.set(.8, .8); o.material.side = THREE.DoubleSide; } });
+    REAL = { scene: gl.scene, su };
+    for (const [gun, kind] of waiting) if (gun.parent && gun.userData.simpleArms) { for (const a of gun.userData.simpleArms) gun.remove(a); realArms(gun, kind); }
+    waiting.clear();
+  }, undefined, () => {})).catch(() => {});
+
+const V3 = THREE.Vector3, _M = new THREE.Matrix4(), _Mi = new THREE.Matrix4(), _q0 = new THREE.Quaternion(), _sc = new V3(), _ps = new V3();
+// give a bone an orientation (its x axis along xAx, y as near yHint as it can) and optionally a position, both in
+// the space of the model's root
+function setBone(root, bone, xAx, yHint, pos) {
+  const x = xAx.clone().normalize(), z = new V3().crossVectors(x, yHint).normalize(), y = new V3().crossVectors(z, x);
+  const q = new THREE.Quaternion().setFromRotationMatrix(_M.makeBasis(x, y, z));
+  root.updateMatrixWorld(true);
+  _Mi.copy(root.matrixWorld).invert().multiply(bone.parent.matrixWorld); _Mi.decompose(_ps, _q0, _sc);
+  bone.quaternion.copy(_q0.clone().invert().multiply(q));
+  if (pos) bone.position.copy(pos).applyMatrix4(_Mi.clone().invert());
+  bone.updateMatrixWorld(true);
+}
+const yOf = q => new V3(0, 1, 0).applyQuaternion(q);
+// pose one arm (side 1 right, -1 left) onto its grip; k > 0 pulls the support hand down to the magazine
+function poseArm(R, side, spec, k = 0) {
+  const b = R.b[side > 0 ? 'R' : 'L'], h = new THREE.Object3D();
+  h.position.set(...spec.p);
+  if (spec.ax === 'z') h.rotation.set(Math.PI / 2, 0, 0); else h.rotation.set(-(spec.rake || 0), 0, 0);
+  if (k) { h.position.add(new V3(.02 * k, -.07 * k, .2 * k)); h.rotation.x -= .5 * k; h.rotation.z += .2 * k; }
+  h.updateMatrix();
+  const br = spec.br || .02, bar = new V3(0, 1, 0).applyQuaternion(h.quaternion), pd = new V3(Math.sin(spec.palm), 0, Math.cos(spec.palm)).applyQuaternion(h.quaternion);
+  const Y = pd.clone().negate(), thumb = spec.ax === 'z' ? bar.clone().negate() : bar.clone(), Z = side > 0 ? thumb : thumb.clone().negate();
+  const X = new V3().crossVectors(Y, Z);
+  // the wrist: back from the palm along the hand, out from the bar by its radius and the thickness of the palm
+  const W = h.position.clone().addScaledVector(pd, br + .028).addScaledVector(X, -.062).addScaledVector(thumb, -.012);
+  const qH = new THREE.Quaternion().setFromRotationMatrix(_M.makeBasis(X, Y, new V3().crossVectors(X, Y)));
+  // two-bone solve from a shoulder off-screen behind and to the side
+  const a = R.len[0], c = R.len[1], reach = (a + c) * .94;
+  // the shoulder lies on the line from the wrist to a point just below and beside the eye, so the upper arm runs out of
+  // the bottom of the view the way one's own does (the eye sits at about (-.32, .34, 1) in the weapon's space)
+  const S = W.clone().addScaledVector(new V3(-.32 + side * (side > 0 ? .45 : .6), -1.3, .8).sub(W).normalize(), reach);
+  const u = W.clone().sub(S), d = Math.min(u.length(), a + c - 1e-3); u.normalize();
+  const along = (a * a - c * c + d * d) / (2 * d), up = Math.sqrt(Math.max(a * a - along * along, 0));
+  const pole = new V3(side * (side > 0 ? .6 : .45), -1, 0); pole.addScaledVector(u, -pole.dot(u)).normalize();
+  const E = S.clone().addScaledVector(u, along).addScaledVector(pole, up);
+  // keep the twist of each bone as it was at rest relative to the one below it, so the wrist and elbow do not wring
+  const qF = qH.clone().multiply(R.rest[b.hand.name].clone().invert()), qU = qF.clone().multiply(R.rest[b.fore.name].clone().invert());
+  setBone(R.root, b.up, E.clone().sub(S), yOf(qU), S);
+  setBone(R.root, b.fore, W.clone().sub(E), yOf(qF), E);
+  setBone(R.root, b.hand, X, Y, W);
+  // fingers round the bar: a thicker bar curls them less; the trigger finger lies almost straight
+  const fit = Math.min(1.15, Math.max(.55, .022 / br));
+  b.fingers.forEach((ch, i) => {
+    const trig = spec.trig && i === 0, ang = trig ? [.18, .3, .2] : [1.2, 1.35, .9].map(v => v * fit * (1 - i * .03));
+    ch.forEach((bn, j) => { bn.quaternion.copy(R.rest[bn.name]).multiply(_q0.setFromAxisAngle(new V3(0, 0, 1), ang[j])); });
+  });
+  b.thumb.forEach((bn, j) => { bn.quaternion.copy(R.rest[bn.name]).multiply(_q0.setFromAxisAngle(new V3(0, 0, 1), [.35, .45, .35][j] * fit)); });
+  R.root.updateMatrixWorld(true);
+}
+function realArms(gun, kind) {
+  const s = GRIPS[kind] || GRIPS.ak, root = REAL.su.clone(REAL.scene), bones = {};
+  root.traverse(o => { if (o.isBone || o.type === 'Object3D') bones[o.name] = o; });
+  const side = L => ({ up: bones[`Bip01_${L}_UpperArm`], fore: bones[`Bip01_${L}_Forearm`], hand: bones[`Bip01_${L}_Hand`],
+    fingers: [1, 2, 3, 4].map(f => [`Finger${f}`, `Finger${f}1`, `Finger${f}2`].map(n => bones[`Bip01_${L}_${n}`])),
+    thumb: ['Finger0', 'Finger01', 'Finger02'].map(n => bones[`Bip01_${L}_${n}`]) });
+  const R = { root, b: { R: side('R'), L: side('L') }, rest: {}, len: [] };
+  root.traverse(o => { R.rest[o.name] = o.quaternion.clone(); });
+  root.updateMatrixWorld(true);
+  const wp = o => new V3().setFromMatrixPosition(o.matrixWorld);
+  R.len = [wp(R.b.R.up).distanceTo(wp(R.b.R.fore)), wp(R.b.R.fore).distanceTo(wp(R.b.R.hand))];
+  poseArm(R, 1, s.r); poseArm(R, -1, s.l);
+  root.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+  gun.add(root);
+  gun.userData.real = { R, s };
+  return root;
+}
 // both arms for a weapon; the left one is returned on its own so the reload can pull it to the magazine
 function addArms(gun, kind) {
+  if (REAL) { realArms(gun, kind); return; }
   const s = GRIPS[kind] || GRIPS.ak;
   const right = arm(s.r, 1), left = arm(s.l, -1);
   gun.add(right); gun.add(left);
-  gun.userData.leftArm = left;
+  gun.userData.leftArm = left; gun.userData.simpleArms = [right, left];
+  waiting.set(gun, kind);
   return { right, left };
 }
 // reload: the support hand drops to the magazine and comes back (k: 0 … 1 … 0 through the reload)
 function reloadArms(gun, k) {
+  const r = gun && gun.userData.real;
+  if (r) { if (k !== r.k) { r.k = k; poseArm(r.R, -1, r.s.l, k); } return; }
   const l = gun && gun.userData.leftArm; if (!l) return;
   l.position.set(.02 * k, -.07 * k, .2 * k); l.rotation.set(-.5 * k, 0, .2 * k);
 }
@@ -129,4 +212,5 @@ function wheelHands(cab, steer, shoulderL, shoulderR) {
   };
 }
 
-export { addArms, reloadArms, wheelHands, GRIPS };
+export { addArms, reloadArms, wheelHands, GRIPS, realReady };
+function realReady() { return !!REAL; }
