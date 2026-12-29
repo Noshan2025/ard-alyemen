@@ -6,7 +6,7 @@ import { PLAY, addSolid, box, castle, hAt, houses, roadA, roadB, segDist, villag
 import { arcadeTex, buildHouse, facadeTex, fmat, hex, plasterFill, regionStyles, tent, whiteMosque, realHouses, osmStreets, seaBoats, makeBoat } from './cities.js';
 import { mat, spawnNpc } from '../characters.js';
 import { spawnTruck } from '../vehicles/trucks.js';
-import { asphaltTex, inStreet, spawnCar, street, streetPt } from './streets.js';
+import { asphaltTex, inStreet, spawnCar, street, streetPt, laneLat } from './streets.js';
 // ---- decorative palms, farm fields and the national flag ----
 const palmTrunk = new THREE.MeshStandardMaterial({ color: 0x7a6248, roughness: 1 }), palmLeaf = new THREE.MeshStandardMaterial({ color: 0x4f7a32, roughness: .9, side: THREE.DoubleSide, flatShading: true });
 function palm(x, z, h) {
@@ -377,7 +377,7 @@ function spawnStreet() {
   street.shops.filter(h => !h.dead).sort(() => Math.random() - .5).slice(0, 3).forEach(h => spawnNpc('enemy', 'merc', h.spot[0], h.spot[1], { y: h.top }));
   // a technical patrolling the market street; it chases you when it sees you
   for (let i = 0; i < (LV.chase ?? 1); i++) {
-    const Q = streetPt(street.s1 - 8 - i * 30, i % 2 ? -1.8 : 1.8);
+    const sQ = street.s1 - 8 - i * 30, Q = streetPt(sQ, laneLat(sQ, i % 2 ? 1 : -1));
     const t = spawnTruck(Q.x, Q.y, street.ang + PI, 'enemy', [0x9a8a6a, 0x5c5e52][i % 2]);
     t.gunner = spawnNpc('enemy', 'smug', t.pos.x, t.pos.z); t.gunner.truck = t; t.drive = true; t.wp = 0;
   }

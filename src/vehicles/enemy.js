@@ -7,7 +7,7 @@ import { explode, puff, shake, tracer, __set_shake } from '../fx.js';
 import { sfx } from '../audio.js';
 import { mat, npcs, spawnNpc } from '../characters.js';
 import { hurtTruck, placeTruck, trucks } from './trucks.js';
-import { street, streetPt } from '../levels/streets.js';
+import { street, streetPt, streetS, laneLat } from '../levels/streets.js';
 import { splitWheels } from './realcars.js';
 // ---- the mercenary commander's black SUV: he rides on the roof and runs when you close in ----
 // Land Cruiser 300 model: "2022-toyota-land-cruiser-300-vxr" by 007 (sketchfab.com/tangwang920), CC BY 4.0; interior, engine and badges removed, simplified
@@ -380,7 +380,8 @@ function aiDrive(t, dt) {
     tx = clamp(P.x + Math.cos(ang) * R, -PLAY + 15, PLAY - 15); tz = clamp(P.z + Math.sin(ang) * R, -PLAY + 15, PLAY - 15); want = d > 60 ? 13 : 8;
   } else { // patrol up and down the road
     const ends = [Math.max(20, street.s0 - 30), Math.min(street.L - 25, (street.on ? street.s1 : street.L * .7))];
-    const Q = streetPt(ends[t.wp || 0], (t.wp ? 1.8 : -1.8));
+    const dir = t.wp ? 1 : -1, sT = streetS(t.pos.x, t.pos.z), sG = Math.abs(sT - ends[t.wp || 0]) > 22 ? sT + dir * 18 : ends[t.wp || 0]; // keep to its own carriageway
+    const Q = streetPt(sG, laneLat(sG, dir));
     tx = Q.x; tz = Q.y; want = 7;
     if (Math.hypot(tx - t.pos.x, tz - t.pos.z) < 8) t.wp = t.wp ? 0 : 1;
   }
