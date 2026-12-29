@@ -154,6 +154,11 @@ const rackMat = new THREE.MeshStandardMaterial({ color: 0xb8bcbf, roughness: .4,
 function addLoad(g, type) {
   const B = (w, h, d, m, x, y, z, ry = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.y = ry; b.castShadow = true; g.add(b); };
   const r = Math.random();
+  if (type === 'shas' && r >= .6 && r < .85) { // a canvas canopy over the bed on hoops, as on Yemeni Land Cruiser pickups
+    const cv = new THREE.MeshStandardMaterial({ color: [0xc9bc98, 0xb8ab88, 0x9c9a80][Math.random() * 3 | 0], roughness: 1 });
+    B(1.86, 1.15, 2.25, cv, 0, 1.05 + .6, -1.32, 0); B(1.6, .05, 2.2, cv, 0, 2.25, -1.32, 0);
+    const win = new THREE.MeshStandardMaterial({ color: 0x3a3a32, roughness: .4 }); for (const sx of [-.94, .94]) B(.02, .32, .5, win, sx, 1.95, -1.0, 0);
+  }
   if (type === 'shas' && r < .6) { // mattresses, rugs and bundles piled high over the bed and the cab, tied down, as families travel
     let y = 1.05; const n = 5 + (Math.random() * 4 | 0);
     for (let i = 0; i < n; i++) { const h = rnd(.18, .3), m = i % 2 ? rugMats[Math.random() * rugMats.length | 0] : loadMats[Math.random() * loadMats.length | 0];

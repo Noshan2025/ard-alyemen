@@ -135,6 +135,37 @@ const RIG = {
   merc: { model: () => mercModel, pose: MERC_POSE, thigh: ['mixamorigLeftUpLeg', 'mixamorigRightUpLeg'], calf: ['mixamorigLeftLeg', 'mixamorigRightLeg'] }
 };
 let rifCount = 0;
+// Yemeni dress over the base figure: a wrapped shemagh turban, a ma'awaz or thobe to the shins, the belt with its jambiya,
+// a shawl over the shoulders and now and then a cartridge belt across the chest. Each piece rides on its bone.
+const TURBANS = [['#efe9df', '#b3261e', '#b3261e'], ['#e0b31a', '#b3261e', '#7a2f1a'], ['#efe9df', '#1b1b1b', '#1b1b1b'], ['#2f7a3a', '#e0b31a', '#1b3a1b'], ['#c9b48a', '#7a3a24', '#3c2a1a'], ['#f4f1ea', '#d8d0bf', '#b0a890']].map(c => tm(plaidTex(...c)));
+const MAAWAZ = [['#2f4a6b', '#e6e1d6', '#151515'], ['#5a3a2a', '#d9c27a', '#2a1a10'], ['#3a4a3a', '#c8b88a', '#1a1a1a'], ['#6b2a2a', '#e0c8a0', '#2a1010']].map(c => tm(plaidTex(...c)));
+const SHAWL = [['#efe9df', '#b3261e', '#b3261e'], ['#d9c8a2', '#8a6a3a', '#5a4020'], ['#c8c0b0', '#6a6a6a', '#3a3a3a'], ['#b8a070', '#e8dcc0', '#7a5a30']].map(c => tm(plaidTex(...c)));
+function dressYemeni(g, bones, kind) {
+  const pick = a => a[Math.random() * a.length | 0], v = new THREE.Vector3();
+  const head = bones.Head || bones.mixamorigHead, hips = bones.Pelvis || bones.mixamorigHips, chest = bones.Spine2 || bones.Spine1 || bones.mixamorigSpine2 || bones.Spine || hips;
+  if (!head || !hips) return;
+  g.updateMatrixWorld(true);
+  const at = (bone, mesh) => { mesh.castShadow = true; g.add(mesh); g.updateMatrixWorld(true); bone.attach(mesh); return mesh; };
+  const H = head.getWorldPosition(new THREE.Vector3()), P = hips.getWorldPosition(new THREE.Vector3()), C = chest.getWorldPosition(new THREE.Vector3());
+  // turban
+  const tM = pick(TURBANS), tor = new THREE.Mesh(new THREE.TorusGeometry(.11, .05, 8, 16), tM); tor.rotation.x = PI / 2; tor.position.set(H.x, H.y + .1, H.z - .01); at(head, tor);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(.115, 10, 6, 0, PI * 2, 0, PI / 2), tM); cap.position.set(H.x, H.y + .1, H.z - .01); at(head, cap);
+  if (Math.random() < .6) { const tail = new THREE.Mesh(new THREE.BoxGeometry(.1, .3, .03), tM); tail.position.set(H.x - .1, H.y - .08, H.z - .09); tail.rotation.z = .2; at(head, tail); }
+  // ma'awaz or thobe: smugglers always, our fighters about half the time
+  if (kind === 'smug' || Math.random() < .5) {
+    const thobe = Math.random() < .35, len = thobe ? .78 : .62, sk = new THREE.Mesh(new THREE.CylinderGeometry(.21, .27, len, 12, 1, true), thobe ? mat(0xe9e4d8) : pick(MAAWAZ));
+    sk.material.side = THREE.DoubleSide; sk.position.set(P.x, P.y - .05 - len / 2, P.z); at(hips, sk);
+  }
+  // belt and jambiya
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(.19, .035, 6, 16), mat(0x5a3a1c)); belt.rotation.x = PI / 2; belt.scale.set(1, .75, 1); belt.position.set(P.x, P.y + .02, P.z); at(hips, belt);
+  const jb = new THREE.Mesh(new THREE.BoxGeometry(.07, .26, .05), mat(Math.random() < .5 ? 0xb08a3c : 0x6a4a2a)); jb.position.set(P.x + .02, P.y - .03, P.z + .16); jb.rotation.z = .5; at(hips, jb);
+  const hilt = new THREE.Mesh(new THREE.BoxGeometry(.05, .09, .05), mat(0xd8c8a0)); hilt.position.set(P.x - .04, P.y + .09, P.z + .16); at(hips, hilt);
+  // shawl over the shoulders
+  if (Math.random() < .65) { const sM = pick(SHAWL), sh = new THREE.Mesh(new THREE.BoxGeometry(.5, .05, .3), sM); sh.position.set(C.x, C.y + .24, C.z - .01); at(chest, sh);
+    for (const sx of [-.13, .13]) { const t = new THREE.Mesh(new THREE.BoxGeometry(.1, .42, .03), sM); t.position.set(C.x + sx, C.y + .02, C.z + .15); at(chest, t); } }
+  // cartridge belt across the chest
+  if (Math.random() < .4) { const ab = new THREE.Mesh(new THREE.BoxGeometry(.07, .62, .05), mat(0x8a6a30)); ab.position.set(C.x, C.y + .02, C.z + .15); ab.rotation.z = .75; at(chest, ab); }
+}
 function makeRifleman(outfit, kind = 'ally') {
   const R = RIG[kind], g = new THREE.Group(), m = SU.clone(R.model()); g.add(m); g.updateMatrixWorld(true);
   if (R.tint) m.traverse(o => { if (o.isSkinnedMesh && o.material.name === 'atlas') { const t = ATLAS_VARIANTS[kind]; if (t) o.material = t; } });
@@ -148,6 +179,7 @@ function makeRifleman(outfit, kind = 'ally') {
   const L = R.thigh.map(leg), K = R.calf.map(leg);
   const legs = [new THREE.Object3D(), new THREE.Object3D()], tq = new THREE.Quaternion();
   const rig = { apply() { for (let i = 0; i < 2; i++) { const a = legs[i].rotation.x; if (L[i]) L[i].b.quaternion.copy(L[i].rest).multiply(tq.setFromAxisAngle(L[i].axis, a)); if (K[i]) K[i].b.quaternion.copy(K[i].rest).multiply(tq.setFromAxisAngle(K[i].axis, Math.max(0, -a) * 1.1)); } } };
+  if (kind === 'ally') dressYemeni(g, bones, kind); // the smugglers' model needs its own fitting first
   // rifle held across the chest
   const gun = new THREE.Group(); gun.position.set(-.07, 1.27, .36); g.add(gun);
   const gm = mat(0x1d1b19), wood = mat(0x6b3a1e);
