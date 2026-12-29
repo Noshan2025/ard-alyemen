@@ -8,11 +8,13 @@ import { hurtTruck, placeTruck, trucks, makeCab, CAB_FIT } from './trucks.js';
 import { aiDrive, bossDrive, moveVehicle } from './enemy.js';
 import { curW, player, vm } from '../weapons/player.js';
 import { heavyFire } from '../weapons/combat.js';
+import { npcs } from '../characters.js';
 // ================= VEHICLE CONTROL =================
 function nearestTruck() {
   let best = null, bd = 4.8;
   for (const t of trucks) {
-    if (t.wrecked || t.team === 'enemy' || t.civ || t.launcher) continue;
+    if (t.wrecked || t.civ || t.launcher) continue;
+    if (t.team === 'enemy' && (t.gunner && t.gunner.alive || npcs.some(n => n.truck === t && n.alive))) continue; // a technical whose crew are all dead can be taken
     const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
     if (d < bd) { bd = d; best = t; }
   }
@@ -20,13 +22,14 @@ function nearestTruck() {
 }
 const gunName = t => t.kind === 'zu' ? 'معدل 23' : t.kind === 'rkt' ? 'راجمة صواريخ' : 'دوشكا 12.7';
 function enterVehicle(t) {
-  player.vehicle = t; t.team = 'ally'; vm.visible = false; player.ads = false;
+  const was = t.team; player.vehicle = t; t.team = 'ally'; vm.visible = false; player.ads = false;
   // you climb in behind the wheel; X (or the seat button) moves you up to the gun and back
   player.seat = 'drive'; player.seatK = 0; player._base = null; player.yaw = t.yaw + PI; player.pitch = -.05;
   if (!t.cab) { const fit = CAB_FIT[t.body] || CAB_FIT.shas; t.cab = makeCab(fit); t.g.add(t.cab.g); t.eye = new THREE.Vector3(.42, fit.ey + fit.dy, -.08 + fit.dz); }
   t.cab.g.visible = true;
-  showSeat(t);
-  later.say('أنت السائق. X للانتقال إلى الرشاش');
+  // a technical taken from the enemy: straight up into the bed, onto its gun
+  if (was !== 'ally' || t.taken) { t.taken = true; player.seat = 'gun'; showSeat(t); later.say('على رشاش ' + gunName(t) + ' — X للانتقال إلى المقود'); }
+  else { showSeat(t); later.say('أنت السائق. X للانتقال إلى الرشاش'); }
 }
 // from the driver's seat the model's double-sided body panels would hide the cab: show only their outer faces meanwhile
 const ONE_SIDE = new WeakMap();

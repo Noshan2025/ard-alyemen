@@ -1,6 +1,6 @@
 // src/weapons/player.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { mergeByMaterial, $, PI, camera, canvasTex, rnd, scene, later } from '../core.js';
+import { mergeByMaterial, $, PI, camera, canvasTex, rnd, scene, later, WEAPONS } from '../core.js';
 import { soft } from '../levels/houses.js';
 import { hAt } from '../levels/terrain.js';
 import { _v } from './rays.js';
@@ -19,16 +19,38 @@ const crossTex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#2f6b3a'; g.fil
 const crateTex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#4d5536'; g.fillRect(0, 0, w, h); g.fillStyle = '#d8b03a'; g.fillRect(0, 26, w, 12); g.strokeStyle = '#2c311f'; g.lineWidth = 4; g.strokeRect(2, 2, 60, 60); });
 const pickMats = { med: new THREE.MeshStandardMaterial({ map: crossTex, roughness: .7 }), gren: new THREE.MeshStandardMaterial({ map: crateTex, roughness: .8 }), ammo: new THREE.MeshStandardMaterial({ color: 0x4d5a2c, roughness: .75 }) };
 const pickups = [];
-function addPickup(type, x, z, y) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(type === 'med' ? .55 : .7, .38, .45), pickMats[type]); m.castShadow = true;
-  const py = y ?? hAt(x, z); m.position.set(x, py + .25, z); scene.add(m);
-  pickups.push({ type, m, x, z, y: py });
+// a weapon lying on the ground: receiver, barrel, magazine and wooden stock, laid flat
+const gunMats = { metal: new THREE.MeshStandardMaterial({ color: 0x1d1b19, roughness: .5, metalness: .6 }), wood: new THREE.MeshStandardMaterial({ color: 0x6b3a1e, roughness: .8 }), tube: new THREE.MeshStandardMaterial({ color: 0x3e4a2a, roughness: .7 }) };
+function groundGun(k) {
+  const g = new THREE.Group(), B = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; g.add(b); };
+  if (k === 'rpg') { const t = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, 1.0, 10), gunMats.tube); t.rotation.x = PI / 2; g.add(t);
+    const w = new THREE.Mesh(new THREE.ConeGeometry(.08, .3, 10), gunMats.tube); w.rotation.x = PI / 2; w.position.z = .62; g.add(w); B(.04, .12, .05, gunMats.wood, 0, -.08, .1); }
+  else { const L = k === 'pkm' ? 1.15 : .9; B(.06, .1, .45, gunMats.metal, 0, 0, 0); B(.025, .025, L * .45, gunMats.metal, 0, .02, .22 + L * .22); B(.06, .09, .32, gunMats.wood, 0, -.02, -.36);
+    if (k === 'pkm') { B(.12, .12, .12, gunMats.tube, .07, -.06, .02); B(.02, .16, .02, gunMats.metal, 0, -.08, .5); } else B(.05, .16, .07, gunMats.metal, 0, -.11, .07); }
+  g.rotation.set(0, Math.random() * PI * 2, PI / 2); return g;
+}
+function addPickup(type, x, z, y, k) {
+  const m = type === 'wpn' ? groundGun(k) : new THREE.Mesh(new THREE.BoxGeometry(type === 'med' ? .55 : .7, .38, .45), pickMats[type]); m.castShadow = true;
+  const py = y ?? hAt(x, z); m.position.set(x, py + (type === 'wpn' ? .07 : .25), z); scene.add(m);
+  pickups.push({ type, m, x, z, y: py, k });
+  // keep the ground from filling up with dropped weapons: the oldest one goes first
+  const ws = pickups.filter(p => p.type === 'wpn'); if (ws.length > 14) { const o = ws[0]; scene.remove(o.m); pickups.splice(pickups.indexOf(o), 1); }
+}
+// pick up a weapon: one you already carry refills it; a new one joins the loadout, or replaces the weapon in hand when four are carried
+function takeWeapon(k) {
+  const def = WEAPONS[k], have = player.weapons.findIndex(w => w.def === def);
+  if (have >= 0) { const w = player.weapons[have]; if (w.mag >= def.mag && player.w === have) return false; w.mag = def.mag; later.feed('أخذت ذخيرة ' + def.name); return true; }
+  const main = player.weapons.filter(w => !w.def.side).length, entry = { def, mag: def.mag, res: Infinity };
+  if (main < 4) { const pi = player.weapons.findIndex(w => w.def.side); player.weapons.splice(pi < 0 ? player.weapons.length : pi, 0, entry); setWeapon(player.weapons.indexOf(entry)); }
+  else { const i = player.weapons[player.w].def.side ? (player.lastW ?? 0) : player.w; player.weapons[i] = entry; setWeapon(i); }
+  later.feed('أخذت ' + def.name + ' من الأرض'); return true;
 }
 function updatePickups(dt) {
   for (let i = pickups.length - 1; i >= 0; i--) {
     const p = pickups[i]; p.m.rotation.y += dt * 1.5;
     if (!player.alive || player.vehicle || Math.hypot(player.pos.x - p.x, player.pos.z - p.z) > 1.8 || Math.abs(player.pos.y - p.y) > 2) continue;
-    if (p.type === 'med') { if (player.med >= 4) continue; player.med++; later.feed('أخذت حقيبة إسعاف أولي'); }
+    if (p.type === 'wpn') { if (player.downed || !takeWeapon(p.k)) continue; }
+    else if (p.type === 'med') { if (player.med >= 4) continue; player.med++; later.feed('أخذت حقيبة إسعاف أولي'); }
     else if (p.type === 'ammo') {
       // refill every carried weapon: rifles a few magazines, launchers a couple of rockets
       let got = false;

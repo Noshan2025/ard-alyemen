@@ -179,7 +179,7 @@ function makeRifleman(outfit, kind = 'ally') {
   const L = R.thigh.map(leg), K = R.calf.map(leg);
   const legs = [new THREE.Object3D(), new THREE.Object3D()], tq = new THREE.Quaternion();
   const rig = { apply() { for (let i = 0; i < 2; i++) { const a = legs[i].rotation.x; if (L[i]) L[i].b.quaternion.copy(L[i].rest).multiply(tq.setFromAxisAngle(L[i].axis, a)); if (K[i]) K[i].b.quaternion.copy(K[i].rest).multiply(tq.setFromAxisAngle(K[i].axis, Math.max(0, -a) * 1.1)); } } };
-  if (kind === 'ally') dressYemeni(g, bones, kind); // the smugglers' model needs its own fitting first
+  if (kind !== 'merc') dressYemeni(g, bones, kind);
   // rifle held across the chest
   const gun = new THREE.Group(); gun.position.set(-.07, 1.27, .36); g.add(gun);
   const gm = mat(0x1d1b19), wood = mat(0x6b3a1e);
