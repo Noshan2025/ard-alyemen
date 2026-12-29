@@ -4,7 +4,7 @@ import { HEAVY, PI, clamp, lerp, rnd, later } from './core.js';
 import { PLAY, hAt, seaY, solids } from './levels/terrain.js';
 import { _v, los } from './weapons/rays.js';
 import { npcs } from './characters.js';
-import { speak } from './audio.js';
+import { speak, mateSay } from './audio.js';
 import { truckMount } from './vehicles/trucks.js';
 import { player } from './weapons/player.js';
 import { _a, _b, alertNear, npcFire, tgtPos, truckRocket } from './weapons/combat.js';
@@ -98,7 +98,7 @@ function spot(n) {
   const eye = _a.set(n.pos.x, n.pos.y + 1.6, n.pos.z), now = performance.now(); let fresh = 0;
   for (const e of npcs) { if (e.team !== 'enemy' || !e.alive) continue; tgtPos(e, _b); const d = eye.distanceTo(_b);
     if (d > 240 || !los(eye, _b)) continue; if (!(e.spotT > now)) fresh++; e.spotT = now + 9000; }
-  if (fresh >= 2 && !(n.spokeT > now)) { n.spokeT = now + 20000; later.feed(n.name + ': رصدت ' + fresh + ' أعداء — معلَّمين على الخريطة'); }
+  if (fresh >= 2 && !(n.spokeT > now)) { n.spokeT = now + 20000; later.feed(n.name + ': رصدت ' + fresh + ' أعداء — معلَّمين على الخريطة'); mateSay('spot', n); }
 }
 function pickMedics() {
   const hurt = [];
@@ -137,7 +137,7 @@ function updateNpc(n, dt) {
     if (n.role === 'sniper') spot(n);
     const t = findTarget(n);
     if (t && t !== n.target && n.team === 'enemy') n.react = rnd(.7, 1.4);
-    if (t && n.flee > 0) {} else if (t) { n.target = t; n.alerted = true; n.last = tgtPos(t, new THREE.Vector3()); if (n.team === 'enemy') alertNear(n.pos, 30); }
+    if (t && n.flee > 0) {} else if (t) { if (n.role === 'heavy' && t.truck && n.target !== t) mateSay('truck', n); n.target = t; n.alerted = true; n.last = tgtPos(t, new THREE.Vector3()); if (n.team === 'enemy') alertNear(n.pos, 30); }
     else n.target = null;
   }
   const t = n.target;

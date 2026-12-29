@@ -136,7 +136,7 @@ const LINES = {
   ready: ['أبشر يا شيخ!', 'اشتد يا شيخ!', 'أبشر! اشتد يا شيخ!', 'أبشر أبشر!'],
   down: ['أنا مصاب! إسعاف!', 'أصابوني يا قائد!'],
   heal: ['الحمد لله، تعافيت'],
-  cover: ['غطّوني يا رجال!'], follow: ['الحقوني يا رجال!'], coverR: ['مغطّينك! تقدّم!'], medic: ['اصمد! أنا جايك!'], revived: ['قوم يا بطل! قاتل!'],
+  cover: ['غطّوني يا رجال!'], spot: ['شفتهم! علّمت عليهم!'], truck: ['طقم قدّامنا! أنا له!'], follow: ['الحقوني يا رجال!'], coverR: ['مغطّينك! تقدّم!'], medic: ['اصمد! أنا جايك!'], revived: ['قوم يا بطل! قاتل!'],
 };
 let arVoice = null, voiceT = 0, subT = 0;
 function pickVoice() { try { const vs = speechSynthesis.getVoices(); arVoice = vs.find(v => /^ar[-_](YE|SA)/i.test(v.lang)) || vs.find(v => /^ar/i.test(v.lang)) || null; } catch (e) {} }
@@ -144,8 +144,8 @@ try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
 // the commander's own recorded voice (Yemeni dialect) for the attack and flee calls
 // battle calls in Yemeni dialect (ar-YE Saleh voice through a light field-radio filter). Keys: the leader's calls by name,
 // squadmates' calls as name_slot (each squadmate has his own pitch)
-const CLIPS = {"attack": [["voice/ye/attack1.mp3", "فوقهم يا رجال! فوقهم! لا يبقى منهم واحد!"], ["voice/ye/attack2.mp3", "هجوم يا رجال! هجوم! يا حمران العيون!"], ["voice/ye/attack3.mp3", "اقتحموا يا رجال! فوقهم فوقهم!"]], "cover": [["voice/ye/cover1.mp3", "غطّوني يا رجال! غطّوني!"], ["voice/ye/cover2.mp3", "ارموا عليهم، وأنا أتقدّم!"]], "follow": [["voice/ye/follow1.mp3", "الحقوني يا رجال! معي معي!"], ["voice/ye/follow2.mp3", "تحرّكوا معي، ولا تتفرّقوا!"]], "down": [["voice/ye/down1.mp3", "انضربت يا رجال! إسعاف! إسعاف!"], ["voice/ye/down2.mp3", "أصبت! أصبت! إسعاف بسرعة!"]], "nade": [["voice/ye/nade1.mp3", "قنبلة! انبطحوا!"], ["voice/ye/nade2.mp3", "انتبهوا! قنبلة!"]], "flee": [["voice/ye/flee1.mp3", "شردوا! شردوا يا رجال! الحقوهم!"], ["voice/ye/flee2.mp3", "شوفوهم هربوا! لا تخلّوهم!"], ["voice/ye/flee3.mp3", "شردوا وتركوا سلاحهم خلفهم!"]], "yes_0": [["voice/ye/yes_0_1.mp3", "أبشر يا شيخ!"], ["voice/ye/yes_0_2.mp3", "حاضرين، على أمرك!"]], "yes_1": [["voice/ye/yes_1_1.mp3", "أبشر يا شيخ!"], ["voice/ye/yes_1_2.mp3", "حاضرين، على أمرك!"]], "yes_2": [["voice/ye/yes_2_1.mp3", "أبشر يا شيخ!"], ["voice/ye/yes_2_2.mp3", "حاضرين، على أمرك!"]], "ready_0": [["voice/ye/ready_0_1.mp3", "أبشر أبشر! فوقهم!"], ["voice/ye/ready_0_2.mp3", "اشتد يا شيخ! احنا معك!"]], "ready_1": [["voice/ye/ready_1_1.mp3", "أبشر أبشر! فوقهم!"], ["voice/ye/ready_1_2.mp3", "اشتد يا شيخ! احنا معك!"]], "ready_2": [["voice/ye/ready_2_1.mp3", "أبشر أبشر! فوقهم!"], ["voice/ye/ready_2_2.mp3", "اشتد يا شيخ! احنا معك!"]], "coverR_0": [["voice/ye/coverR_0_1.mp3", "مغطّينك! تقدّم!"]], "coverR_1": [["voice/ye/coverR_1_1.mp3", "مغطّينك! تقدّم!"]], "coverR_2": [["voice/ye/coverR_2_1.mp3", "مغطّينك! تقدّم!"]], "down_0": [["voice/ye/down_0_1.mp3", "أنا مصاب! إسعاف!"]], "down_1": [["voice/ye/down_1_1.mp3", "أنا مصاب! إسعاف!"]], "down_2": [["voice/ye/down_2_1.mp3", "أنا مصاب! إسعاف!"]], "medic_0": [["voice/ye/medic_0_1.mp3", "اصمد! أنا جايك!"]], "medic_1": [["voice/ye/medic_1_1.mp3", "اصمد! أنا جايك!"]], "medic_2": [["voice/ye/medic_2_1.mp3", "اصمد! أنا جايك!"]], "revived_0": [["voice/ye/revived_0_1.mp3", "قوم يا بطل! أنت بخير، قاتل!"]], "revived_1": [["voice/ye/revived_1_1.mp3", "قوم يا بطل! أنت بخير، قاتل!"]], "revived_2": [["voice/ye/revived_2_1.mp3", "قوم يا بطل! أنت بخير، قاتل!"]]};
-const clipBuf = {};
+const CLIPS = {"attack": [["voice/ye/attack1.mp3", "فوقهم يا رجال! فوقهم! لا يبقى منهم واحد!"], ["voice/ye/attack2.mp3", "هجوم يا رجال! هجوم! يا حمران العيون!"], ["voice/ye/attack3.mp3", "اقتحموا يا رجال! فوقهم فوقهم!"]], "cover": [["voice/ye/cover1.mp3", "غطّوني يا رجال! غطّوني!"], ["voice/ye/cover2.mp3", "ارموا عليهم، وأنا أتقدّم!"]], "follow": [["voice/ye/follow1.mp3", "الحقوني يا رجال! معي معي!"], ["voice/ye/follow2.mp3", "تحرّكوا معي، ولا تتفرّقوا!"]], "down": [["voice/ye/down1.mp3", "انضربت يا رجال! إسعاف! إسعاف!"], ["voice/ye/down2.mp3", "أصبت! أصبت! إسعاف بسرعة!"]], "nade": [["voice/ye/nade1.mp3", "قنبلة! انبطحوا!"], ["voice/ye/nade2.mp3", "انتبهوا! قنبلة!"]], "flee": [["voice/ye/flee1.mp3", "شردوا! شردوا يا رجال! الحقوهم!"], ["voice/ye/flee2.mp3", "شوفوهم هربوا! لا تخلّوهم!"], ["voice/ye/flee3.mp3", "شردوا وتركوا سلاحهم خلفهم!"]], "yes_0": [["voice/ye/yes_0_1.mp3", "أبشر، عيني على الطريق!"], ["voice/ye/yes_0_2.mp3", "تمام يا أبو صايل، أنا فوق أراقب!"], ["voice/ye/yes_0_3.mp3", "حاضر، ماسك المرتفع!"]], "ready_0": [["voice/ye/ready_0_1.mp3", "أبشر! الناظور عليهم!"], ["voice/ye/ready_0_2.mp3", "اشتد يا أبو صايل، أنا أغطيك من بعيد!"], ["voice/ye/ready_0_3.mp3", "معك! أي راس يطلع أنا له!"]], "coverR_0": [["voice/ye/coverR_0_1.mp3", "تقدّم! أنا ماسك الشبابيك!"], ["voice/ye/coverR_0_2.mp3", "روح روح، القنّاصة عليهم!"]], "down_0": [["voice/ye/down_0_1.mp3", "انضربت! ما أقدر أتحرك!"], ["voice/ye/down_0_2.mp3", "أصابوني يا رجال! إسعاف!"]], "medic_0": [["voice/ye/medic_0_1.mp3", "اصمد يا بطل، أنا جايك!"]], "revived_0": [["voice/ye/revived_0_1.mp3", "قوم يا أبو صايل! الله معك!"]], "spot_0": [["voice/ye/spot_0_1.mp3", "شفتهم! على الطريق قدّامنا!"], ["voice/ye/spot_0_2.mp3", "عدو على السطح! خذوا بالكم!"], ["voice/ye/spot_0_3.mp3", "في واحد مختبي ورا الجدار!"], ["voice/ye/spot_0_4.mp3", "علّمت عليهم، شوفهم في الخريطة!"]], "yes_1": [["voice/ye/yes_1_1.mp3", "أبشر! الرشاش جاهز!"], ["voice/ye/yes_1_2.mp3", "على أمرك، معي ذخيرة كثير!"], ["voice/ye/yes_1_3.mp3", "حاضر، وين أصبّ النار؟"]], "ready_1": [["voice/ye/ready_1_1.mp3", "أبشر أبشر! أفتح عليهم الرشاش!"], ["voice/ye/ready_1_2.mp3", "اشتد يا أبو صايل! والله ما يرفعون روسهم!"], ["voice/ye/ready_1_3.mp3", "فوقهم! خلّ الرشاش يتكلم!"]], "coverR_1": [["voice/ye/coverR_1_1.mp3", "تقدّم! أنا ضاغط عليهم!"], ["voice/ye/coverR_1_2.mp3", "روح، النار ما توقف!"]], "down_1": [["voice/ye/down_1_1.mp3", "أصبت يا رجال! الرشاش وقف!"], ["voice/ye/down_1_2.mp3", "انضربت! حد يجيني!"]], "medic_1": [["voice/ye/medic_1_1.mp3", "اصمد، أنا جايك!"]], "revived_1": [["voice/ye/revived_1_1.mp3", "قوم يا رجّال! الرشاش يحتاجك!"]], "truck_1": [["voice/ye/truck_1_1.mp3", "طقم قدّامنا! أنا له!"], ["voice/ye/truck_1_2.mp3", "الطقم! ركّزوا على اللي فوقه!"], ["voice/ye/truck_1_3.mp3", "شوفوا الرامي على الطقم! أنا ماسكه!"]], "yes_2": [["voice/ye/yes_2_1.mp3", "أبشر، أنا وراك!"], ["voice/ye/yes_2_2.mp3", "حاضر، والإسعاف معي!"], ["voice/ye/yes_2_3.mp3", "على أمرك، أنا قريب منكم!"]], "ready_2": [["voice/ye/ready_2_1.mp3", "أبشر! واللي يتصاوب أنا له!"], ["voice/ye/ready_2_2.mp3", "اشتد يا أبو صايل، الله معنا!"], ["voice/ye/ready_2_3.mp3", "معك! وأي واحد ينضرب أنا جايه!"]], "coverR_2": [["voice/ye/coverR_2_1.mp3", "تقدّم، أنا وراك!"], ["voice/ye/coverR_2_2.mp3", "روح! مغطّينك!"]], "down_2": [["voice/ye/down_2_1.mp3", "انضربت! حد يسحبني!"], ["voice/ye/down_2_2.mp3", "أصبت يا رجال! ساعدوني!"]], "medic_2": [["voice/ye/medic_2_1.mp3", "اصمد! أنا جايك!"], ["voice/ye/medic_2_2.mp3", "لا تتحرك، جاي أربط الجرح!"], ["voice/ye/medic_2_3.mp3", "خلّك منبطح، أنا جايك!"]], "revived_2": [["voice/ye/revived_2_1.mp3", "قوم! ربطت الجرح، أنت بخير!"], ["voice/ye/revived_2_2.mp3", "الحمد لله على السلامة! قاتل!"], ["voice/ye/revived_2_3.mp3", "قوم يا بطل، ما فيك إلا العافية!"]]};
+const clipBuf = {}, lastClip = {};
 let voiceSrc = null;
 function loadClips() {
   if (!AC) return;
@@ -174,7 +174,8 @@ function playClip(kind) {
   const ready = (CLIPS[kind] || []).filter(([u]) => clipBuf[u]);
   if (!ready.length) loadClips(); // first call before the clips were fetched: fetch now, the device voice covers this once
   if (!ready.length || !AC || AC.state !== 'running') return null;
-  const [u, text] = ready[Math.random() * ready.length | 0];
+  const pool = ready.length > 1 ? ready.filter(([u]) => u !== lastClip[kind]) : ready;
+  const [u, text] = pool[Math.random() * pool.length | 0]; lastClip[kind] = u;
   try { voiceSrc?.stop(); } catch (e) {}
   try { window.speechSynthesis?.cancel(); } catch (e) {}
   const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = clipBuf[u]; g.gain.value = 1.7 * SET.voice;
@@ -204,13 +205,15 @@ function squadReady() {
   a.forEach((n, i) => setTimeout(() => {
     const k = 'ready_' + n.slot, ready = (CLIPS[k] || []).filter(([u]) => clipBuf[u]);
     if (ready.length && AC && AC.state === 'running') {
-      const [u, text] = ready[Math.random() * ready.length | 0]; const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = clipBuf[u]; g.gain.value = 1.5 * SET.voice;
+      const pool = ready.length > 1 ? ready.filter(([u]) => u !== lastClip[k]) : ready; const [u, text] = pool[Math.random() * pool.length | 0]; lastClip[k] = u; const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = clipBuf[u]; g.gain.value = 1.5 * SET.voice;
       src.connect(g); g.connect(master); src.start(); $('vsub').textContent = n.name + ': ' + text; subT = 2.6; return;
     }
     $('vsub').textContent = n.name + ': ' + L[i % L.length]; subT = 2.4;
     try { if (!window.speechSynthesis) return; if (!arVoice) pickVoice(); const u = new SpeechSynthesisUtterance(L[i % L.length]); u.lang = arVoice ? arVoice.lang : 'ar-SA'; if (arVoice) u.voice = arVoice; u.rate = 1.15; u.pitch = [1.25, .8, 1.05][i % 3]; u.volume = 1; speechSynthesis.speak(u); } catch (e) {}
   }, 1500 + i * 1700));
 }
+// a squadmate's own call (spotting, technicals), at most one every few seconds per man and never over another voice
+function mateSay(kind, n) { const now = performance.now(); if (!n || n.downed || !n.alive || (n.sayT || 0) > now || subT > .4) return; n.sayT = now + 14000; speak(kind, n.name); }
 function allyReply(kind = 'yes') { const a = later.npcs.filter(n => n.team === 'ally' && n.alive && !n.downed); if (a.length) setTimeout(() => speak(kind, a[Math.random() * a.length | 0].name, 1.25), 1300); }
 let rotorNode = null;
 function rotor(on) {
@@ -229,7 +232,7 @@ function rotor(on) {
 
 export function __set_subT(v) { return (subT = v); }
 
-export { AC, master, noise, audioInit, SND, sndBuf, loadSnd, playSample, ambSrc, battleAmb, whiz, sfx, cry, LINES, arVoice, voiceT, subT, pickVoice, CLIPS, clipBuf, voiceSrc, loadClips, zamil, zamilBuf, startZamil, duckZamil, stopZamil, playClip, speak, squadReady, allyReply, rotorNode, rotor, crack, setVolume };
+export { AC, master, noise, audioInit, SND, sndBuf, loadSnd, playSample, ambSrc, battleAmb, whiz, sfx, cry, LINES, arVoice, voiceT, subT, pickVoice, CLIPS, clipBuf, voiceSrc, loadClips, zamil, zamilBuf, startZamil, duckZamil, stopZamil, playClip, speak, squadReady, mateSay, allyReply, rotorNode, rotor, crack, setVolume };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   sfx: { get: () => sfx, enumerable: true },
