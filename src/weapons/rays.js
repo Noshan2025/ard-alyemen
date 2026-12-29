@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { later } from '../core.js';
 import { hAt, solids } from '../levels/terrain.js';
-import { TT, trees } from '../levels/cities.js';
+import { treeT, trees } from '../levels/cities.js';
 // ================= LINE OF SIGHT / RAYS =================
 const _v = new THREE.Vector3();
 function los(a, b) {
@@ -74,7 +74,7 @@ function castRay(o, d, maxT, shooterTeam) {
   for (const tr of trees) {
     if (Math.abs(tr.x - o.x) > maxT || Math.abs(tr.z - o.z) > maxT) continue;
     const k = tr.k * (1 - tr.char * .45);
-    let t = raySphere(o, d, _c.set(tr.x, tr.y + TT.ch * tr.k, tr.z), TT.cr * k);
+    const TT = treeT(tr); let t = raySphere(o, d, _c.set(tr.x, tr.y + TT.ch * tr.k, tr.z), TT.cr * k);
     t = Math.min(t, raySphere(o, d, _c.set(tr.x, tr.y + TT.th * .45 * tr.k, tr.z), .3 * TT.tr * tr.k));
     if (t < best.t) best = { t, kind: 'tree', obj: tr };
   }

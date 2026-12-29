@@ -824,6 +824,48 @@ const TREES = {
   dragon: { th: 3.4, tr: 2.2, ch: 3.7, cs: [3.3, 1.5], cr: 2.9, h: [.22, .3], s: [.25, .4], l: [.15, .21] },
 };
 const TT = TREES[LV.tree || 'acacia'];
+// extra species planted beside the level's own: the ficus street tree with its clipped round head, and the tall pencil cypress
+const SPT = {
+  ficus: { th: 2.3, tr: 1, ch: 3.1, cs: [.82, .62], cr: 2.4, h: [.25, .3], s: [.3, .45], l: [.42, .52], broad: true, tk: [.7, .78] },
+  cypress: { th: 1.4, tr: .9, ch: 4.6, cs: [1, 1], cr: 1.3, h: [.27, .32], s: [.35, .5], l: [.3, .38] },
+};
+let MAIN = null; const SPEC = {};
+const treeT = t => (t.sp || MAIN).T;
+// the cypress: small leaf cards packed into a tall flame-shaped spindle, about 8 m
+function cypressCrown() {
+  const pos = [], nor = [], uv = [], col = [], idx = [], u = new THREE.Vector3(), v = new THREE.Vector3(), q = new THREE.Quaternion();
+  for (let k = 0; k < 90; k++) {
+    const y = rnd(-3.8, 3.9), t = (y + 3.8) / 7.7, R = 1.05 * Math.sin(Math.min(1, t * 1.25 + .08) * PI * .5) * (1 - t * .85) + .08, th = rnd(0, PI * 2), r = R * Math.sqrt(rnd(.2, 1));
+    const cx = Math.cos(th) * r, cz = Math.sin(th) * r, n = new THREE.Vector3(Math.cos(th), .6, Math.sin(th)).normalize();
+    q.setFromEuler(new THREE.Euler(rnd(-.3, .3), rnd(0, PI), rnd(-.3, .3))); u.set(1, 0, 0).applyQuaternion(q); v.set(0, 1, 0).applyQuaternion(q);
+    const sw = rnd(.7, 1.1), sh2 = rnd(1.2, 1.8), shade = THREE.MathUtils.clamp(.75 + t * .3 + r / (R + .01) * .15, .7, 1.2), b = pos.length / 3;
+    for (const [a1, a2] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      pos.push(cx + (u.x * a1 * sw + v.x * a2 * sh2) / 2, y + (u.y * a1 * sw + v.y * a2 * sh2) / 2, cz + (u.z * a1 * sw + v.z * a2 * sh2) / 2);
+      nor.push(n.x, n.y, n.z); uv.push((a1 + 1) / 2, (a2 + 1) / 2); col.push(shade, shade, shade);
+    }
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  return g;
+}
+function leafMat() { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, map: leafTex(), alphaTest: .4, vertexColors: true, roughness: .9, side: THREE.DoubleSide, emissive: 0x1c2a10 }); return m; }
+function makeSpecies(kind, n) {
+  const T = SPT[kind], broad = !!T.broad;
+  const trunk = new THREE.InstancedMesh(broad ? broadTrunk() : new THREE.CylinderGeometry(.12, .2, 1, 6), new THREE.MeshStandardMaterial({ map: barkTex(), color: 0xb8a890, roughness: 1 }), n);
+  const crown = new THREE.InstancedMesh(broad ? broadCrown() : cypressCrown(), leafMat(), n);
+  crown.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: crown.material.map, alphaTest: .45 });
+  for (const m of [trunk, crown]) { m.castShadow = m.receiveShadow = true; m.count = 0; scene.add(m); }
+  return (SPEC[kind] = { T, trunk, crown, n: 0, max: n });
+}
+// add a tree of a given species (or the level's own when kind is null); returns false when that species is full
+function plantTree(x, z, k, kind) {
+  const S = kind ? SPEC[kind] : MAIN; if (!S || (kind && S.n >= S.max)) return false;
+  const T = S.T, i = kind ? S.n++ : trees.filter(o => !o.sp).length;
+  const t = { x, y: hAt(x, z), z, k, sp: kind ? S : null, i, burn: 0, burnt: false, heat: 0, char: 0, tint: new THREE.Color().setHSL(rnd(...T.h), rnd(...T.s), rnd(...T.l)) };
+  trees.push(t); setTree(t); if (kind) S.trunk.count = S.crown.count = S.n; return t;
+}
 function crownGeo() {
   if (LV.tree === 'palm') { // a fan of drooping fronds
     const ps = [], ns = [];
@@ -873,18 +915,26 @@ function broadTrunk() {
 const BURNT = new THREE.Color(0x15110d), _col = new THREE.Color();
 function buildNature() {
   const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: LV.pal === 'socotra' ? 0xcac6bc : 0x8c7a66, roughness: 1, flatShading: true }), 420);
-  const TN = LV.treeN || 170;
+  const MT = later.street ? later.street.medTrees : [], TN = LV.treeN || 170;
   trunkIM = new THREE.InstancedMesh(TT.broad ? broadTrunk() : new THREE.CylinderGeometry(LV.tree === 'palm' ? .16 : .12, LV.tree === 'palm' ? .24 : .2, 1, 6), TT.broad ? new THREE.MeshStandardMaterial({ map: barkTex(), color: 0xb8a890, roughness: 1 }) : new THREE.MeshStandardMaterial({ color: LV.tree === 'palm' ? 0x6b5640 : LV.tree === 'dragon' ? 0x8f8578 : 0x4e3a28, roughness: 1 }), TN);
   crownIM = new THREE.InstancedMesh(crownGeo(), TT.broad ? new THREE.MeshStandardMaterial({ color: 0xffffff, map: leafTex(), alphaTest: .4, vertexColors: true, roughness: .9, side: THREE.DoubleSide, emissive: 0x1c2a10 }) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, side: LV.tree ? THREE.DoubleSide : THREE.FrontSide }), TN);
+  trees.length = 0; MAIN = { T: TT, trunk: trunkIM, crown: crownIM };
+  for (const k in SPEC) delete SPEC[k];
+  makeSpecies('ficus', MT.length + 40); makeSpecies('cypress', 30);
   if (TT.broad) crownIM.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: crownIM.material.map, alphaTest: .45 });
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
   let ri = 0;
   const clear = (x, z) => Math.hypot(x - village.x, z - village.z) > (LV.clearR || (LV.wallR ? LV.wallR + 9 : 50)) && hAt(x, z) > seaY + .8 && (!LV.treeLow || hAt(x, z) < village.y + LV.treeLow) && (!LV.grove || vnoise(x * .03 + 9, z * .03) > .42) && (!LV.forest || (hAt(x, z) > seaY + 5 && vnoise(x * .025 + 4, z * .025) > .38)) && segDist(x, z, roadA, roadB)[0] > 7 && !later.inStreet(x, z, 4) && !houses.some(o => Math.abs(o.x - x) < o.w / 2 + 2 && Math.abs(o.z - z) < o.d / 2 + 2);
-  for (const [gx3, gz3] of gardens) for (let k = 0; k < 2 && trees.length < Math.min(60, TN); k++) {
-    const x = gx3 + rnd(-3, 3), z = gz3 + rnd(-3, 3), y = hAt(x, z);
-    const t = { x, y, z, k: rnd(.9, 1.3), i: trees.length, burn: 0, burnt: false, heat: 0, char: 0, tint: new THREE.Color().setHSL(rnd(.2, .28), rnd(.35, .5), rnd(.22, .3)) };
-    trees.push(t); setTree(t);
+  for (const [gx3, gz3] of gardens) for (let k = 0; k < 2 && trees.length < Math.min(60, TN); k++) { // garden trees: ficus, cypress or the local tree
+    const x = gx3 + rnd(-3, 3), z = gz3 + rnd(-3, 3), r = Math.random();
+    if (r < .35 && plantTree(x, z, rnd(.8, 1.05), 'ficus')) continue;
+    if (r < .55 && LV.tree !== 'palm' && plantTree(x, z, rnd(.85, 1.15), 'cypress')) continue;
+    const t = plantTree(x, z, rnd(.9, 1.3), null); t.tint.setHSL(rnd(.2, .28), rnd(.35, .5), rnd(.22, .3)).lerp(new THREE.Color().setHSL(rnd(...TT.h), rnd(...TT.s), rnd(...TT.l)), TT.broad ? 1 : 0);
   }
+  MT.forEach(([x, z], j) => { // the avenue's median: clipped ficus, with a pair of cypresses now and then
+    const cyp = LV.tree !== 'palm' && j % 5 === 2;
+    const t = plantTree(x, z, cyp ? rnd(.8, .95) : rnd(.85, 1), cyp ? 'cypress' : 'ficus'); if (t) t.y += .2, setTree(t);
+  });
   for (let i = 0; i < (LV.forest ? 40000 : 9000) && (ri < 420 || trees.length < TN); i++) {
     const ext = LV.forest && trees.length > 200 ? 330 : 420, x = rnd(-ext, ext), z = rnd(-ext, ext);
     if (!clear(x, z)) continue;
@@ -893,12 +943,12 @@ function buildNature() {
       const k = rnd(.4, Math.random() < .1 ? 3.2 : 1.4);
       e.set(rnd(0, 3), rnd(0, 3), rnd(0, 3)); q.setFromEuler(e); s.set(k * rnd(.8, 1.6), k * rnd(.5, 1), k); p.set(x, y + k * .2, z);
       m4.compose(p, q, s); rocks.setMatrixAt(ri++, m4);
-    } else if (trees.length < TN && sl < 1.4) {
-      const t = { x, y, z, k: rnd(.8, 1.4), i: trees.length, burn: 0, burnt: false, heat: 0, char: 0, tint: new THREE.Color().setHSL(rnd(...TT.h), rnd(...TT.s), rnd(...TT.l)) };
-      trees.push(t); setTree(t);
+    } else if (trees.filter(o => !o.sp).length < TN && sl < 1.4) {
+      if (TT.broad && Math.random() < .12 && plantTree(x, z, rnd(.85, 1.2), 'ficus')) continue; // a few ficus among the acacias
+      plantTree(x, z, rnd(.8, 1.4), null);
     }
   }
-  rocks.count = ri; trunkIM.count = crownIM.count = trees.length;
+  rocks.count = ri; trunkIM.count = crownIM.count = trees.filter(o => !o.sp).length;
   for (const m of [rocks, trunkIM, crownIM]) { m.castShadow = true; m.receiveShadow = true; scene.add(m); }
   // Haraz terraces: dry-stone retaining walls on the contours, crops just uphill of them
   const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x8a735a, roughness: 1, flatShading: true }), 1600);
@@ -935,14 +985,14 @@ function buildNature() {
 }
 const _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _ts = new THREE.Vector3(), _tp = new THREE.Vector3();
 function setTree(t) {
-  const k = t.k, sh = 1 - t.char * .45;
-  if (TT.broad) { _tq.setFromAxisAngle(_up, t.z * 5.1 % 6.28); _ts.set(k, k, k); _tp.set(t.x, t.y, t.z); }
-  else { _tq.identity(); _ts.set(TT.tr * k, TT.th * k, TT.tr * k); _tp.set(t.x, t.y + TT.th * k / 2, t.z); }
-  _tm.compose(_tp, _tq, _ts); trunkIM.setMatrixAt(t.i, _tm);
-  _tq.setFromAxisAngle(_up, t.x * 7.3 % 6.28); _ts.set(TT.cs[0] * k * sh, TT.cs[1] * k * sh, TT.cs[0] * k * sh); _tp.set(t.x, t.y + TT.ch * k, t.z); _tm.compose(_tp, _tq, _ts); crownIM.setMatrixAt(t.i, _tm);
-  crownIM.setColorAt(t.i, _col.copy(t.tint).lerp(BURNT, t.char));
-  trunkIM.instanceMatrix.needsUpdate = crownIM.instanceMatrix.needsUpdate = true;
-  if (crownIM.instanceColor) crownIM.instanceColor.needsUpdate = true;
+  const S = t.sp || MAIN, T = S.T, k = t.k, sh = 1 - t.char * .45, tk = T.tk || [1, 1];
+  if (T.broad) { _tq.setFromAxisAngle(_up, t.z * 5.1 % 6.28); _ts.set(k * tk[0], k * tk[1], k * tk[0]); _tp.set(t.x, t.y, t.z); }
+  else { _tq.identity(); _ts.set(T.tr * k, T.th * k, T.tr * k); _tp.set(t.x, t.y + T.th * k / 2, t.z); }
+  _tm.compose(_tp, _tq, _ts); S.trunk.setMatrixAt(t.i, _tm);
+  _tq.setFromAxisAngle(_up, t.x * 7.3 % 6.28); _ts.set(T.cs[0] * k * sh, T.cs[1] * k * sh, T.cs[0] * k * sh); _tp.set(t.x, t.y + T.ch * k, t.z); _tm.compose(_tp, _tq, _ts); S.crown.setMatrixAt(t.i, _tm);
+  S.crown.setColorAt(t.i, _col.copy(t.tint).lerp(BURNT, t.char));
+  S.trunk.instanceMatrix.needsUpdate = S.crown.instanceMatrix.needsUpdate = true;
+  if (S.crown.instanceColor) S.crown.instanceColor.needsUpdate = true;
 }
 function igniteTree(t) { if (t.burnt || t.burn > 0) return; t.burn = 16; t.spread = false; }
 function heatTree(t, dmg) { if (t.burnt || t.burn > 0) return; t.heat += dmg; if (t.heat > 90) igniteTree(t); }
@@ -953,9 +1003,9 @@ function updateFires(dt) {
   for (const t of trees) {
     if (t.burn <= 0) continue;
     t.burn -= dt;
-    const k = t.k, cy = t.y + TT.ch * k, life = t.burn / 16;
+    const T = treeT(t), k = t.k, cy = t.y + T.ch * k, life = t.burn / 16;
     const inten = life > .8 ? (1 - life) * 5 : life > .2 ? 1 : life * 5;
-    if (Math.random() < dt * 26 * inten) later.puff(new THREE.Vector3(t.x + rnd(-1.4, 1.4) * k * (TT.broad ? 1.6 : 1), cy + rnd(-.9, .9) * k, t.z + rnd(-1.4, 1.4) * k * (TT.broad ? 1.6 : 1)), { color: Math.random() < .5 ? 0xff7a1e : 0xffc04a, size: rnd(1, 1.9) * k, life: rnd(.4, .8), grow: .6, add: true, vel: new THREE.Vector3(0, 2.6, 0) });
+    if (Math.random() < dt * 26 * inten) later.puff(new THREE.Vector3(t.x + rnd(-1.4, 1.4) * k * (T.broad ? 1.6 : 1), cy + rnd(-.9, .9) * k, t.z + rnd(-1.4, 1.4) * k * (T.broad ? 1.6 : 1)), { color: Math.random() < .5 ? 0xff7a1e : 0xffc04a, size: rnd(1, 1.9) * k, life: rnd(.4, .8), grow: .6, add: true, vel: new THREE.Vector3(0, 2.6, 0) });
     if (Math.random() < dt * 7) later.puff(new THREE.Vector3(t.x, cy + 1.5 * k, t.z), { color: 0x2e2824, size: 2.4 * k, life: 4, grow: 2.6, op: .65, vel: new THREE.Vector3(rnd(-.6, .6), 3.4, rnd(-.6, .6)) });
     const c = Math.min(1, 1 - life + .15);
     if (c - t.char > .04) { t.char = c; setTree(t); }
@@ -965,12 +1015,12 @@ function updateFires(dt) {
     const d = camera.position.distanceTo(later._v.set(t.x, cy, t.z)); if (d < nd) { nd = d; near = t; }
     if (t.burn <= 0) { t.burnt = true; t.char = 1; setTree(t); }
   }
-  if (near && nd < 60) { fireLight.position.set(near.x, near.y + TT.ch * near.k, near.z); fireLight.intensity = rnd(14, 22); } else fireLight.intensity = 0;
+  if (near && nd < 60) { fireLight.position.set(near.x, near.y + treeT(near).ch * near.k, near.z); fireLight.intensity = rnd(14, 22); } else fireLight.intensity = 0;
 }
 
 export function __set_OSM(v) { return (OSM = v); }
 
-export { plasterFill, facadeTex, arcadeTex, fmat, hex, RS, regionStyles, roofEdge, buildHouse, crenIM, _cq, _cs, _cp, _up, _cm, _ce, crenMatrix, buildCrenels, rubbleIM, rubbleAdd, collapseHouse, restoreHouses, makeBoat, seaBoats, buildFort, whiteMosque, souq, sites, buildAden, buildShibam, tent, buildMarib, buildSocotra, buildVillage, rubbleBase, mergeStatic, castleTops, buildTaiz, wallTowers, gateTops, gardens, mudTex, mudMat, hescoTex, hescoMat, domeMat, minaret, stall, OSM, osmSeg, osmSegments, osmClear, osmStreets, buildSanaa, trees, trunkIM, crownIM, TREES, TT, crownGeo, BURNT, _col, buildNature, _tm, _tq, _ts, _tp, setTree, igniteTree, heatTree, fireLight, updateFires, realHouses, posts };
+export { treeT, plasterFill, facadeTex, arcadeTex, fmat, hex, RS, regionStyles, roofEdge, buildHouse, crenIM, _cq, _cs, _cp, _up, _cm, _ce, crenMatrix, buildCrenels, rubbleIM, rubbleAdd, collapseHouse, restoreHouses, makeBoat, seaBoats, buildFort, whiteMosque, souq, sites, buildAden, buildShibam, tent, buildMarib, buildSocotra, buildVillage, rubbleBase, mergeStatic, castleTops, buildTaiz, wallTowers, gateTops, gardens, mudTex, mudMat, hescoTex, hescoMat, domeMat, minaret, stall, OSM, osmSeg, osmSegments, osmClear, osmStreets, buildSanaa, trees, trunkIM, crownIM, TREES, TT, crownGeo, BURNT, _col, buildNature, _tm, _tq, _ts, _tp, setTree, igniteTree, heatTree, fireLight, updateFires, realHouses, posts };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   sites: { get: () => sites, enumerable: true },
