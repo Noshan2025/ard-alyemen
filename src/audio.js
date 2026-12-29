@@ -46,7 +46,8 @@ function crack(d, heavy) {
   const s = AC.createBufferSource(); s.buffer = noise; const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2200;
   const g = AC.createGain(); g.gain.setValueAtTime(heavy ? 1.1 : .8, t); g.gain.exponentialRampToValueAtTime(.001, t + .018);
   s.connect(hp); hp.connect(g); g.connect(master); toVerb(g, 40); s.start(t, rnd(0, 1.5)); s.stop(t + .03);
-  if (Math.random() < .5 && playSample('whiz', rnd(.45, .7), rnd(.9, 1.2))) return;
+  if (Math.random() < (heavy ? .5 : .25)) playSample('whiz', rnd(.3, .45), rnd(.8, .95));
+  return;
   const w = AC.createBufferSource(); w.buffer = noise; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 9;
   bp.frequency.setValueAtTime(rnd(2600, 3400), t); bp.frequency.exponentialRampToValueAtTime(rnd(500, 800), t + .16);
   const wg = AC.createGain(); wg.gain.setValueAtTime(.001, t); wg.gain.exponentialRampToValueAtTime(.7, t + .03); wg.gain.exponentialRampToValueAtTime(.001, t + .18);
@@ -73,7 +74,7 @@ function battleAmb(on) {
   const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = sndBuf['voice/battle_amb.mp3']; src.loop = true; g.gain.value = .22;
   src.connect(g); g.connect(master); src.start(); ambSrc = { src, g };
 }
-function whiz() { if (AC && AC.state === 'running') playSample('whiz', rnd(.5, .8), rnd(.85, 1.2)); }
+function whiz() { if (AC && AC.state === 'running') playSample('whiz', rnd(.3, .45), rnd(.8, .95)); }
 function sfx(type, dist = 0, k = 1, p) {
   if (!AC || AC.state !== 'running') return;
   // sound travels at 343 m/s: far away you see the flash first and hear it a moment later

@@ -102,7 +102,9 @@ function updatePlayer(dt) {
       player.reloading -= dt;
       if (player.reloading <= 0) { const need = w.def.mag - w.mag; w.mag += need; w.res = Infinity; sfx('click'); }
     }
+    if (player.fireQ > 0) player.fireQ -= dt;
     if (input.fire && w.def.auto) playerFire();
+    else if (player.fireQ > 0 && player.fireCd <= 0 && player.reloading <= 0) { player.fireQ = 0; playerFire(); }
     if (w.mag === 0 && w.res > 0 && player.reloading <= 0 && player.fireCd <= 0 && !input.fire) startReload();
   }
   // camera

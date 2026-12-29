@@ -40,9 +40,10 @@ function endTouch(e) {
   for (const t of e.changedTouches) {
     const o = touches.get(t.identifier); if (!o) continue;
     if (o.type === 'joy') { touches.delete('joy'); input.mx = input.my = 0; input.sprint = false; joy.classList.add('hide'); joyK.style.transform = ''; }
-    if (o.type === 'fire') { input.fire = false; $('bF').classList.remove('act'); }
     touches.delete(t.identifier);
   }
+  // fire stays held while any finger is still on the fire button (two thumbs, or one lifted early)
+  if (![...touches.values()].some(o => o && o.type === 'fire')) { input.fire = false; $('bF').classList.remove('act'); }
 }
 addEventListener('touchend', endTouch); addEventListener('touchcancel', endTouch);
 function tbtn(id, fn) {
@@ -50,7 +51,7 @@ function tbtn(id, fn) {
   b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); audioInit(); fn(e); }, { passive: false });
   b.addEventListener('click', e => { if (!isTouch) fn(e); });
 }
-tbtn('bF', e => { input.fire = true; $('bF').classList.add('act'); for (const t of e.changedTouches) touches.set(t.identifier, { type: 'fire', lx: TX(t), ly: TY(t) }); if (!curW().def.auto && !player.vehicle) playerFire(); });
+tbtn('bF', e => { input.fire = true; $('bF').classList.add('act'); for (const t of e.changedTouches) touches.set(t.identifier, { type: 'fire', lx: TX(t), ly: TY(t) }); if (!curW().def.auto && !player.vehicle) player.fireQ = .35; });
 tbtn('bA', () => { player.ads = !player.ads; $('bA').classList.toggle('act', player.ads); });
 tbtn('bR', () => startReload());
 tbtn('bJ', () => jump());
@@ -99,7 +100,7 @@ function mdown(e) {
   if (later.state !== 'play' || isTouchEvt) return;
   audioInit();
   if (document.pointerLockElement !== canvas) { canvas.requestPointerLock?.(); return; }
-  if (e.button === 0) { input.fire = true; if (!curW().def.auto && !player.vehicle) playerFire(); }
+  if (e.button === 0) { input.fire = true; if (!curW().def.auto && !player.vehicle) player.fireQ = .35; }
   if (e.button === 2) player.ads = true;
 }
 let isTouchEvt = false;
