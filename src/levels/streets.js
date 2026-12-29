@@ -132,13 +132,15 @@ function buildStreet() {
   const towers = ['sanaa', 'amran', 'dhamar', 'taiz', 'hajjah'].includes(LV.id) ? [[s0 + (s1 - s0) * .22, 1], [s0 + (s1 - s0) * .52, -1]].filter(([t]) => Math.abs(t - cps) > 14 && (flyS === null || Math.abs(t - flyS) > 16)) : [];
   // modern villas set back behind their walls
   const villas = ['sanaa', 'taiz', 'amran', 'hodeidah', 'aden', 'marib', 'dhamar'].includes(LV.id) ? [[s0 + (s1 - s0) * .36, -1], [s0 + (s1 - s0) * .84, 1]].filter(([t]) => Math.abs(t - cps) > 18 && (flyS === null || Math.abs(t - flyS) > 20) && !towers.some(([u]) => Math.abs(u - t) < 16)) : [];
+  // Sana'a: a narrow souk alley runs off the avenue between old tower-houses (the shops leave its mouth open)
+  const alley = LV.id === 'sanaa' ? pickAlley(s0, s1, cps, flyS, towers, villas, X) : null;
   // shops on both sides
   const wallMats = shopWall, up = new THREE.Vector3();
   for (const sd of [-1, 1]) {
     let s = s0 + rnd(2, 6);
     while (s < s1 - 6) {
       const city = cityLevel(), w = city ? rnd(7, 12) : rnd(5.5, 8.5), D = rnd(7, 9.5), floors = city ? [1, 2, 3, 3, 4, 4, 5, 6, 7][(Math.random() * 9) | 0] : Math.random() < .55 ? 1 : 2, mid = s + w / 2;
-      if (Math.abs(mid - cps) < 11 || (flyS !== null && Math.abs(mid - flyS) < w / 2 + 8) || towers.some(([t, td]) => td === sd && Math.abs(mid - t) < w / 2 + 6) || villas.some(([t, td]) => td === sd && Math.abs(mid - t) < w / 2 + 12.5) || Math.random() < .12) { s += w + rnd(2.5, 5); continue; }
+      if (Math.abs(mid - cps) < 11 || (flyS !== null && Math.abs(mid - flyS) < w / 2 + 8) || towers.some(([t, td]) => td === sd && Math.abs(mid - t) < w / 2 + 6) || villas.some(([t, td]) => td === sd && Math.abs(mid - t) < w / 2 + 12.5) || (alley && alley.sd === sd && Math.abs(mid - alley.s) < w / 2 + 2.6) || Math.random() < .12) { s += w + rnd(2.5, 5); continue; }
       const C = streetPt(mid, sd * (6.3 + X + D / 2)); const y0g = hAt(C.x, C.y);
       const aw = Math.abs(Math.cos(a)) * D + Math.abs(Math.sin(a)) * w, ad = Math.abs(Math.sin(a)) * D + Math.abs(Math.cos(a)) * w;
       if (y0g < seaY + 1.2 || houses.some(o => !o.shop && Math.abs(o.x - C.x) < (o.w + aw) / 2 + 1 && Math.abs(o.z - C.y) < (o.d + ad) / 2 + 1) || solids.some(sl => C.x > sl.x0 - 3 && C.x < sl.x1 + 3 && C.y > sl.z0 - 3 && C.y < sl.z1 + 3)) { s += w + 2; continue; }
@@ -162,7 +164,7 @@ function buildStreet() {
   }
   soukGoods(s0, s1, cps, flyS, X);
   if (cityLevel()) { trafficLights(s0 + 3, X); bunting(s0, s1, cps, X); }
-  if (LV.id === 'sanaa') bigMosque();
+  street.alley = alley; if (LV.id === 'sanaa') { bigMosque(); if (alley) soukAlley(alley, X); saila(s0, cps); }
   // power poles with sagging wires along one side, plus two billboards at the market entrance
   const tops = [];
   for (let s = s0 - 10; s < s1 + 6; s += 24) {
@@ -283,6 +285,126 @@ function bigMosque() {
     add(new THREE.ConeGeometry(1.6, 6, 10), x, h + 3, z);
   }
   const m = new THREE.Mesh(mergeGeometries(geos.map(g => { g.deleteAttribute('uv'); return g; })), white); m.castShadow = true; scene.add(m);
+}
+// ---- old Sana'a: the souk alleys and the Saila ----
+// an old tower-house face: a dark basalt ground storey, then brick storeys with white-framed windows, qamariya fanlights and white friezes
+let oldMats = null;
+function oldMatsInit() {
+  if (oldMats) return;
+  const house = (seed) => canvasTexHi(256, 512, (g, w, h) => {
+    const base = h * .74; // canvas y grows downward: the ground storey is the bottom quarter
+    g.fillStyle = '#7a4a30'; g.fillRect(0, 0, w, base);
+    for (let y = 0; y < base; y += 6) for (let x = (y / 6) % 2 * 6; x < w; x += 12) { const v = rnd(-16, 16); g.fillStyle = `rgb(${128 + v | 0},${78 + v | 0},${52 + v | 0})`; g.fillRect(x, y, 11, 5); }
+    for (let y = base; y < h; y += 10) for (let x = ((y - base) / 10) % 2 * 9; x < w; x += 18) { const v = rnd(-14, 14); g.fillStyle = `rgb(${84 + v | 0},${78 + v | 0},${72 + v | 0})`; g.fillRect(x + 1, y + 1, 16, 8); }
+    g.fillStyle = '#efe9dc'; for (const y of [base - 4, base * .5 - 3, 10]) g.fillRect(0, y, w, 5);                     // white friezes between storeys
+    g.fillStyle = 'rgba(239,233,220,.85)'; for (let k = 0; k < 18; k++) g.fillRect(k * 14 + 3, base * .5 + 6, 6, 6);  // a row of white diamonds
+    const win = (cx, top, ww, wh) => { g.fillStyle = '#f3eee3'; g.fillRect(cx - ww / 2 - 5, top - 4, ww + 10, wh + 9); g.beginPath(); g.arc(cx, top - 4, ww / 2 + 5, Math.PI, 0); g.fill();
+      const cs = ['#d83a2a', '#2f7fd0', '#f0c419', '#2fa05a']; for (let q = 0; q < 4; q++) { g.fillStyle = cs[(q + seed) % 4]; g.beginPath(); g.moveTo(cx, top); g.arc(cx, top, ww / 2 - 1, Math.PI + q * Math.PI / 4, Math.PI + (q + 1) * Math.PI / 4); g.fill(); }
+      g.fillStyle = '#2a1a10'; g.fillRect(cx - ww / 2, top + 2, ww, wh - 6); g.fillStyle = '#c9b48a'; g.fillRect(cx - 1, top + 2, 2, wh - 6); };
+    for (const r of [.16, .55]) for (let k = 0; k < 3; k++) win(45 + k * 83, h * r, 26, 46);
+    g.fillStyle = '#3a2416'; g.beginPath(); g.moveTo(98, h); g.lineTo(98, h - 70); g.arc(128, h - 70, 30, Math.PI, 0); g.lineTo(158, h); g.fill(); // an arched door in the stone base
+  });
+  const stone = canvasTexHi(256, 256, (g, w, h) => { // dressed grey basalt for the Saila walls
+    g.fillStyle = '#5e5953'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 22) for (let x = ((y / 22) % 2) * 20; x < w; x += 40) { const v = rnd(-14, 14); g.fillStyle = `rgb(${102 + v | 0},${97 + v | 0},${90 + v | 0})`; g.fillRect(x + 1.5, y + 1.5, 37, 19); }
+  });
+  const cobble = canvasTex(128, 128, (g, w, h) => { // the alley paving: rough stone setts
+    g.fillStyle = '#6e655a'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 16) for (let x = ((y / 16) % 2) * 10; x < w; x += 20) { const v = rnd(-18, 18); g.fillStyle = `rgb(${172 + v | 0},${150 + v | 0},${122 + v | 0})`; g.fillRect(x + 1, y + 1, 18, 14); }
+  });
+  stone.wrapS = stone.wrapT = THREE.RepeatWrapping;
+  oldMats = { houses: [0, 1, 2].map(i => { const t = house(i); return new THREE.MeshStandardMaterial({ map: t, roughness: .95, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .32 }); }), // lit a little from within: the narrow alley is otherwise in deep shade stone: new THREE.MeshStandardMaterial({ map: stone, roughness: .95 }), cobble,
+    coping: new THREE.MeshStandardMaterial({ color: 0xcfc8ba, roughness: .9 }), pipe: new THREE.MeshStandardMaterial({ color: 0x8a8a86, roughness: .6, metalness: .3 }) };
+}
+// a level strip of quads laid along any direction (centre P0, unit direction ux,uz), following the ground
+function groundStrip(x0, z0, ux, uz, len, hw, tex, lift, rep) {
+  const n = Math.max(2, Math.ceil(len / 1.5)), pos = [], uv = [], idx = [];
+  for (let i = 0; i <= n; i++) { const t = len * i / n; for (let j = 0; j < 3; j++) { const o = (j - 1) * hw, x = x0 + ux * t - uz * o, z = z0 + uz * t + ux * o; pos.push(x, hAt(x, z) + lift, z); uv.push(j / 2, t / rep); } }
+  for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { const k = i * 3 + j; idx.push(k, k + 3, k + 1, k + 1, k + 3, k + 4); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; scene.add(m); return m;
+}
+const ALLEY_W = 3.8, ALLEY_L = 44;
+// find a stretch of the avenue whose side is clear of other buildings and steep ground for the alley to run back into the old town
+function pickAlley(s0, s1, cps, flyS, towers, villas, X) {
+  const P = new THREE.Vector2();
+  for (const f of [.6, .3, .45, .75, .2, .88, .52, .38, .68]) for (const sd of [1, -1]) {
+    const s = s0 + (s1 - s0) * f;
+    if (Math.abs(s - cps) < 12 || (flyS !== null && Math.abs(s - flyS) < 12) || towers.some(([t, td]) => td === sd && Math.abs(t - s) < 11) || villas.some(([t, td]) => td === sd && Math.abs(t - s) < 18)) continue;
+    let ok = true, ymin = 1e9, ymax = -1e9;
+    // only the walkway itself must be free: houses already standing beside it simply become its walls
+    for (let l = 6.3 + X; l < 6.3 + X + ALLEY_L + 2 && ok; l += 2) for (const o of [-ALLEY_W / 2, 0, ALLEY_W / 2]) {
+      streetPt(s + o, sd * l, P); const y = hAt(P.x, P.y); if (o === 0) { ymin = Math.min(ymin, y); ymax = Math.max(ymax, y); }
+      if (y < seaY + 1 || houses.some(h => !h.shop && Math.abs(h.x - P.x) < h.w / 2 + .4 && Math.abs(h.z - P.y) < h.d / 2 + .4) || solids.some(q => P.x > q.x0 - .4 && P.x < q.x1 + .4 && P.y > q.z0 - .4 && P.y < q.z1 + .4)) { ok = false; break; }
+    }
+    if (ok && ymax - ymin < 5) return { s, sd };
+  }
+  return null;
+}
+// the alley: stone setts with raised kerbs, tall tower-houses close on both sides, washing on lines overhead,
+// coloured tarps and stalls of the souk near its mouth, a water pipe along one wall
+function soukAlley(al, X) {
+  oldMatsInit();
+  const a = street.ang, { s, sd } = al, l0 = 6.3 + X - 1, P = new THREE.Vector2(), Q = new THREE.Vector2();
+  streetPt(s, sd * l0, P); streetPt(s, sd * (l0 + 1), Q); const ux = Q.x - P.x, uz = Q.y - P.y;
+  groundStrip(P.x, P.y, ux, uz, ALLEY_L + 1, ALLEY_W / 2, oldMats.cobble, .16, 2.5).material.emissive = new THREE.Color(0x2a241c);
+  // tower-houses on both sides, each its own height, with collision over the footprint
+  for (const side of [-1, 1]) {
+    let l = l0 + 1;
+    while (l < l0 + ALLEY_L) {
+      const len = rnd(6, 9), H = rnd(11, 19), D = 7, C = streetPt(s + side * (ALLEY_W / 2 + D / 2), sd * (l + len / 2));
+      const y0 = Math.min(hAt(C.x, C.y), hAt(...streetPt(s + side * ALLEY_W / 2, sd * l).toArray()), hAt(...streetPt(s + side * ALLEY_W / 2, sd * (l + len)).toArray())) - .5;
+      if (!houses.some(h => !h.shop && Math.abs(h.x - C.x) < h.w / 2 + 3 && Math.abs(h.z - C.y) < h.d / 2 + 3)) {
+        texBox(len, H, D, oldMats.houses[(Math.random() * 3) | 0], roofMat, C.x, y0 + H / 2, C.y, len, H).rotation.y = a;
+        rotBox(len + .3, .3, D + .3, whiteMat, C.x, y0 + H + .15, C.y, a);
+        for (let u = -len / 2 + .9; u <= len / 2 - .8; u += 1.8) for (let v = -D / 2 + .9; v <= D / 2 - .8; v += 1.8) { const R = streetPt(s + side * (ALLEY_W / 2 + D / 2) + v, sd * (l + len / 2 + u)); addSolid(R.x, R.y, 1, 1, y0, y0 + H + .3); }
+      }
+      l += len + .1;
+    }
+    // raised stone kerb along the foot of each wall
+    for (let l2 = l0 + 1; l2 < l0 + ALLEY_L; l2 += 4) { const K = streetPt(s + side * (ALLEY_W / 2 - .2), sd * (l2 + 2)); rotBox(4, .32, .4, oldMats.coping, K.x, hAt(K.x, K.y) + .3, K.y, a); }
+  }
+  // a grey water pipe running along one wall
+  for (let l2 = l0 + 2; l2 < l0 + ALLEY_L; l2 += 4) { const K = streetPt(s - (ALLEY_W / 2 - .55), sd * (l2 + 2)); const pp = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 4, 8), oldMats.pipe); pp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(ux, 0, uz).normalize()); pp.position.set(K.x, hAt(K.x, K.y) + .55, K.y); scene.add(pp); }
+  // washing on lines across the alley, tarps over the souk stretch, stalls along the walls
+  const cloth = [0xc8372d, 0x1f6fb2, 0xe9e4d8, 0x2f8a4c, 0xe2a21c, 0x5b2a86, 0x1a1a1a, 0xd85b9a], geos = [];
+  const put = (g, x, y, z, ry, col) => { g.rotateY(ry); g.translate(x, y, z); const c = new THREE.Color(col), n = g.attributes.position.count, cc = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(cc, i * 3); g.setAttribute('color', new THREE.BufferAttribute(cc, 3)); g.deleteAttribute('uv'); geos.push(g.index ? g.toNonIndexed() : g); };
+  for (let l2 = l0 + 14; l2 < l0 + ALLEY_L - 3; l2 += rnd(5, 8)) {
+    const y = hAt(...streetPt(s, sd * l2).toArray()) + rnd(3.6, 5);
+    const A = streetPt(s - ALLEY_W / 2, sd * l2), B = streetPt(s + ALLEY_W / 2, sd * l2);
+    put(new THREE.BoxGeometry(ALLEY_W, .02, .02), (A.x + B.x) / 2, y, (A.y + B.y) / 2, a + PI / 2, 0x333333);
+    for (let k = 0; k < 4; k++) { const t = -.4 + k * .27 + rnd(-.05, .05), W = streetPt(s + t * ALLEY_W, sd * l2); const big = Math.random() < .4; put(new THREE.BoxGeometry(big ? .7 : .45, big ? 1.1 : .7, .03), W.x, y - (big ? .55 : .35), W.y, a + PI / 2, cloth[(Math.random() * cloth.length) | 0]); }
+  }
+  for (let l2 = l0 + 1.5; l2 < l0 + 14; l2 += 3.2) { // tarps slung over the souk end
+    const T = streetPt(s, sd * l2), y = hAt(T.x, T.y) + 3.4, tp = new THREE.BoxGeometry(ALLEY_W + .4, .03, 3);
+    tp.rotateZ(rnd(-.12, .12)); put(tp, T.x, y, T.y, a + PI / 2, [0x5a7a98, 0xc9bc98, 0xa8564a, 0x6a8a5c, 0xb8ab88][(Math.random() * 5) | 0]); // sun-faded canvas
+    for (const side of [-1, 1]) { const K = streetPt(s + side * (ALLEY_W / 2 - .45), sd * l2); const y0 = hAt(K.x, K.y);
+      if (Math.random() < .7) { put(new THREE.BoxGeometry(.7, .8, 1.3), K.x, y0 + .4, K.y, a, 0x6b4a2e); for (let k = 0; k < 3; k++) put(new THREE.BoxGeometry(.25, .2, .3), K.x + rnd(-.25, .25), y0 + .92, K.y + rnd(-.4, .4), a, [0xd8452b, 0xf0a51c, 0x6aa63a, 0xe9d24a, 0x8a5a2a][(Math.random() * 5) | 0]); }
+      else for (let k = 0; k < 3; k++) put(new THREE.BoxGeometry(.5, .9, .03), K.x, y0 + 1.6 + k * .02, K.y + (k - 1) * .45, a, cloth[(Math.random() * cloth.length) | 0]); }
+  }
+  const m = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1, emissive: 0x3a332a })); m.castShadow = true; m.userData.dyn = true; scene.add(m); // kept out of the level-wide merge, which drops vertex colours
+}
+// the Saila: the approach road into Sana'a runs sunken between leaning walls of dressed basalt with a pale coping,
+// paved in stone, with traffic cones down the middle
+function saila(s0, cps) {
+  oldMatsInit();
+  const a = street.ang; let sa = Math.max(8, s0 - 72), sb = s0 - 12;
+  if (sb - sa < 30) { sa = street.s1 + 10; sb = Math.min(street.L - 16, sa + 70); } // a short approach: the Saila runs on into the old town instead
+  if (sb - sa < 20) return; street.saila = [sa, sb];
+  const P = new THREE.Vector2(), cone = new THREE.MeshStandardMaterial({ color: 0xf06a1a, roughness: .6 }), band = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: .6 });
+  laySurface(sa, sb, 4.6, oldMats.cobble, .18, 3);
+  for (let s = sa; s < sb; s += 6) {
+    if (Math.abs(s + 3 - cps) < 12) continue;
+    for (const sd of [-1, 1]) {
+      streetPt(s + 3, sd * 5.4, P); const y = hAt(P.x, P.y) - .3, H = 4.2;
+      const w = texBox(.9, H, 6.05, oldMats.stone, oldMats.coping, P.x, y + H / 2, P.y, 3, 3); w.rotation.set(0, a, 0); w.rotateZ(-sd * .16); // the wall leans back from the roadway
+      streetPt(s + 3, sd * 5.4 + sd * .7, P); rotBox(1.5, .3, 6.05, oldMats.coping, P.x, y + H + .1, P.y, a);
+      for (let k = 0; k < 3; k++) { streetPt(s + 1 + k * 2, sd * 5.5, P); addSolid(P.x, P.y, .9, .9, y, y + H); }
+    }
+    streetPt(s + 3, 0, P); const yc = hAt(P.x, P.y) + .18;
+    const c = new THREE.Mesh(new THREE.ConeGeometry(.2, .7, 10), cone); c.position.set(P.x, yc + .35, P.y); c.castShadow = true; scene.add(c);
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(.13, .15, .1, 10), band); b.position.set(P.x, yc + .42, P.y); scene.add(b);
+  }
 }
 // the checkpoint sits at LV.cp along the road
 // ---- the round tower-house (nawba) of Sana'a and the highlands: a tapering rammed-earth drum, a brick top storey with
