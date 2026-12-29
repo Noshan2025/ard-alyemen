@@ -119,11 +119,40 @@ const carsReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => P
 
 // a civilian car of `type` in `color`; null while the models are not there (the caller keeps its drawn car)
 function realCar(type, color) {
+  if (type === 'shas' || type === 'lc') return yemenCar(type, color);
   const p = protos[type === 'taxi' ? 'sedan' : type] || protos.sedan; if (!p) return null;
   const recolor = o => { if (o.isMesh && o.material.name === 'body') o.material = paint(color, o.material.map ? p.tex : null); };
   const hi = p.g.clone(true); hi.traverse(recolor);
   const wheels = hi.children.filter(c => c.userData.wheel);
   const low = p.low.clone(true); low.traverse(o => { if (o.isMesh && o.material.name === 'body') o.material = paint(color, null); }); low.visible = false;
+  return { hi, low, wheels };
+}
+
+// ---------- the cars Yemen actually drives: Land Cruiser 79 pickups (shas) and Land Cruisers, often loaded high ----------
+// (the same licensed models the technicals and the boss use; see the credits in enemy.js)
+const yProtos = {};
+const LOADC = [0xb23a2a, 0x2f5f8f, 0xd8c9a8, 0x6b8f3a, 0x8a5a9a, 0xe0a030, 0xf0ede6];
+const loadMats = LOADC.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .95 }));
+const rackMat = new THREE.MeshStandardMaterial({ color: 0xb8bcbf, roughness: .4, metalness: .7 });
+function addLoad(g, type) {
+  const B = (w, h, d, m, x, y, z, ry = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.y = ry; b.castShadow = true; g.add(b); };
+  const r = Math.random();
+  if (type === 'shas' && r < .55) { // mattresses, blankets and bundles piled in the bed and tied down, like the families on the road
+    let y = 1.05; for (let i = 0; i < 4 + (Math.random() * 3 | 0); i++) { const h = rnd(.22, .4); B(rnd(1.5, 1.75), h, rnd(1.6, 2.1), loadMats[Math.random() * loadMats.length | 0], rnd(-.06, .06), y + h / 2, -1.35 + rnd(-.1, .1), rnd(-.06, .06)); y += h; }
+    B(1.4, .5, 1.3, loadMats[6], 0, y + .25, -1.3); // the white sheet over the top
+  } else if (type === 'lc' && r < .5) { // a roof rack, often with bags and boxes on it
+    for (const x of [-.72, .72]) B(.05, .05, 2.2, rackMat, x, 2.02, -.35); for (const z of [-1.4, -.35, .7]) B(1.5, .05, .05, rackMat, 0, 2.02, z);
+    if (Math.random() < .7) for (let i = 0; i < 3; i++) { const h = rnd(.25, .45); B(rnd(.5, .8), h, rnd(.5, .7), loadMats[Math.random() * loadMats.length | 0], rnd(-.35, .35), 2.05 + h / 2, -1.1 + i * .6); }
+  }
+}
+function yemenCar(type, color) {
+  const src = type === 'shas' ? later.shasModel : later.suvModel; if (!src) return null;
+  if (!yProtos[type]) yProtos[type] = { low: lowPoly(src) };
+  const hi = src.clone(true);
+  hi.traverse(o => { if (o.isMesh && o.material.name === 'body') { o.material = paint(color, null); o.castShadow = true; } });
+  addLoad(hi, type);
+  const wheels = []; hi.traverse(o => { if (o.userData.wheel) wheels.push(o); });
+  const low = yProtos[type].low.clone(true); low.traverse(o => { if (o.isMesh && o.material.name === 'body') o.material = paint(color, null); }); low.visible = false;
   return { hi, low, wheels };
 }
 

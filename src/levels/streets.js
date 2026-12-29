@@ -159,7 +159,7 @@ function buildStreet() {
     b.castShadow = true;
   }
   // parked cars along the curbs (spawned with the level so they can burn and be rebuilt)
-  const types = ['sedan', 'taxi', 'van', 'pickup', 'suv', 'sedan', 'van', 'taxi'];
+  const types = ['shas', 'lc', 'sedan', 'shas', 'van', 'lc', 'taxi', 'shas', 'pickup', 'lc']; // mostly Land Cruisers, as on Yemen's roads
   for (let i = 0, g = 0; i < 14 && g < 200; g++) {
     const s = rnd(s0 + 5, s1 - 5), sd = Math.random() < .5 ? -1 : 1;
     if (Math.abs(s - cps) < 14 || street.cars.some(c => Math.abs(c.s - s) < 6.5 && c.sd === sd)) continue;
@@ -257,10 +257,10 @@ function realCarRig(type, R) {
   const g = new THREE.Group(); g.add(R.hi); g.add(R.low);
   const turret = new THREE.Group(), gun = new THREE.Group(), muzzle = new THREE.Object3D(); g.add(turret); turret.add(gun); gun.add(muzzle);
   scene.add(g);
-  const top = type === 'van' ? 2.15 : type === 'suv' || type === 'pickup' ? 1.95 : 1.55, hl = type === 'van' || type === 'pickup' ? 2.55 : 2.45;
+  const top = type === 'van' ? 2.15 : type === 'shas' || type === 'lc' ? 2.0 : type === 'suv' || type === 'pickup' ? 1.95 : 1.55, hl = type === 'shas' ? 2.65 : type === 'van' || type === 'pickup' ? 2.55 : 2.45;
   return { g, turret, gun, muzzle, wheels: R.wheels, hi: R.hi, low: R.low, box: [1.05, top, hl + .05], top };
 }
-const CAR_COLORS = { sedan: [0xf2f2f0, 0xc9ccd0, 0x2d4a7a, 0x7a1f1f, 0x1d1d1d], taxi: [0xf2c51c], van: [0xf4f4f2, 0xebe8df], pickup: [0xf4f4f2, 0xd8d2c2, 0x8a1d1d, 0x2b3f63], suv: [0xf4f4f2, 0x26292c, 0xb9ad94, 0x8c8f93] };
+const CAR_COLORS = { shas: [0xf4f4f2, 0xf4f4f2, 0xdccba6, 0xc9b48c, 0xe8e2d4], lc: [0xf4f4f2, 0xe9e6df, 0xb9bcc0, 0x1a1b1d, 0xd9c8a2], sedan: [0xf2f2f0, 0xc9ccd0, 0x2d4a7a, 0x7a1f1f, 0x1d1d1d], taxi: [0xf2c51c], van: [0xf4f4f2, 0xebe8df], pickup: [0xf4f4f2, 0xd8d2c2, 0x8a1d1d, 0x2b3f63], suv: [0xf4f4f2, 0x26292c, 0xb9ad94, 0x8c8f93] };
 function spawnCar(c) {
   const cols = CAR_COLORS[c.type] || CAR_COLORS.sedan;
   const t = { ...makeCar(c.type, cols[(Math.random() * cols.length) | 0]), pos: new THREE.Vector3(c.x, hAt(c.x, c.z), c.z), yaw: c.yaw, speed: 0, hp: c.type === 'van' ? 320 : 260, team: 'civ', civ: true, gunner: null, wrecked: false, heat: 0, fireCd: 0, aimYaw: 0, aimPitch: 0, fireT: 0 };

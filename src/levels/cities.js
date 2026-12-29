@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { LV, PI, camera, canvasTex, canvasTexHi, clamp, lerp, mergeByMaterial, rnd, scene, later } from '../core.js';
 import { STY, doorMat, groundMats, relief, roofMat, soft, stoneFill, upperMats, whiteMat } from './houses.js';
 import { PLAY, addSolid, box, castle, crenels, crown, hAt, houses, roadA, roadB, seaY, segDist, solids, texBox, village, vnoise } from './terrain.js';
+import { mergeGeometries } from '../../lib/utils/BufferGeometryUtils.js';
 // ---- facades for Aden, Shibam, Marib, Socotra ----
 function plasterFill(g, w, h, base, streak) {
   g.fillStyle = `rgb(${base})`; g.fillRect(0, 0, w, h);
@@ -818,7 +819,7 @@ function buildSanaa() {
 const trees = [];
 let trunkIM, crownIM;
 const TREES = {
-  acacia: { th: 2.4, tr: 1, ch: 2.6, cs: [2.6, 1.1], cr: 2.1, h: [.17, .24], s: [.3, .45], l: [.2, .28] },
+  acacia: { th: 2.9, tr: 1, ch: 4.3, cs: [1, 1], cr: 3.1, h: [.24, .3], s: [.1, .3], l: [.78, .92], broad: true }, // full leafy shade tree
   palm: { th: 6.8, tr: .9, ch: 6.9, cs: [1, 1], cr: 2.6, h: [.2, .26], s: [.4, .55], l: [.3, .38] },
   dragon: { th: 3.4, tr: 2.2, ch: 3.7, cs: [3.3, 1.5], cr: 2.9, h: [.22, .3], s: [.25, .4], l: [.15, .21] },
 };
@@ -834,14 +835,48 @@ function crownGeo() {
     g.setAttribute('position', new THREE.BufferAttribute(cat(ps), 3)); g.setAttribute('normal', new THREE.BufferAttribute(cat(ns), 3)); return g;
   }
   if (LV.tree === 'dragon') return new THREE.SphereGeometry(1, 16, 6, 0, PI * 2, 0, PI / 2); // the umbrella crown of the dragon's blood tree
-  return new THREE.IcosahedronGeometry(1, 1);
+  return broadCrown();
+}
+// real leaves (Poly Haven island_tree_02, CC0) arranged into a leaf-cluster card texture; see assets/trees/LICENSE.txt
+const _tl = new THREE.TextureLoader();
+function leafTex() { const t = _tl.load('assets/trees/leafcluster.webp'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+function barkTex() { const t = _tl.load('assets/trees/bark.webp'); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+// the canopy: about seventy crossed leaf cards filling a lumpy dome, lit as one round mass, darker underneath and inside
+function broadCrown() {
+  const pos = [], nor = [], uv = [], col = [], idx = [], c = new THREE.Vector3(), n = new THREE.Vector3(), u = new THREE.Vector3(), v = new THREE.Vector3(), q = new THREE.Quaternion();
+  const lumps = [[0, .3, 0, 1.9], [1.5, -.2, .4, 1.4], [-1.5, -.1, -.4, 1.45], [.4, -.25, 1.5, 1.35], [-.4, -.2, -1.5, 1.4], [1, .9, -.7, 1.25], [-.9, .85, .8, 1.25], [0, 1.4, 0, 1.1]];
+  for (let k = 0; k < 74; k++) {
+    const L = lumps[k % lumps.length], th = rnd(0, PI * 2), ph = Math.acos(rnd(-.55, 1)), r = L[3] * Math.sqrt(rnd(.35, 1));
+    c.set(L[0] + r * Math.sin(ph) * Math.cos(th), L[1] + r * Math.cos(ph) * .8, L[2] + r * Math.sin(ph) * Math.sin(th));
+    n.copy(c).sub(new THREE.Vector3(0, -.4, 0)).normalize(); n.y += .9; n.normalize(); // lean the normals up so the sunlit canopy reads green, not black
+    q.setFromEuler(new THREE.Euler(rnd(0, PI), rnd(0, PI), rnd(0, PI))); u.set(1, 0, 0).applyQuaternion(q); v.set(0, 1, 0).applyQuaternion(q);
+    const sz = rnd(1.5, 2.2), sh = THREE.MathUtils.clamp(.78 + (c.y + 1) * .14 + (r / L[3]) * .18, .7, 1.25), b = pos.length / 3;
+    for (const [a1, a2] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      pos.push(c.x + (u.x * a1 + v.x * a2) * sz / 2, c.y + (u.y * a1 + v.y * a2) * sz / 2, c.z + (u.z * a1 + v.z * a2) * sz / 2);
+      nor.push(n.x, n.y, n.z); uv.push((a1 + 1) / 2, (a2 + 1) / 2); col.push(sh, sh, sh);
+    }
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  return g;
+}
+// trunk that forks into three limbs reaching up into the canopy, in metres
+function broadTrunk() {
+  const parts = [], lim = (r0, r1, a, b) => { const v = new THREE.Vector3().subVectors(b, a), g = new THREE.CylinderGeometry(r1, r0, v.length(), 7, 1); g.translate(0, v.length() / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())); g.translate(a.x, a.y, a.z); parts.push(g.toNonIndexed()); };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), F = V(0, 2.3, 0);
+  lim(.3, .2, V(0, -.3, 0), F); lim(.42, .28, V(0, -.3, 0), V(0, .35, 0)); // trunk and a flared foot
+  lim(.17, .07, F, V(1.4, 3.8, .4)); lim(.16, .07, F, V(-1.3, 3.7, -.5)); lim(.15, .06, F, V(.2, 4.3, 1.3)); lim(.12, .05, F.clone().setY(1.8), V(-1.1, 3, 1)); lim(.12, .05, F.clone().setY(2), V(.9, 3.1, -1.1));
+  return mergeGeometries(parts);
 }
 const BURNT = new THREE.Color(0x15110d), _col = new THREE.Color();
 function buildNature() {
   const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: LV.pal === 'socotra' ? 0xcac6bc : 0x8c7a66, roughness: 1, flatShading: true }), 420);
   const TN = LV.treeN || 170;
-  trunkIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(LV.tree === 'palm' ? .16 : .12, LV.tree === 'palm' ? .24 : .2, 1, 6), new THREE.MeshStandardMaterial({ color: LV.tree === 'palm' ? 0x6b5640 : LV.tree === 'dragon' ? 0x8f8578 : 0x4e3a28, roughness: 1 }), TN);
-  crownIM = new THREE.InstancedMesh(crownGeo(), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, side: LV.tree ? THREE.DoubleSide : THREE.FrontSide }), TN);
+  trunkIM = new THREE.InstancedMesh(TT.broad ? broadTrunk() : new THREE.CylinderGeometry(LV.tree === 'palm' ? .16 : .12, LV.tree === 'palm' ? .24 : .2, 1, 6), TT.broad ? new THREE.MeshStandardMaterial({ map: barkTex(), color: 0xb8a890, roughness: 1 }) : new THREE.MeshStandardMaterial({ color: LV.tree === 'palm' ? 0x6b5640 : LV.tree === 'dragon' ? 0x8f8578 : 0x4e3a28, roughness: 1 }), TN);
+  crownIM = new THREE.InstancedMesh(crownGeo(), TT.broad ? new THREE.MeshStandardMaterial({ color: 0xffffff, map: leafTex(), alphaTest: .4, vertexColors: true, roughness: .9, side: THREE.DoubleSide, emissive: 0x1c2a10 }) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, side: LV.tree ? THREE.DoubleSide : THREE.FrontSide }), TN);
+  if (TT.broad) crownIM.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: crownIM.material.map, alphaTest: .45 });
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
   let ri = 0;
   const clear = (x, z) => Math.hypot(x - village.x, z - village.z) > (LV.clearR || (LV.wallR ? LV.wallR + 9 : 50)) && hAt(x, z) > seaY + .8 && (!LV.treeLow || hAt(x, z) < village.y + LV.treeLow) && (!LV.grove || vnoise(x * .03 + 9, z * .03) > .42) && (!LV.forest || (hAt(x, z) > seaY + 5 && vnoise(x * .025 + 4, z * .025) > .38)) && segDist(x, z, roadA, roadB)[0] > 7 && !later.inStreet(x, z, 4) && !houses.some(o => Math.abs(o.x - x) < o.w / 2 + 2 && Math.abs(o.z - z) < o.d / 2 + 2);
@@ -901,14 +936,16 @@ function buildNature() {
 const _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _ts = new THREE.Vector3(), _tp = new THREE.Vector3();
 function setTree(t) {
   const k = t.k, sh = 1 - t.char * .45;
-  _tq.identity(); _ts.set(TT.tr * k, TT.th * k, TT.tr * k); _tp.set(t.x, t.y + TT.th * k / 2, t.z); _tm.compose(_tp, _tq, _ts); trunkIM.setMatrixAt(t.i, _tm);
+  if (TT.broad) { _tq.setFromAxisAngle(_up, t.z * 5.1 % 6.28); _ts.set(k, k, k); _tp.set(t.x, t.y, t.z); }
+  else { _tq.identity(); _ts.set(TT.tr * k, TT.th * k, TT.tr * k); _tp.set(t.x, t.y + TT.th * k / 2, t.z); }
+  _tm.compose(_tp, _tq, _ts); trunkIM.setMatrixAt(t.i, _tm);
   _tq.setFromAxisAngle(_up, t.x * 7.3 % 6.28); _ts.set(TT.cs[0] * k * sh, TT.cs[1] * k * sh, TT.cs[0] * k * sh); _tp.set(t.x, t.y + TT.ch * k, t.z); _tm.compose(_tp, _tq, _ts); crownIM.setMatrixAt(t.i, _tm);
   crownIM.setColorAt(t.i, _col.copy(t.tint).lerp(BURNT, t.char));
   trunkIM.instanceMatrix.needsUpdate = crownIM.instanceMatrix.needsUpdate = true;
   if (crownIM.instanceColor) crownIM.instanceColor.needsUpdate = true;
 }
 function igniteTree(t) { if (t.burnt || t.burn > 0) return; t.burn = 16; t.spread = false; }
-function heatTree(t, dmg) { if (t.burnt || t.burn > 0) return; t.heat += dmg; if (t.heat > 150) igniteTree(t); }
+function heatTree(t, dmg) { if (t.burnt || t.burn > 0) return; t.heat += dmg; if (t.heat > 90) igniteTree(t); }
 const fireLight = new THREE.PointLight(0xff8a30, 0, 26, 2);
 scene.add(fireLight);
 function updateFires(dt) {
@@ -918,7 +955,7 @@ function updateFires(dt) {
     t.burn -= dt;
     const k = t.k, cy = t.y + TT.ch * k, life = t.burn / 16;
     const inten = life > .8 ? (1 - life) * 5 : life > .2 ? 1 : life * 5;
-    if (Math.random() < dt * 26 * inten) later.puff(new THREE.Vector3(t.x + rnd(-1.4, 1.4) * k, cy + rnd(-.9, .9) * k, t.z + rnd(-1.4, 1.4) * k), { color: Math.random() < .5 ? 0xff7a1e : 0xffc04a, size: rnd(1, 1.9) * k, life: rnd(.4, .8), grow: .6, add: true, vel: new THREE.Vector3(0, 2.6, 0) });
+    if (Math.random() < dt * 26 * inten) later.puff(new THREE.Vector3(t.x + rnd(-1.4, 1.4) * k * (TT.broad ? 1.6 : 1), cy + rnd(-.9, .9) * k, t.z + rnd(-1.4, 1.4) * k * (TT.broad ? 1.6 : 1)), { color: Math.random() < .5 ? 0xff7a1e : 0xffc04a, size: rnd(1, 1.9) * k, life: rnd(.4, .8), grow: .6, add: true, vel: new THREE.Vector3(0, 2.6, 0) });
     if (Math.random() < dt * 7) later.puff(new THREE.Vector3(t.x, cy + 1.5 * k, t.z), { color: 0x2e2824, size: 2.4 * k, life: 4, grow: 2.6, op: .65, vel: new THREE.Vector3(rnd(-.6, .6), 3.4, rnd(-.6, .6)) });
     const c = Math.min(1, 1 - life + .15);
     if (c - t.char > .04) { t.char = c; setTree(t); }

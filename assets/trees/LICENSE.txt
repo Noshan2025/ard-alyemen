@@ -1,0 +1,8 @@
+Tree textures
+
+leafcluster.webp - made from the leaf texture of "Island Tree 02" by Poly Haven
+  (https://polyhaven.com/a/island_tree_02), recoloured and arranged into a cluster.
+bark.webp - the bark texture of "Tree Small 02" by Poly Haven
+  (https://polyhaven.com/a/tree_small_02), resized.
+
+Both are licensed CC0 (public domain): https://polyhaven.com/license

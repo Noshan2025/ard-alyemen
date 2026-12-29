@@ -305,7 +305,7 @@ async function boot() {
   const reader = res.body.getReader(); const chunks = []; let got = 0;
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; bar.style.width = (total ? got / total * 100 : Math.min(95, got / 1600)) + '%'; $('lt').textContent = `جاري تحميل ${LV.load}… ${(got / 1024) | 0} ك.ب`; }
   const data = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
-  await Promise.race([Promise.all([shasReady, hiluxReady, rifReady, mercReady, carsReady]), new Promise(r => setTimeout(r, 15000))]);
+  await Promise.race([Promise.all([shasReady, hiluxReady, suvReady, rifReady, mercReady, carsReady]), new Promise(r => setTimeout(r, 15000))]);
   if (LV.osm) try { __set_OSM(await (await fetch(LV.osm)).json()); } catch (e) { __set_OSM(null); }
   await geoP; setTerrainData(data);
   prepareTerrain(data);

@@ -92,7 +92,7 @@ let suvModel = null;
 // loaded on demand: where the loader or the model is unavailable the game simply runs without the SUV
 const suvReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/suv.glb', g => {
   const root = g.scene, glass = new THREE.MeshStandardMaterial({ color: 0x0d1418, roughness: .05, metalness: .7 });
-  const paint = new THREE.MeshStandardMaterial({ color: 0x101113, roughness: .28, metalness: .55 });
+  const paint = new THREE.MeshStandardMaterial({ name: 'body', color: 0x101113, roughness: .28, metalness: .55 });
   root.traverse(o => {
     if (!o.isMesh) return; o.castShadow = true;
     const n = o.material.name || '';
@@ -405,4 +405,5 @@ Object.defineProperties(later, {
   hiluxModel: { get: () => hiluxModel, enumerable: true },
   shasMats: { get: () => shasMats, enumerable: true },
   shasModel: { get: () => shasModel, enumerable: true },
+  suvModel: { get: () => suvModel, enumerable: true },
 });
