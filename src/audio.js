@@ -115,7 +115,7 @@ function bassRumble(t, dist, k) {
 }
 // a short human cry: a voiced sawtooth through vowel formants, pitch falling
 function cry(dist, k, death, ally) {
-  if (!AC || AC.state !== 'running') return;
+  if (ally || !AC || AC.state !== 'running') return; // the squad makes no voice sounds
   const t = AC.currentTime, vol = clamp(k / (1 + dist / 16), 0, 1); if (vol < .03) return;
   const f0 = rnd(140, 215) * (ally ? .9 : 1), dur = death ? rnd(.7, 1.05) : rnd(.28, .48);
   const o = AC.createOscillator(); o.type = 'sawtooth';
@@ -147,7 +147,8 @@ try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
 const CLIPS = {"attack": [["voice/ye/attack1.mp3", "فوقهم يا رجال! فوقهم! لا يبقى منهم واحد!"], ["voice/ye/attack2.mp3", "هجوم يا رجال! هجوم! يا حمران العيون!"], ["voice/ye/attack3.mp3", "اقتحموا يا رجال! فوقهم فوقهم!"]], "cover": [["voice/ye/cover1.mp3", "غطّوني يا رجال! غطّوني!"], ["voice/ye/cover2.mp3", "ارموا عليهم، وأنا أتقدّم!"]], "follow": [["voice/ye/follow1.mp3", "الحقوني يا رجال! معي معي!"], ["voice/ye/follow2.mp3", "تحرّكوا معي، ولا تتفرّقوا!"]], "down": [["voice/ye/down1.mp3", "انضربت يا رجال! إسعاف! إسعاف!"], ["voice/ye/down2.mp3", "أصبت! أصبت! إسعاف بسرعة!"]], "nade": [["voice/ye/nade1.mp3", "قنبلة! انبطحوا!"], ["voice/ye/nade2.mp3", "انتبهوا! قنبلة!"]], "flee": [["voice/ye/flee1.mp3", "شردوا! شردوا يا رجال! الحقوهم!"], ["voice/ye/flee2.mp3", "شوفوهم هربوا! لا تخلّوهم!"], ["voice/ye/flee3.mp3", "شردوا وتركوا سلاحهم خلفهم!"]], "yes_0": [["voice/ye/yes_0_1.mp3", "أبشر، عيني على الطريق!"], ["voice/ye/yes_0_2.mp3", "تمام يا أبو صايل، أنا فوق أراقب!"], ["voice/ye/yes_0_3.mp3", "حاضر، ماسك المرتفع!"]], "ready_0": [["voice/ye/ready_0_1.mp3", "أبشر! الناظور عليهم!"], ["voice/ye/ready_0_2.mp3", "اشتد يا أبو صايل، أنا أغطيك من بعيد!"], ["voice/ye/ready_0_3.mp3", "معك! أي راس يطلع أنا له!"]], "coverR_0": [["voice/ye/coverR_0_1.mp3", "تقدّم! أنا ماسك الشبابيك!"], ["voice/ye/coverR_0_2.mp3", "روح روح، القنّاصة عليهم!"]], "down_0": [["voice/ye/down_0_1.mp3", "انضربت! ما أقدر أتحرك!"], ["voice/ye/down_0_2.mp3", "أصابوني يا رجال! إسعاف!"]], "medic_0": [["voice/ye/medic_0_1.mp3", "اصمد يا بطل، أنا جايك!"]], "revived_0": [["voice/ye/revived_0_1.mp3", "قوم يا أبو صايل! الله معك!"]], "spot_0": [["voice/ye/spot_0_1.mp3", "شفتهم! على الطريق قدّامنا!"], ["voice/ye/spot_0_2.mp3", "عدو على السطح! خذوا بالكم!"], ["voice/ye/spot_0_3.mp3", "في واحد مختبي ورا الجدار!"], ["voice/ye/spot_0_4.mp3", "علّمت عليهم، شوفهم في الخريطة!"]], "yes_1": [["voice/ye/yes_1_1.mp3", "أبشر! الرشاش جاهز!"], ["voice/ye/yes_1_2.mp3", "على أمرك، معي ذخيرة كثير!"], ["voice/ye/yes_1_3.mp3", "حاضر، وين أصبّ النار؟"]], "ready_1": [["voice/ye/ready_1_1.mp3", "أبشر أبشر! أفتح عليهم الرشاش!"], ["voice/ye/ready_1_2.mp3", "اشتد يا أبو صايل! والله ما يرفعون روسهم!"], ["voice/ye/ready_1_3.mp3", "فوقهم! خلّ الرشاش يتكلم!"]], "coverR_1": [["voice/ye/coverR_1_1.mp3", "تقدّم! أنا ضاغط عليهم!"], ["voice/ye/coverR_1_2.mp3", "روح، النار ما توقف!"]], "down_1": [["voice/ye/down_1_1.mp3", "أصبت يا رجال! الرشاش وقف!"], ["voice/ye/down_1_2.mp3", "انضربت! حد يجيني!"]], "medic_1": [["voice/ye/medic_1_1.mp3", "اصمد، أنا جايك!"]], "revived_1": [["voice/ye/revived_1_1.mp3", "قوم يا رجّال! الرشاش يحتاجك!"]], "truck_1": [["voice/ye/truck_1_1.mp3", "طقم قدّامنا! أنا له!"], ["voice/ye/truck_1_2.mp3", "الطقم! ركّزوا على اللي فوقه!"], ["voice/ye/truck_1_3.mp3", "شوفوا الرامي على الطقم! أنا ماسكه!"]], "yes_2": [["voice/ye/yes_2_1.mp3", "أبشر، أنا وراك!"], ["voice/ye/yes_2_2.mp3", "حاضر، والإسعاف معي!"], ["voice/ye/yes_2_3.mp3", "على أمرك، أنا قريب منكم!"]], "ready_2": [["voice/ye/ready_2_1.mp3", "أبشر! واللي يتصاوب أنا له!"], ["voice/ye/ready_2_2.mp3", "اشتد يا أبو صايل، الله معنا!"], ["voice/ye/ready_2_3.mp3", "معك! وأي واحد ينضرب أنا جايه!"]], "coverR_2": [["voice/ye/coverR_2_1.mp3", "تقدّم، أنا وراك!"], ["voice/ye/coverR_2_2.mp3", "روح! مغطّينك!"]], "down_2": [["voice/ye/down_2_1.mp3", "انضربت! حد يسحبني!"], ["voice/ye/down_2_2.mp3", "أصبت يا رجال! ساعدوني!"]], "medic_2": [["voice/ye/medic_2_1.mp3", "اصمد! أنا جايك!"], ["voice/ye/medic_2_2.mp3", "لا تتحرك، جاي أربط الجرح!"], ["voice/ye/medic_2_3.mp3", "خلّك منبطح، أنا جايك!"]], "revived_2": [["voice/ye/revived_2_1.mp3", "قوم! ربطت الجرح، أنت بخير!"], ["voice/ye/revived_2_2.mp3", "الحمد لله على السلامة! قاتل!"], ["voice/ye/revived_2_3.mp3", "قوم يا بطل، ما فيك إلا العافية!"]]};
 const clipBuf = {}, lastClip = {};
 let voiceSrc = null;
-function loadClips() {
+function loadClips() { return; // voices removed: squad talk is text only
+
   if (!AC) return;
   for (const k in CLIPS) for (const [u] of CLIPS[k]) if (!(u in clipBuf)) {
     clipBuf[u] = null;
@@ -182,35 +183,21 @@ function playClip(kind) {
   src.connect(g); g.connect(master); src.start(); voiceSrc = src;
   return text;
 }
-function speak(kind, who = 'أنت', pitch = 1) {
-  const mate = who !== 'أنت' && later.npcs.find(n => n.name === who && n.team === 'ally');
-  const t = playClip(mate ? kind + '_' + mate.slot : kind);
-  if (t) { $('vsub').textContent = who + ': ' + t; subT = 3.2; return; }
-  const L = LINES[kind] || LINES.yes, text = L[Math.random() * L.length | 0];
-  $('vsub').textContent = who + ': ' + text; subT = 2.6;
-  try {
-    if (!window.speechSynthesis) return;
-    if (!arVoice) pickVoice();
-    const u = new SpeechSynthesisUtterance(text.replace(/و{3,}/g, 'وو')); u.lang = arVoice ? arVoice.lang : 'ar-SA'; if (arVoice) u.voice = arVoice;
-    u.rate = kind === 'attack' || kind === 'flee' || kind === 'nade' ? 1.15 : 1; u.pitch = pitch; u.volume = clamp(SET.voice * SET.vol, 0, 1) * (SET.mute ? 0 : 1);
-    if (kind === 'attack' || kind === 'flee') speechSynthesis.cancel();
-    speechSynthesis.speak(u);
-  } catch (e) {}
+// squad talk is text only: each line shows under the crosshair, no recorded or device voice
+function lineFor(kind) {
+  const pool = CLIPS[kind] || [];
+  if (pool.length) { const p = pool.length > 1 ? pool.filter(([u]) => u !== lastClip[kind]) : pool; const [u, t] = p[Math.random() * p.length | 0]; lastClip[kind] = u; return t; }
+  const L = LINES[kind] || LINES.yes; return L[Math.random() * L.length | 0];
 }
-// after 'فوقهم يا رجال' the squad answers in turn: أبشر / اشتد يا شيخ
+function speak(kind, who = 'أنت') {
+  const mate = who !== 'أنت' && later.npcs.find(n => n.name === who && n.team === 'ally');
+  const t = mate && CLIPS[kind + '_' + mate.slot] ? lineFor(kind + '_' + mate.slot) : lineFor(kind);
+  $('vsub').textContent = who + ': ' + t; subT = 3.2;
+}
+// after 'فوقهم يا رجال' the squad answers in turn, one line each
 function squadReady() {
-  // each squad member answers with his own recorded voice; the device voice only if a recording is missing
   const a = later.npcs.filter(n => n.team === 'ally' && n.alive && !n.downed).sort(() => Math.random() - .5);
-  const L = LINES.ready.slice().sort(() => Math.random() - .5);
-  a.forEach((n, i) => setTimeout(() => {
-    const k = 'ready_' + n.slot, ready = (CLIPS[k] || []).filter(([u]) => clipBuf[u]);
-    if (ready.length && AC && AC.state === 'running') {
-      const pool = ready.length > 1 ? ready.filter(([u]) => u !== lastClip[k]) : ready; const [u, text] = pool[Math.random() * pool.length | 0]; lastClip[k] = u; const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = clipBuf[u]; g.gain.value = 1.5 * SET.voice;
-      src.connect(g); g.connect(master); src.start(); $('vsub').textContent = n.name + ': ' + text; subT = 2.6; return;
-    }
-    $('vsub').textContent = n.name + ': ' + L[i % L.length]; subT = 2.4;
-    try { if (!window.speechSynthesis) return; if (!arVoice) pickVoice(); const u = new SpeechSynthesisUtterance(L[i % L.length]); u.lang = arVoice ? arVoice.lang : 'ar-SA'; if (arVoice) u.voice = arVoice; u.rate = 1.15; u.pitch = [1.25, .8, 1.05][i % 3]; u.volume = 1; speechSynthesis.speak(u); } catch (e) {}
-  }, 1500 + i * 1700));
+  a.forEach((n, i) => setTimeout(() => { $('vsub').textContent = n.name + ': ' + lineFor(CLIPS['ready_' + n.slot] ? 'ready_' + n.slot : 'ready'); subT = 1.6; }, 1500 + i * 1700));
 }
 // a squadmate's own call (spotting, technicals), at most one every few seconds per man and never over another voice
 function mateSay(kind, n) { const now = performance.now(); if (!n || n.downed || !n.alive || (n.sayT || 0) > now || subT > .4) return; n.sayT = now + 14000; speak(kind, n.name); }
