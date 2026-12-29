@@ -105,7 +105,8 @@ function mdown(e) {
 }
 let isTouchEvt = false;
 addEventListener('touchstart', () => { isTouchEvt = true; }, { capture: true, passive: true });
-tz.addEventListener('mousedown', mdown);
+// with the pointer locked every click goes to the game canvas, not the touch layer, so listen on the page
+addEventListener('mousedown', e => { if (e.target === tz || document.pointerLockElement === canvas) mdown(e); });
 addEventListener('mouseup', e => { if (e.button === 0) input.fire = false; if (e.button === 2) player.ads = false; });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { input.lookX += e.movementX * .8; input.lookY += e.movementY * .8; } });
