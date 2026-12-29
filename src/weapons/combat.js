@@ -58,7 +58,7 @@ function hurtPlayer(d, from) {
     if ((Math.sin(fa) * dx + Math.cos(fa) * dz) / L > .55 && Math.random() < .75) { sfx('hit', 0, .5); puff(_v.copy(camera.position).add(new THREE.Vector3(Math.sin(fa) * .9 + rnd(-.3, .3), rnd(-.25, .1), Math.cos(fa) * .9)), { color: 0xffd08a, size: .22, life: .08, add: true }); return; }
   }
   if (v && !v.wrecked && Math.random() < .5) { hurtTruck(v, d * 3, false); return; }
-  if (player.downed) { player.bleed -= d * .12; return; } // hits while down shorten the time left
+  if (player.downed) return; // no countdown while down: hits do not finish you
   d *= { std: .7, real: 1, hard: 1.4 }[SET.mode] || 1; // difficulty mode
   player.hp -= d; player.hurtT = 0; sup.v = Math.min(1, sup.v + .35);
   $('hurt').style.opacity = clamp(.35 + d / 30, 0, 1);
@@ -66,7 +66,7 @@ function hurtPlayer(d, from) {
     // like Squad: a fatal hit puts you down bleeding while a squadmate can still reach you; otherwise it is over
     if (!v && !later.net.on && later.npcs.some(n => n.team === 'ally' && n.alive && !n.downed)) {
       player.hp = 1; player.downed = true; player.bleed = 18; player.stance = 0; player.ads = false;
-      later.say('أُصبت! تنزف… انتظر المسعف'); speak('down', 'أنت', 1); return;
+      later.say(player.med > 0 ? 'أُصبت! اضغط الإسعاف لتنهض أو انتظر المسعف' : 'أُصبت! انتظر المسعف'); speak('down', 'أنت', 1); return;
     }
     playerDies();
   }

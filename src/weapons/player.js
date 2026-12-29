@@ -82,8 +82,10 @@ function throwGrenade() {
   if (player.voiceCd <= 0) { speak('nade'); player.voiceCd = 3; }
 }
 function useMed() {
-  if (later.state !== 'play' || !player.alive || player.downed) return;
+  if (later.state !== 'play' || !player.alive) return;
   if (player.med <= 0) return later.say('ما عندك إسعاف');
+  // down and wounded: the kit gets you straight back on your feet
+  if (player.downed) { player.med--; player.downed = false; player.bleed = 0; player.hp = 60; player.hurtT = 0; player.healT = 2; $('bleed').classList.add('hide'); sfx('click'); later.feed('أسعفت نفسك ونهضت'); for (const n of later.npcs) if (n.patient === player) { n.patient = null; n.revT = 0; } return; }
   if (player.hp >= 100) return later.say('صحتك كاملة');
   player.med--; player.healT = 3; sfx('click'); later.feed('استخدمت الإسعاف الأولي');
 }

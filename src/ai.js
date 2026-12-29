@@ -82,9 +82,9 @@ function medicDuty(n, dt) {
   if (!ok) { n.patient = null; n.crawl = false; return false; }
   const pp = isP ? player.pos : pat.pos, d = Math.hypot(pp.x - n.pos.x, pp.z - n.pos.z);
   n.crawl = d < 7 && !!n.target;
-  if (d > 2) { moveNpc(n, pp.x, pp.z, n.role === 'medic' ? (n.crawl ? 2 : 8.6) : n.crawl ? 1.3 : 6.2, dt); n.yawGoal = Math.atan2(pp.x - n.pos.x, pp.z - n.pos.z); n.revT = 0; return true; }
+  if (d > 2) { moveNpc(n, pp.x, pp.z, n.role === 'medic' ? (n.crawl ? 2.6 : 9.5) : n.crawl ? 1.8 : 7.5, dt); n.yawGoal = Math.atan2(pp.x - n.pos.x, pp.z - n.pos.z); n.revT = 0; return true; }
   n.walk = 0; n.revT = (n.revT || 0) + dt; turnTo(n, Math.atan2(pp.x - n.pos.x, pp.z - n.pos.z), dt, 6);
-  if (n.revT > (n.role === 'medic' ? 1.8 : 3.5)) {
+  if (n.revT > (n.role === 'medic' ? .9 : 1.6)) { // a quick patch-up and back on your feet
     n.revT = 0; n.patient = null; n.crawl = false;
     const med = n.role === 'medic';
     if (isP) { player.downed = false; player.bleed = 0; player.hp = med ? 60 : 35; player.hurtT = 0; speak('revived', n.name); }

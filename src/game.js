@@ -43,12 +43,13 @@ function updatePlayer(dt) {
   player.voiceCd -= dt; player.fleeCd -= dt;
   if (player.healT > 0) { player.healT -= dt; player.hp = Math.min(100, player.hp + dt * 22); }
   if (player.downed) { // bleeding out on the ground: you can look around, nothing more, until a squadmate reaches you
-    player.bleed -= dt; player.hp = 1; input.fire = false; player.ads = false;
+    player.hp = 1; input.fire = false; player.ads = false;
     sup.v = Math.max(sup.v, .75); $('hurt').style.opacity = .55 + Math.sin(performance.now() / 260) * .12;
     player.vel.set(0, 0, 0);
     camera.position.set(player.pos.x, lerp(camera.position.y, player.pos.y + .38, Math.min(1, dt * 4)), player.pos.z);
     camera.rotation.set(player.pitch * .5, player.yaw, lerp(camera.rotation.z, .32, Math.min(1, dt * 3)), 'YXZ');
-    if (player.bleed <= 0) { $('bleed').classList.add('hide'); playerDies(); }
+    // no countdown: you stay down until a squadmate reaches you or you use a first-aid kit; only with nobody left and no kit is it over
+    if (player.med <= 0 && !npcs.some(n => n.team === 'ally' && n.alive && !n.downed)) { $('bleed').classList.add('hide'); playerDies(); }
     return;
   }
 
