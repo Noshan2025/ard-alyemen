@@ -19,6 +19,7 @@ import { updateWavers } from './levels/regions.js';
 import { carsReady, updateContact } from './vehicles/realcars.js';
 import { armsReload, curW, pickups, player, setWeapon, throwGrenade, updatePickups, useMed, vm, vmFlash } from './weapons/player.js';
 import { checkpoint, spawnLevel, startTime, __set_checkpoint } from './levels/spawn.js';
+import { buildCrowd, updateCrowd } from './levels/crowd.js';
 import { breath, camDir, flashT, hurtPlayer, playerDies, playerFire, recoil, startFlee, startReload, updateCompass, __set_recoil, __set_flashT } from './weapons/combat.js';
 import { projectiles, updateProjectiles } from './weapons/projectiles.js';
 import { aircraft, callAir, makeHeli, makeJet, updateAir } from './weapons/air.js';
@@ -179,7 +180,7 @@ function startGame() {
   $('rot').classList.toggle('need', true); resize();
   if (isTouch) { try { document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch (e) {} }
   scene.fog.near = 30; scene.fog.far = LV.fogFar || 620;
-  spawnLevel(); kitToPlayer(player); resetField(player); $('bBn').textContent = player.bags;
+  spawnLevel(); kitToPlayer(player); resetField(player); $('bBn').textContent = player.bags; buildCrowd(true);
   if (later.net.on) later.net.begin(); else { resetSam(); startMissions(); }
   state = 'play';
   say(isTouch ? LV.go : 'انقر للتحكم بالفأرة · WASD للحركة');
@@ -270,7 +271,7 @@ function frame(now) {
     medT -= dt; if (medT <= 0) { medT = .5; pickMedics(); }
     for (const n of npcs) updateNpc(n, dt);
     updateProjectiles(dt);
-    updatePickups(dt);
+    updatePickups(dt); updateCrowd(dt);
     updateFires(dt);
     updateAir(dt); updateLaunchers(dt); updateMissiles(dt); if (!later.net.on) { updateSam(dt); updateMissions(dt); }
     updateHud(dt); updateGeo(dt); later.net.update(dt);
