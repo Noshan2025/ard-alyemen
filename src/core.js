@@ -122,22 +122,23 @@ camera.rotation.order = 'YXZ';
 scene.add(camera);
 
 // sun placed where it sits in the Poly Haven sky photo (CC0), so shadows match the sky
-const sunDir = (() => { const el = (.793 - .5) * PI, az = (.607 - .5) * 2 * PI; return new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).normalize(); })();
+const sunDir = (() => { const el = (.566 - .5) * PI, az = (.5996 - .5) * 2 * PI; /* low evening sun (Poly Haven qwantani_sunset, CC0) */ return new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).normalize(); })();
 const hemi = new THREE.HemisphereLight(0xffe4c4, 0x5b4733, 1.1); scene.add(hemi);
 // real sky light: image-based lighting from an HDR photo of the sky (reflections and soft fill on every model)
 import('../lib/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().setDataType(THREE.FloatType).load('models/env/sky.hdr', t => {
   t.mapping = THREE.EquirectangularReflectionMapping;
   { // a "pure sky" photo is black below the horizon: fill that half with sunlit sand, so metal and shaded sides pick up ground bounce
     const { data, width: W, height: H } = t.image, c = 4;
+    for (let i = 0; i < data.length; i++) if (!(data[i] < 40)) data[i] = 40; // the sun disc in the photo is far too bright for half-float lighting: cap it (the DirectionalLight is the sun)
     let hr = 0, hg = 0, hb = 0; for (let x = 0; x < W; x++) { const k = ((H / 2 - 2) * W + x) * c; hr += data[k]; hg += data[k + 1]; hb += data[k + 2]; }
     const L = (hr + hg + hb) / 3 / W, sr = L * .95, sg = L * .74, sb = L * .5;
     for (let y = H / 2 - 4; y < H; y++) { const f = Math.min(1, (y - (H / 2 - 4)) / 8); for (let x = 0; x < W; x++) { const k = (y * W + x) * c; data[k] += (sr - data[k]) * f; data[k + 1] += (sg - data[k + 1]) * f; data[k + 2] += (sb - data[k + 2]) * f; } }
     t.needsUpdate = true;
   }
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose();
-  scene.environmentIntensity = .8; hemi.intensity = .75; hemi.groundColor.set(0xa8835a); // warm light bounced off the sand
+  scene.environmentIntensity = .5; hemi.intensity = .6; hemi.groundColor.set(0xa8835a); // warm light bounced off the sand
 })).catch(() => {});
-const sun = new THREE.DirectionalLight(0xffc68a, 3.0);
+const sun = new THREE.DirectionalLight(0xffb06a, 2.7); // golden late-afternoon light
 sun.castShadow = true;
 sun.shadow.mapSize.set(isTouch ? 1024 : 2048, isTouch ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 500 });
@@ -187,7 +188,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(2400, 48, 24), new THREE.Sha
   uniforms: { top: { value: new THREE.Color(0x6f92bd) }, hor: { value: FOGC.clone() }, sun: { value: sunDir }, map: { value: skyTex } },
   vertexShader: 'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   // photographed sky (upper half of an equirect image); it fades into the level's haze colour at the horizon
-  fragmentShader: 'uniform vec3 top,hor,sun;uniform sampler2D map;varying vec3 vP;void main(){vec3 d=normalize(vP);float h=max(d.y,0.);vec2 uv=vec2(atan(d.z,d.x)*.1591549+.5,asin(h)*.6366198);vec3 ph=texture2D(map,uv).rgb;ph=mix(ph,hor*1.05,.3);vec3 c=mix(hor,ph,smoothstep(.0,.35,h));float s=max(dot(d,normalize(sun)),0.);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
+  fragmentShader: 'uniform vec3 top,hor,sun;uniform sampler2D map;varying vec3 vP;void main(){vec3 d=normalize(vP);float h=max(d.y,0.);vec2 uv=vec2(atan(d.z,d.x)*.1591549+.5,asin(h)*.6366198);vec3 ph=texture2D(map,uv).rgb;ph=mix(ph,hor*1.05,.12);vec3 c=mix(hor,ph,smoothstep(.0,.25,h));float s=max(dot(d,normalize(sun)),0.);c+=vec3(1.,.55,.25)*(pow(s,6.)*.35+pow(s,200.)*1.5);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
 }));
 sky.renderOrder = -1;
 scene.add(sky);

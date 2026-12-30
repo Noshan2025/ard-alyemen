@@ -913,8 +913,29 @@ function broadTrunk() {
   return mergeGeometries(parts);
 }
 const BURNT = new THREE.Color(0x15110d), _col = new THREE.Color();
+// natural boulders: a round mesh pushed in and out by noise, so each reads as a weathered stone rather than a cut shape
+function boulderGeo() {
+  const g = new THREE.IcosahedronGeometry(1, 3), P = g.attributes.position, v = new THREE.Vector3();
+  const n3 = (x, y, z) => Math.sin(x * 2.1 + y * 1.3) * Math.sin(y * 2.7 - z * 1.7) * Math.sin(z * 2.3 + x * 1.9);
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const d = 1 + n3(v.x, v.y, v.z) * .22 + n3(v.x * 3.1, v.y * 3.1, v.z * 3.1) * .07; v.multiplyScalar(d); if (v.y < -.35) v.y = -.35 + (v.y + .35) * .3; P.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals(); return g;
+}
+const _envTex = (f, srgb, rep) => { const t = _tl.load('models/env/' + f); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (rep) t.repeat.set(rep, rep); t.anisotropy = 4; return t; };
+// a leafy shrub (qat / coffee / crops): crossed leaf cards instead of a solid blob
+function shrubGeo() {
+  const parts = [];
+  for (let k = 0; k < 5; k++) { const q = new THREE.PlaneGeometry(1.7, 1.5); q.translate(0, .55, 0); q.rotateY(k / 5 * PI + rnd(-.2, .2)); q.rotateX(rnd(-.15, .15)); parts.push(q); }
+  const top = new THREE.PlaneGeometry(1.5, 1.5); top.rotateX(-PI / 2); top.translate(0, 1.05, 0); parts.push(top);
+  return mergeGeometries(parts);
+}
+// terrace wall: a long box whose stone texture repeats along its length instead of stretching
+function wallGeo() {
+  const g = new THREE.BoxGeometry(1, 1, 1), uv = g.attributes.uv;
+  for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const k = f * 4 + v; if (f < 2) uv.setXY(k, uv.getX(k) * 3.4, uv.getY(k) * 1); else if (f < 4) uv.setXY(k, uv.getX(k) * .6, uv.getY(k) * 3.4); else uv.setXY(k, uv.getX(k) * .6, uv.getY(k)); }
+  return g;
+}
 function buildNature() {
-  const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: LV.pal === 'socotra' ? 0xcac6bc : 0x8c7a66, roughness: 1, flatShading: true }), 420);
+  const rocks = new THREE.InstancedMesh(boulderGeo(), new THREE.MeshStandardMaterial({ color: LV.pal === 'socotra' ? 0xe8e4dc : 0xc4b4a2, map: _envTex('rock.jpg', true), normalMap: _envTex('rock_n.jpg'), roughness: .95 }), 420);
   const MT = later.street ? later.street.medTrees : [], TN = LV.treeN || 170;
   trunkIM = new THREE.InstancedMesh(TT.broad ? broadTrunk() : new THREE.CylinderGeometry(LV.tree === 'palm' ? .16 : .12, LV.tree === 'palm' ? .24 : .2, 1, 6), TT.broad ? new THREE.MeshStandardMaterial({ map: barkTex(), color: 0xb8a890, roughness: 1 }) : new THREE.MeshStandardMaterial({ color: LV.tree === 'palm' ? 0x6b5640 : LV.tree === 'dragon' ? 0x8f8578 : 0x4e3a28, roughness: 1 }), TN);
   crownIM = new THREE.InstancedMesh(crownGeo(), TT.broad ? new THREE.MeshStandardMaterial({ color: 0xffffff, map: leafTex(), alphaTest: .4, vertexColors: true, roughness: .9, side: THREE.DoubleSide, emissive: 0x1c2a10 }) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, side: LV.tree ? THREE.DoubleSide : THREE.FrontSide }), TN);
@@ -951,13 +972,14 @@ function buildNature() {
   rocks.count = ri; trunkIM.count = crownIM.count = trees.filter(o => !o.sp).length;
   for (const m of [rocks, trunkIM, crownIM]) { m.castShadow = true; m.receiveShadow = true; scene.add(m); }
   // Haraz terraces: dry-stone retaining walls on the contours, crops just uphill of them
-  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x8a735a, roughness: 1, flatShading: true }), 1600);
-  const crops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x4d6a2c, roughness: 1, flatShading: true }), 1400);
+  const walls = new THREE.InstancedMesh(wallGeo(), new THREE.MeshStandardMaterial({ color: 0x9c958c, map: _envTex('stonewall.jpg', true), normalMap: _envTex('stonewall_n.jpg'), roughness: 1 }), 1600);
+  const crops = new THREE.InstancedMesh(shrubGeo(), new THREE.MeshStandardMaterial({ color: 0x9ab070, map: leafTex(), alphaTest: .4, side: THREE.DoubleSide, roughness: .9, emissive: 0x141e0a }), 1400);
+  crops.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: crops.material.map, alphaTest: .45 });
   const up = new THREE.Vector3(0, 1, 0);
   let wi = 0, ci = 0;
   for (const [gx3, gz3] of gardens) for (let c = 0; c < 9 && ci < 1398; c++) {
     const ux = gx3 + rnd(-4.5, 4.5), uz = gz3 + rnd(-4.5, 4.5), k = rnd(.35, .55);
-    q.setFromAxisAngle(up, rnd(0, 3)); s.set(k, k * 1.3, k); p.set(ux, hAt(ux, uz) + k * .6, uz); m4.compose(p, q, s); crops.setMatrixAt(ci++, m4);
+    q.setFromAxisAngle(up, rnd(0, 3)); s.set(k, k * 1.3, k); p.set(ux, hAt(ux, uz) - k * .08, uz); m4.compose(p, q, s); crops.setMatrixAt(ci++, m4);
   }
   for (let i = 0; LV.terr && i < 60000 && wi < 1600; i++) {
     const a = rnd(0, PI * 2), r = rnd(58, 300), x = village.x + Math.cos(a) * r, z = village.z + Math.sin(a) * r;
@@ -965,11 +987,11 @@ function buildNature() {
     if (vnoise(x * .018 + 5, z * .018) < .42) continue;
     const y = hAt(x, z), gxv = (hAt(x + 1, z) - hAt(x - 1, z)) / 2, gzv = (hAt(x, z + 1) - hAt(x, z - 1)) / 2, sl = Math.hypot(gxv, gzv);
     if (sl < .1 || sl > .75 || (y % 1.8) > .3) continue;
-    q.setFromAxisAngle(up, Math.atan2(-gzv, gxv)); s.set(.6, 1.0, 3.4); p.set(x, y + .25, z);
+    q.setFromAxisAngle(up, Math.atan2(-gzv, gxv)); s.set(.6, .8, 3.4); p.set(x, y + .15, z);
     m4.compose(p, q, s); walls.setMatrixAt(wi++, m4);
     if (ci < 1398 && Math.random() < .6) for (let c = 0; c < 2; c++) {
       const ux = x - gxv / sl * rnd(.8, 1.6) + rnd(-1.2, 1.2), uz = z - gzv / sl * rnd(.8, 1.6) + rnd(-1.2, 1.2);
-      q.setFromAxisAngle(up, rnd(0, 3)); const k = rnd(.35, .6); s.set(k, k * 1.2, k); p.set(ux, hAt(ux, uz) + k * .6, uz);
+      q.setFromAxisAngle(up, rnd(0, 3)); const k = rnd(.35, .6); s.set(k, k * 1.2, k); p.set(ux, hAt(ux, uz) - k * .08, uz);
       m4.compose(p, q, s); crops.setMatrixAt(ci++, m4);
     }
   }

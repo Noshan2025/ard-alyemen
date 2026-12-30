@@ -585,6 +585,9 @@ const CITY_STYLES = [
   { kind: 'white', frame: '#2a2018', pane: '#3a2c20', ww: 42, wh: 60, dia: '#b0302a', white: true }, // dark wood glass, red diamonds on the cornice
   { kind: 'white', bg: '#e6dccb', frame: '#1c2026', pane: '#2d5f6e', ww: 46, wh: 56, white: true }, // warmer stone, teal glass
 ];
+// how often each street style appears: Sana'a brown stone and tan stone first, white-with-blue-glass hardly at all
+const STYLE_W = [5, 3, 2, 2, .3, 4, 2, 0, 0, 0];
+const pickW = w => { let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if ((r -= w[i]) < 0) return i; return 0; };
 const WHITE_ST = CITY_STYLES.map((st, i) => st.white ? i : -1).filter(i => i >= 0);
 const whiteCity = () => ['sanaa', 'taiz', 'amran', 'hodeidah', 'aden', 'dhamar'].includes(LV.id);
 let cityMats = null, glassMats = null, parM = null, villaMats = null;
@@ -643,8 +646,8 @@ function buildShop(x, z, w, D, floors, sd, a, s) {
   let wm = shopWall[(Math.random() * shopWall.length) | 0];
   let par = false;
   if (cityLevel()) { cityMatsInit();
-    if (floors >= 5 && Math.random() < .3) wm = glassMats[(Math.random() * glassMats.length) | 0];
-    else { const si = whiteCity() && Math.random() < .5 ? WHITE_ST[(Math.random() * WHITE_ST.length) | 0] : (Math.random() * CITY_STYLES.length) | 0; wm = cityMats[si]; par = !!CITY_STYLES[si].white; } }
+    // no glass towers: the streets of Yemeni towns are stone, brick and plastered blocks over a row of shops
+    const si = whiteCity() && Math.random() < .15 ? WHITE_ST[(Math.random() * WHITE_ST.length) | 0] : pickW(STYLE_W); wm = cityMats[si]; par = !!CITY_STYLES[si].white; }
   const H = floors * 3.5 + .5;
   texBox(D, H, w, wm, roofMat, x, y0 + H / 2, z, 7, 7).rotation.y = a;
   rotBox(D + .35, .28, w + .35, whiteMat, x, y0 + H + .14, z, a); // cornice

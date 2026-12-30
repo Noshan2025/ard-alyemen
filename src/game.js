@@ -299,7 +299,9 @@ async function boot() {
   const bar = $('bar').firstElementChild;
   $('obj').textContent = LV.title;
   scene.fog.far = LV.fogFar || 620;
-  if (LV.fog) { FOGC.set(LV.fog); scene.fog.color.copy(FOGC); sky.material.uniforms.hor.value.copy(FOGC); }
+  if (LV.fog) FOGC.set(LV.fog);
+  FOGC.lerp(new THREE.Color(0xe0a888), .45); // evening dust haze: warm pink-orange near the horizon
+  scene.fog.color.copy(FOGC); sky.material.uniforms.hor.value.copy(FOGC);
   const geoP = loadGeo();
   const res = await fetch(LV.file);
   const total = +res.headers.get('content-length') || 0;
