@@ -39,11 +39,12 @@ button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
 #hud{position:fixed;inset:0;z-index:10;pointer-events:none}
 #hud > *{pointer-events:auto}
 #tz{position:absolute;inset:0;pointer-events:auto}
-#ch{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none}
-#ch:before,#ch:after{content:"";position:absolute;background:rgba(255,255,255,.9);box-shadow:0 0 2px #000}
-#ch:before{left:12px;top:0;width:2px;height:26px;clip-path:polygon(0 0,100% 0,100% 35%,0 35%,0 65%,100% 65%,100% 100%,0 100%)}
-#ch:after{top:12px;left:0;height:2px;width:26px;clip-path:polygon(0 0,35% 0,35% 100%,0 100%,0 0,65% 0,100% 0,100% 100%,65% 100%)}
-#ch.hit:before,#ch.hit:after{background:#ff3b2f}
+#ch{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;pointer-events:none;filter:drop-shadow(0 0 1.2px rgba(0,0,0,.95))}
+#ch svg{width:100%;height:100%;overflow:visible}
+#ch .rg{fill:none;stroke:rgba(255,255,255,.92);stroke-width:1.3}
+#ch .ps{fill:rgba(255,255,255,.95)}
+#ch .rd{fill:#ff3b2f}#ch .rx{stroke:#ff3b2f;stroke-width:1.6}
+#ch.hit .rg{stroke:#ff3b2f}#ch.hit .ps{fill:#ff3b2f}
 #scope{position:absolute;inset:0;pointer-events:none;--R:min(41vh,41vw);--sx:0px;--sy:0px;background:radial-gradient(circle at calc(50% + var(--sx)) calc(50% + var(--sy)),rgba(40,70,60,.05) 0,rgba(0,0,0,0) calc(var(--R)*.72),rgba(0,0,0,.45) calc(var(--R)*.93),rgba(0,0,0,.92) calc(var(--R)*.99),#000 var(--R))}
 #scope svg{position:absolute;left:50%;top:50%;width:calc(var(--R)*2);height:calc(var(--R)*2);transform:translate(-50%,-50%);overflow:visible}
 #scope .ref{position:absolute;left:calc(50% - var(--R)*.62 + var(--sx));top:calc(50% - var(--R)*.7 + var(--sy));width:calc(var(--R)*.7);height:calc(var(--R)*.35);border-radius:50%;background:radial-gradient(ellipse,rgba(170,200,255,.07),transparent 70%);transform:rotate(-25deg)}
@@ -396,7 +397,7 @@ window.__bootT=setTimeout(function(){if(!window.__game&&!window.__lobbyOk)window
 <g id="retK" style="display:none" stroke="#fff"><path d="M-100 0h88M12 0h88M0-100v88M0 12v88" stroke-width=".8"/><rect x="-6" y="-4.5" width="12" height="9"/><circle r=".9" fill="#fff"/></g>
 </svg><i id="scopeRng"></i><i id="scopeBr"></i></div>
   <div id="hurt"></div>
-  <div id="ch"></div>
+  <div id="ch"><svg viewBox="-29 -29 58 58" aria-hidden="true"><circle class="rg" r="21"/><circle class="rg" r="13.5"/><g class="ps"><path d="M-1.4-28h2.8v14.5L0-10.5l-1.4-3z"/><path d="M-1.4-28h2.8v14.5L0-10.5l-1.4-3z" transform="rotate(90)"/><path d="M-1.4-28h2.8v14.5L0-10.5l-1.4-3z" transform="rotate(180)"/><path d="M-1.4-28h2.8v14.5L0-10.5l-1.4-3z" transform="rotate(270)"/></g><g class="rd"><path d="M-2.2-7.6h4.4L0-4.6z"/><path d="M-2.2-7.6h4.4L0-4.6z" transform="rotate(90)"/><path d="M-2.2-7.6h4.4L0-4.6z" transform="rotate(180)"/><path d="M-2.2-7.6h4.4L0-4.6z" transform="rotate(270)"/></g><path class="rx" d="M-2.6 0h5.2M0-2.6v5.2"/></svg></div>
   <canvas id="mm" width="128" height="128"></canvas>
   <div id="ymO" class="hide"><button id="ymX">✕ رجوع للمعركة</button><div id="ymH"></div></div>
   <div id="tac" class="hide"><canvas id="tacC" width="900" height="900"></canvas><div id="tacB"><button id="tacX">✕ إغلاق</button><button id="tacY">خريطة اليمن</button><button id="tacIn">＋</button><button id="tacOut">－</button><span id="tacR"></span></div></div>
