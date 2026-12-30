@@ -114,23 +114,42 @@ function makeTruck(color) {
     box(.06, .5, .06, gm, -.52, -.3, -.2, gun);
     mz = .75;
   } else if (kind === 'dshk') {
-    // 12.7 mm DShK on a tall pedestal: finned barrel, conical flash hider, spade grips, ammo box
+    // 12.7 mm DShKM on a pintle, built to the real gun's proportions (1.62 m overall, 1.07 m barrel): spade grips and buffer
+    // on the backplate, a long receiver with the flat feed cover, the rear half of the barrel ringed with cooling fins, the gas
+    // cylinder underneath, carry handle, tall front post, the slotted flat muzzle brake, and the 50-round box feeding a brass belt
     box(.14, 1.2, .14, gm, 0, 1.65, -1.25, g); box(.5, .06, .5, gm, 0, 1.08, -1.25, g);
     turret = new THREE.Group(); turret.position.set(0, 2.3, -1.25); g.add(turret);
     gun = new THREE.Group(); turret.add(gun);
-    box(.16, .2, .8, gm, 0, 0, .1, gun);
-    const fin = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .7, 10), gm); fin.rotation.x = PI / 2; fin.position.set(0, .02, .75); gun.add(fin);
-    const brl = new THREE.Mesh(new THREE.CylinderGeometry(.035, .04, .8, 8), gm); brl.rotation.x = PI / 2; brl.position.set(0, .02, 1.45); gun.add(brl);
-    const fh = new THREE.Mesh(new THREE.CylinderGeometry(.08, .04, .18, 8), gm); fh.rotation.x = PI / 2; fh.position.set(0, .02, 1.9); gun.add(fh);
-    box(.04, .1, .25, gm, -.1, -.04, -.38, gun); box(.04, .1, .25, gm, .1, -.04, -.38, gun);
-    box(.16, .2, .3, olive, .2, -.06, .1, gun);                                // ammo box
-    box(.06, .3, .06, gm, 0, -.2, 1.0, gun).rotation.x = .4;                    // front sight post
+    const gmt = new THREE.MeshStandardMaterial({ color: 0x18191a, roughness: .5, metalness: .45 }), brass = new THREE.MeshStandardMaterial({ color: 0xb08a3e, roughness: .35, metalness: .85 });
+    const can = new THREE.MeshStandardMaterial({ color: 0x4e5838, roughness: .7, metalness: .25 });
+    const cyl = (r1, r2, len, m, x, y, z, seg = 12) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, len, seg), m); c.rotation.x = PI / 2; c.position.set(x, y, z); gun.add(c); return c; };
+    box(.12, .15, .52, gmt, 0, 0, -.1, gun);                                   // receiver
+    box(.135, .04, .24, gmt, 0, .095, .02, gun); box(.1, .03, .1, gmt, 0, .125, -.02, gun);   // feed cover and its lever housing
+    box(.02, .06, .06, gmt, .07, .0, -.26, gun);                               // charging handle, right side
+    box(.13, .17, .03, gmt, 0, -.005, -.37, gun);                              // backplate
+    cyl(.045, .045, .07, gmt, 0, .0, -.42);                                     // buffer
+    for (const sx of [-1, 1]) { const h = cyl(.018, .018, .15, gmt, sx * .085, -.01, -.43, 8); h.rotation.y = sx * .45; }  // spade grips
+    box(.04, .02, .03, gmt, 0, -.03, -.405, gun);                              // butterfly trigger
+    box(.012, .07, .05, gmt, 0, .14, .12, gun);                                 // rear sight frame
+    cyl(.034, .034, .08, gmt, 0, .0, .2);                                       // barrel nut
+    for (let k = 0; k < 15; k++) cyl(.054, .054, .009, gmt, 0, .0, .26 + k * .032, 14);   // cooling fins
+    cyl(.028, .024, .95, gmt, 0, .0, .7);                                       // barrel
+    cyl(.016, .016, .58, gmt, 0, -.058, .46, 8); box(.05, .07, .05, gmt, 0, -.035, .77, gun);  // gas cylinder and block
+    box(.022, .055, .1, gmt, 0, .075, .5, gun); box(.022, .018, .16, gmt, 0, .11, .5, gun);    // carry handle
+    box(.012, .12, .02, gmt, 0, .07, 1.06, gun); box(.035, .02, .03, gmt, 0, .025, 1.06, gun); // front post
+    cyl(.036, .036, .13, gmt, 0, .0, 1.24, 10);                                 // muzzle brake body
+    for (const dz of [-.035, 0, .035]) box(.1, .022, .014, gmt, 0, .0, 1.24 + dz, gun);   // its side ports
+    box(.1, .19, .3, can, -.17, -.03, -.06, gun); box(.1, .012, .3, gmt, -.17, .068, -.06, gun);  // 50-round box and lid
+    box(.07, .02, .02, gmt, -.17, .08, -.06, gun);                              // lid handle
+    for (let k = 0; k < 6; k++) { const c = cyl(.008, .008, .1, brass, -.13 + k * .012, .06 + k * .006, -.02, 6); c.rotation.y = .1; }  // belt into the feed
+    for (const sx of [-1, 1]) box(.014, .1, .16, gm, sx * .075, -.06, .02, gun);   // cradle cheeks
+    box(.18, .03, .12, gm, 0, -.12, .02, gun);
+    mz = 1.32;
     // gun shield like the local technicals: a welded steel plate with a sighting window and two angled wings
     const st = new THREE.MeshStandardMaterial({ color: 0x7a7458, roughness: .75, metalness: .2 });
     box(1.4, .42, .04, st, 0, -.2, .6, turret); box(.32, .52, .04, st, -.54, .27, .6, turret); box(.32, .52, .04, st, .54, .27, .6, turret); box(1.4, .06, .04, st, 0, .56, .6, turret);
     for (const sx of [-1, 1]) box(.45, .8, .04, st, sx * .86, .1, .46, turret).rotation.y = sx * -.6;
     box(.03, .3, .03, gm, -.22, .38, .62, turret); box(.03, .3, .03, gm, .22, .38, .62, turret); // window bars
-    mz = 2.0;
   } else {
     // twin 23 mm anti-aircraft gun: wide carriage, seat, two long barrels with flash hiders
     box(1.1, .6, .9, olive, 0, 1.42, -1.3, g);
