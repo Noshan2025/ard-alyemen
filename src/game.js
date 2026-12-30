@@ -17,7 +17,8 @@ import { street } from './levels/streets.js';
 import { blowDrone, boss, callDrone, callMissile, drones, hiluxReady, iskReady, launchMissile, launchers, missiles, shasReady, spawnBoss, spawnDrone, spawnLaunchers, suvReady, updateDrones, updateLaunchers, updateMissiles } from './vehicles/enemy.js';
 import { updateWavers } from './levels/regions.js';
 import { carsReady, updateContact } from './vehicles/realcars.js';
-import { armsReload, curW, pickups, player, setWeapon, throwGrenade, updatePickups, useMed, vm, vmFlash } from './weapons/player.js';
+import { armsReload, curW, pickups, player, setWeapon, throwGrenade, updatePickups, useMed, vm, vmFlash, vmMuzzle } from './weapons/player.js';
+const _ai = new THREE.Matrix4(), _ap = new THREE.Vector3(), _ad = new THREE.Vector3(), _at = new THREE.Vector3(), _aq = new THREE.Quaternion(), _aq0 = new THREE.Quaternion(), _ae = new THREE.Euler();
 import { checkpoint, spawnLevel, startTime, __set_checkpoint } from './levels/spawn.js';
 import { breath, camDir, flashT, hurtPlayer, playerDies, playerFire, recoil, startFlee, startReload, updateCompass, __set_recoil, __set_flashT } from './weapons/combat.js';
 import { projectiles, updateProjectiles } from './weapons/projectiles.js';
@@ -149,7 +150,14 @@ function updatePlayer(dt) {
   const pst = def.kind === 'pst'; // pistol: held out on straight arms, front post lined up in the rear notch
   vm.position.set(lerp(pst ? .12 : .085, 0, player.adsK) + sway, lerp(pst ? -.17 : -.09, pst ? -.047 : def.kind === 'sn' ? -.085 : -.095, player.adsK) - rl * .15 + Math.abs(sway) * .5, lerp(pst ? -.5 : -.34, pst ? -.42 : -.36, player.adsK) + recoil * .8);
   const hip = pst ? 0 : 1 - player.adsK; // at the hip a long gun is canted in towards the middle of the view, as one holds it
-  vm.rotation.set(recoil * (pst ? 2.8 : 1.2) + rl * .6 - hip * .07, rl * .4 + hip * .28, rl * .3 - hip * .16); // a pistol's muzzle flips up harder and settles
+  vm.rotation.set(-hip * .07, hip * .28, -hip * .16);
+  if (hip > 0 && vmMuzzle.parent) { // the cant is only the hold: swing the gun so its bore meets the crosshair at fighting range
+    vmMuzzle.updateWorldMatrix(true, false); _ai.copy(vm.parent.matrixWorld).invert().multiply(vmMuzzle.matrixWorld);
+    _ap.setFromMatrixPosition(_ai); _ad.set(0, 0, -1).transformDirection(_ai);
+    _at.set(0, 0, -25).sub(_ap).normalize(); _aq.setFromUnitVectors(_ad, _at); _aq.slerp(_aq0, 1 - hip);
+    vm.quaternion.premultiply(_aq);
+  }
+  vm.quaternion.multiply(_aq.setFromEuler(_ae.set(recoil * (pst ? 2.8 : 1.2) + rl * .6, rl * .4, rl * .3))); // a pistol's muzzle flips up harder and settles
   if (flashT > 0) { __set_flashT(flashT - (dt)); if (flashT <= 0) vmFlash.visible = false; }
 }
 
