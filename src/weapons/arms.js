@@ -58,7 +58,7 @@ function fist(o) {
 // ('y' upright grip, 'z' along a handguard or tube), its rake, the palm angle, the curl and the bar radius
 const R = (x, y, z, ax, rake, palm, dir, br, trig) => ({ p: [x, y, z], ax, rake, palm, dir, br, trig });
 const GRIPS = {
-  ak: { r: R(.003, -.135, .135, 'y', .32, .55, 1, .02, 1), l: R(-.004, -.045, -.36, 'z', 0, -1.0, -1, .024) },
+  ak: { r: R(.003, -.135, .135, 'y', .32, .55, 1, .02, 1), l: R(-.004, -.06, -.25, 'z', 0, -1.75, -1, .024) },
   m4: { r: R(.003, -.15, .145, 'y', .3, .55, 1, .02, 1), l: R(-.004, -.12, -.37, 'y', .05, -.5, -1, .017) },
   pst: { r: R(.004, -.068, .016, 'y', .3, .6, 1, .016, 1), l: R(-.016, -.082, .012, 'y', .3, -.7, -1, .03) },
   rpg: { r: R(.003, -.005, -.53, 'y', .2, .55, 1, .018, 1), l: R(-.004, .08, -.66, 'z', 0, -1.0, -1, .05) },
@@ -133,10 +133,10 @@ function poseArm(R, side, spec, k = 0) {
   const a = R.len[0], c = R.len[1], reach = (a + c) * .94;
   // the shoulder lies on the line from the wrist to a point just below and beside the eye, so the upper arm runs out of
   // the bottom of the view the way one's own does (the eye sits at about (-.32, .34, 1) in the weapon's space)
-  const S = W.clone().addScaledVector(new V3(-.32 + side * (side > 0 ? .45 : .6), -1.3, .8).sub(W).normalize(), reach);
+  const S = W.clone().addScaledVector((side > 0 ? new V3(.13, -1.3, .8) : new V3(-1.3, -1.05, .75)).sub(W).normalize(), reach);
   const u = W.clone().sub(S), d = Math.min(u.length(), a + c - 1e-3); u.normalize();
   const along = (a * a - c * c + d * d) / (2 * d), up = Math.sqrt(Math.max(a * a - along * along, 0));
-  const pole = new V3(side * (side > 0 ? .6 : .45), -1, 0); pole.addScaledVector(u, -pole.dot(u)).normalize();
+  const pole = side > 0 ? new V3(.6, -1, 0) : new V3(-.9, -1, .1); pole.addScaledVector(u, -pole.dot(u)).normalize();
   const E = S.clone().addScaledVector(u, along).addScaledVector(pole, up);
   // keep the twist of each bone as it was at rest relative to the one below it, so the wrist and elbow do not wring
   const qF = qH.clone().multiply(R.rest[b.hand.name].clone().invert()), qU = qF.clone().multiply(R.rest[b.fore.name].clone().invert());

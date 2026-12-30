@@ -147,8 +147,9 @@ function updatePlayer(dt) {
   armsReload(rl);
   const sway = Math.sin(performance.now() / 160) * Math.hypot(player.vel.x, player.vel.z) * .0025;
   const pst = def.kind === 'pst'; // pistol: held out on straight arms, front post lined up in the rear notch
-  vm.position.set(lerp(pst ? .12 : .16, 0, player.adsK) + sway, lerp(-.17, pst ? -.047 : def.kind === 'sn' ? -.085 : -.095, player.adsK) - rl * .15 + Math.abs(sway) * .5, lerp(-.5, pst ? -.42 : -.36, player.adsK) + recoil * .8);
-  vm.rotation.set(recoil * (pst ? 2.8 : 1.2) + rl * .6, rl * .4, rl * .3); // a pistol's muzzle flips up harder and settles
+  vm.position.set(lerp(pst ? .12 : .085, 0, player.adsK) + sway, lerp(pst ? -.17 : -.09, pst ? -.047 : def.kind === 'sn' ? -.085 : -.095, player.adsK) - rl * .15 + Math.abs(sway) * .5, lerp(pst ? -.5 : -.34, pst ? -.42 : -.36, player.adsK) + recoil * .8);
+  const hip = pst ? 0 : 1 - player.adsK; // at the hip a long gun is canted in towards the middle of the view, as one holds it
+  vm.rotation.set(recoil * (pst ? 2.8 : 1.2) + rl * .6 - hip * .07, rl * .4 + hip * .28, rl * .3 - hip * .16); // a pistol's muzzle flips up harder and settles
   if (flashT > 0) { __set_flashT(flashT - (dt)); if (flashT <= 0) vmFlash.visible = false; }
 }
 
