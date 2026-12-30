@@ -109,7 +109,7 @@ function npcFire(n, heavy) {
   if (hit) {
     const dmg = heavy ? 12 : n.dmg;
     if (t === player) hurtPlayer(dmg, mp);
-    else { hurtNpc(t, dmg * (n.team === 'ally' ? 1 : 1.2), false, false, n.pos); blood(end); if (n.role === 'heavy' && t.truck) hurtTruck(t.truck, 16); } // أبو رعد cripples the technicals
+    else { hurtNpc(t, dmg * (n.team === 'ally' ? 1 : 1.2), false, false, n.pos); blood(end); if (n.role === 'heavy' && t.truck) hurtTruck(t.truck, 16); } // رعد cripples the technicals
   } else if (Math.random() < .5) dust(end.setY(Math.max(end.y, hAt(end.x, end.z))));
   if (n.team === 'enemy') alertNear(n.pos, 30);
   if (later.net.on) later.net.efire(n, mp, end, heavy);

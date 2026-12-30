@@ -92,7 +92,7 @@ function medicDuty(n, dt) {
   }
   return true;
 }
-// أبو صقر: scans with the binoculars and marks the far enemies for the squad (minimap and tactical map)
+// صقر: scans with the binoculars and marks the far enemies for the squad (minimap and tactical map)
 function spot(n) {
   if ((n.spotCd = (n.spotCd || 0) - .35) > 0) return; n.spotCd = 1.5;
   const eye = _a.set(n.pos.x, n.pos.y + 1.6, n.pos.z), now = performance.now(); let fresh = 0;

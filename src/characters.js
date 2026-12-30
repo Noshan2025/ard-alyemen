@@ -1,3 +1,4 @@
+import { mergeGeometries } from '../lib/utils/BufferGeometryUtils.js';
 // src/characters.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
 import { mergeByMaterial, LV, PI, canvasTex, rnd, scene, later } from './core.js';
@@ -124,14 +125,35 @@ const mercReady = Promise.all([import('../lib/loaders/GLTF.js'), import('../lib/
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.material.transparent = false; o.material.depthWrite = true; } });
   const m = new THREE.Group(); m.add(root); m.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(m); root.scale.multiplyScalar(1.82 / (bb.max.y - bb.min.y));
-  try { atlasSkinned(root, [['smug', n => /^(Top|Bottom|Hat)mat/.test(n), new THREE.Color(0x7f8f62)]]); } catch (e) { console.warn('atlas skipped', e); }
+  // merging the parts into one atlas mesh broke the skinning after cloning (the body collapsed to a blob): keep the parts
+  if (false) try { atlasSkinned(root, [['smug', n => /^(Top|Bottom|Hat)mat/.test(n), new THREE.Color(0x7f8f62)]]); } catch (e) { console.warn('atlas skipped', e); }
   mercModel = root; ok(true);
 }, undefined, () => ok(false)))).catch(() => false);
+// ---- real people: Microsoft Rocketbox avatars (MIT licence), skin toned darker, textures downsized. A few are loaded
+// per visit (each 200–600 KB): civilians in everyday clothes for the smugglers; the invaders keep their own soldier model. ----
+// Our fighters wear the same avatars' soldier models (m01–m06), recoloured to desert camouflage with the flag patch removed.
+const people = [], soldiers = []; let peopleCount = 0, soldierCount = 0;
+const pickIds = (n, k) => Array.from({ length: n }, (_, i) => i + 1).sort(() => Math.random() - .5).slice(0, k);
+const peopleReady = Promise.all([import('../lib/loaders/GLTF.js'), import('../lib/utils/SkeletonUtils.js')]).then(([{ GLTFLoader }, su]) => {
+  SU = su; const list = [...pickIds(20, 5).map(i => ['p', i, people]), ...pickIds(6, 3).map(i => ['m', i, soldiers])];
+  return Promise.all(list.map(([pre, i, into]) => new Promise(ok => new GLTFLoader().load('models/people/' + pre + String(i).padStart(2, '0') + '.glb', gl => {
+    const root = gl.scene;
+    root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; const m = o.material; m.transparent = false; m.depthWrite = true; if (m.map) m.map.anisotropy = 4; } });
+    const g = new THREE.Group(); g.add(root); g.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(g); root.scale.multiplyScalar(1.8 / (bb.max.y - bb.min.y));
+    g.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(g); root.position.y -= b2.min.y;
+    into.push(root); ok(true);
+  }, undefined, () => ok(false)))));
+}).catch(() => false);
+const PEOPLE_POSE = [['R_UpperArm', [0, 0, 1], .7], ['R_UpperArm', [1, 0, 0], -.35], ['R_UpperArm', [0, 1, 0], .1], ['R_Forearm', [1, 0, 0], -1.45], ['R_Forearm', [0, 1, 0], .15],
+  ['L_UpperArm', [0, 0, 1], -.6], ['L_UpperArm', [1, 0, 0], -.95], ['L_UpperArm', [0, 1, 0], -.25], ['L_Forearm', [0, 1, 0], -.55], ['L_Forearm', [1, 0, 0], -.45]];
 const MERC_POSE = [['mixamorigRightArm', [0, 0, 1], 1.35], ['mixamorigRightArm', [1, 0, 0], -.35], ['mixamorigRightArm', [0, 1, 0], .1], ['mixamorigRightForeArm', [1, 0, 0], -1.45], ['mixamorigRightForeArm', [0, 1, 0], .15],
   ['mixamorigLeftArm', [0, 0, 1], -1.25], ['mixamorigLeftArm', [1, 0, 0], -.95], ['mixamorigLeftArm', [0, 1, 0], -.25], ['mixamorigLeftForeArm', [0, 1, 0], -.55], ['mixamorigLeftForeArm', [1, 0, 0], -.45]];
 const RIG = {
   ally: { model: () => rifModel, pose: RIF_POSE, thigh: ['L_Thigh', 'R_Thigh'], calf: ['L_Calf', 'R_Calf'] },
   smug: { model: () => mercModel, pose: MERC_POSE, thigh: ['mixamorigLeftUpLeg', 'mixamorigRightUpLeg'], calf: ['mixamorigLeftLeg', 'mixamorigRightLeg'], tint: 0x7f8f62 },
+  soldier: { model: () => soldiers[soldierCount++ % soldiers.length], pose: PEOPLE_POSE, thigh: ['L_Thigh', 'R_Thigh'], calf: ['L_Calf', 'R_Calf'] },
+  people: { model: () => people[peopleCount++ % people.length], pose: PEOPLE_POSE, thigh: ['L_Thigh', 'R_Thigh'], calf: ['L_Calf', 'R_Calf'] },
   merc: { model: () => mercModel, pose: MERC_POSE, thigh: ['mixamorigLeftUpLeg', 'mixamorigRightUpLeg'], calf: ['mixamorigLeftLeg', 'mixamorigRightLeg'] }
 };
 let rifCount = 0;
@@ -140,37 +162,81 @@ let rifCount = 0;
 const TURBANS = [['#efe9df', '#b3261e', '#b3261e'], ['#e0b31a', '#b3261e', '#7a2f1a'], ['#efe9df', '#1b1b1b', '#1b1b1b'], ['#2f7a3a', '#e0b31a', '#1b3a1b'], ['#c9b48a', '#7a3a24', '#3c2a1a'], ['#f4f1ea', '#d8d0bf', '#b0a890']].map(c => tm(plaidTex(...c)));
 const MAAWAZ = [['#2f4a6b', '#e6e1d6', '#151515'], ['#5a3a2a', '#d9c27a', '#2a1a10'], ['#3a4a3a', '#c8b88a', '#1a1a1a'], ['#6b2a2a', '#e0c8a0', '#2a1010']].map(c => tm(plaidTex(...c)));
 const SHAWL = [['#efe9df', '#b3261e', '#b3261e'], ['#d9c8a2', '#8a6a3a', '#5a4020'], ['#c8c0b0', '#6a6a6a', '#3a3a3a'], ['#b8a070', '#e8dcc0', '#7a5a30']].map(c => tm(plaidTex(...c)));
+// ---- shaped pieces of dress (no boxes): every piece is a smooth, folded or curved surface ----
+// a skirt (ma'awaz) or thobe: a lathe profile that flares a little toward the hem, with soft vertical folds
+function skirtGeo(r0, r1, len, folds) {
+  const pts = []; for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(new THREE.Vector2(r0 + (r1 - r0) * Math.pow(t, 1.4), -t * len)); }
+  const g = new THREE.LatheGeometry(pts, 28), P = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const a = Math.atan2(v.z, v.x), t = -v.y / len, f = 1 + Math.sin(a * folds + Math.sin(a * 3) * .8) * .035 * t; v.x *= f; v.z *= f; P.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals(); return g;
+}
+// a turban: several wraps of cloth, each a slightly tilted, flattened ring, over a rounded crown
+function turbanGeo() {
+  const parts = [];
+  for (let k = 0; k < 4; k++) { const t = new THREE.TorusGeometry(.105 - k * .008, .034, 8, 22); t.rotateX(PI / 2); t.rotateZ((k % 2 ? 1 : -1) * .12); t.rotateX((k - 1.5) * .06); t.scale(1, .8, 1.08); t.translate(0, k * .03, 0); parts.push(t); }
+  const crown = new THREE.SphereGeometry(.1, 14, 8, 0, PI * 2, 0, PI / 2); crown.scale(1, .8, 1.1); crown.translate(0, .07, 0); parts.push(crown);
+  return mergeG(parts);
+}
+// a loose cloth end: a tapering ribbon that hangs and curls
+function ribbonGeo(w0, w1, len, curl) {
+  const g = new THREE.PlaneGeometry(1, len, 1, 8), P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), t = .5 - y / len; P.setXYZ(i, x * (w0 + (w1 - w0) * t), y, Math.sin(t * PI * .9) * curl); }
+  g.computeVertexNormals(); return g;
+}
+// the jambiya: a sharply curved sheath (the asib) and a rounded horn hilt with a metal collar
+function jambiyaGeo() {
+  const sh = new THREE.Shape(); sh.moveTo(-.03, 0); sh.quadraticCurveTo(-.035, -.14, .06, -.24); sh.quadraticCurveTo(.1, -.26, .12, -.2); sh.quadraticCurveTo(.03, -.13, .03, 0); sh.closePath();
+  const sheath = new THREE.ExtrudeGeometry(sh, { depth: .035, bevelEnabled: true, bevelThickness: .012, bevelSize: .01, bevelSegments: 2, curveSegments: 10 }); sheath.translate(0, 0, -.017);
+  const hilt = new THREE.LatheGeometry([[0, 0], [.022, .005], [.028, .03], [.02, .06], [.032, .09], [.036, .11], [0, .12]].map(([x, y]) => new THREE.Vector2(x, y)), 12);
+  return [sheath, hilt];
+}
+const mergeG = parts => { const g = mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p)); g.computeVertexNormals(); return g; };
+const beltTex = (() => { const t = canvasTexL(128, 32, (c, w, h) => { c.fillStyle = '#3a2412'; c.fillRect(0, 0, w, h); c.fillStyle = '#c9a04a'; c.fillRect(0, 3, w, 2); c.fillRect(0, h - 5, w, 2);
+  for (let x = 4; x < w; x += 16) { c.fillStyle = '#b3261e'; c.beginPath(); c.moveTo(x, 16); c.lineTo(x + 6, 9); c.lineTo(x + 12, 16); c.lineTo(x + 6, 23); c.fill(); c.fillStyle = '#e6d6a8'; c.fillRect(x + 5, 15, 2, 2); } }); t.repeat.set(4, 1); return t; })();
+const ammoTex = (() => { const t = canvasTexL(64, 16, (c, w, h) => { c.fillStyle = '#4a3a22'; c.fillRect(0, 0, w, h); for (let x = 1; x < w; x += 6) { c.fillStyle = '#c8a040'; c.fillRect(x, 2, 4, 12); c.fillStyle = '#8a6a28'; c.fillRect(x, 2, 4, 3); } }); t.repeat.set(6, 1); return t; })();
+function canvasTexL(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; }
+const BELT_M = new THREE.MeshStandardMaterial({ map: beltTex, roughness: .8 }), AMMO_M = new THREE.MeshStandardMaterial({ map: ammoTex, roughness: .5, metalness: .4 });
+const HORN_M = [0xd8c8a0, 0x6a4a2a, 0x2a1e14].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .45 })), SHEATH_M = [0x6a4a2a, 0x2a2420, 0x8a6a3a].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .6 })), BRASS_M = new THREE.MeshStandardMaterial({ color: 0xc9a04a, roughness: .35, metalness: .8 });
+let TGEO = null, JGEO = null;
 function dressYemeni(g, bones, kind) {
-  const pick = a => a[Math.random() * a.length | 0], v = new THREE.Vector3();
+  const pick = a => a[Math.random() * a.length | 0];
   const head = bones.Head || bones.mixamorigHead, hips = bones.Pelvis || bones.mixamorigHips, chest = bones.Spine2 || bones.Spine1 || bones.mixamorigSpine2 || bones.Spine || hips;
   if (!head || !hips) return;
+  TGEO = TGEO || turbanGeo(); JGEO = JGEO || jambiyaGeo();
   g.updateMatrixWorld(true);
   const at = (bone, mesh) => { mesh.castShadow = true; g.add(mesh); g.updateMatrixWorld(true); bone.attach(mesh); return mesh; };
   const H = head.getWorldPosition(new THREE.Vector3()), P = hips.getWorldPosition(new THREE.Vector3()), C = chest.getWorldPosition(new THREE.Vector3());
-  // turban
-  const tM = pick(TURBANS), tor = new THREE.Mesh(new THREE.TorusGeometry(.11, .05, 8, 16), tM); tor.rotation.x = PI / 2; tor.position.set(H.x, H.y + .1, H.z - .01); at(head, tor);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(.115, 10, 6, 0, PI * 2, 0, PI / 2), tM); cap.position.set(H.x, H.y + .1, H.z - .01); at(head, cap);
-  if (Math.random() < .6) { const tail = new THREE.Mesh(new THREE.BoxGeometry(.1, .3, .03), tM); tail.position.set(H.x - .1, H.y - .08, H.z - .09); tail.rotation.z = .2; at(head, tail); }
+  // turban: wrapped cloth, its loose end down the back of the neck now and then
+  const tM = pick(TURBANS), tur = new THREE.Mesh(TGEO, tM); tur.position.set(H.x, H.y + .12, H.z - .02); at(head, tur);
+  if (Math.random() < .6) { const tl = new THREE.Mesh(ribbonGeo(.1, .06, .3, -.05), tM); tl.material.side = THREE.DoubleSide; tl.position.set(H.x - .06, H.y - .06, H.z - .1); tl.rotation.set(.15, .3, .15); at(head, tl); }
   // ma'awaz or thobe: smugglers always, our fighters about half the time
   if (kind === 'smug' || Math.random() < .5) {
-    const thobe = Math.random() < .35, len = thobe ? .78 : .62, sk = new THREE.Mesh(new THREE.CylinderGeometry(.21, .27, len, 12, 1, true), thobe ? mat(0xe9e4d8) : pick(MAAWAZ));
-    sk.material.side = THREE.DoubleSide; sk.position.set(P.x, P.y - .05 - len / 2, P.z); at(hips, sk);
+    const thobe = Math.random() < .35, len = thobe ? .9 : .74, sk = new THREE.Mesh(skirtGeo(.19, thobe ? .24 : .22, len, thobe ? 9 : 7), thobe ? mat(0xe9e4d8) : pick(MAAWAZ));
+    sk.material.side = THREE.DoubleSide; sk.position.set(P.x, P.y + .04, P.z); at(hips, sk);
   }
-  // belt and jambiya
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(.19, .035, 6, 16), mat(0x5a3a1c)); belt.rotation.x = PI / 2; belt.scale.set(1, .75, 1); belt.position.set(P.x, P.y + .02, P.z); at(hips, belt);
-  const jb = new THREE.Mesh(new THREE.BoxGeometry(.07, .26, .05), mat(Math.random() < .5 ? 0xb08a3c : 0x6a4a2a)); jb.position.set(P.x + .02, P.y - .03, P.z + .16); jb.rotation.z = .5; at(hips, jb);
-  const hilt = new THREE.Mesh(new THREE.BoxGeometry(.05, .09, .05), mat(0xd8c8a0)); hilt.position.set(P.x - .04, P.y + .09, P.z + .16); at(hips, hilt);
-  // shawl over the shoulders
-  if (Math.random() < .65) { const sM = pick(SHAWL), sh = new THREE.Mesh(new THREE.BoxGeometry(.5, .05, .3), sM); sh.position.set(C.x, C.y + .24, C.z - .01); at(chest, sh);
-    for (const sx of [-.13, .13]) { const t = new THREE.Mesh(new THREE.BoxGeometry(.1, .42, .03), sM); t.position.set(C.x + sx, C.y + .02, C.z + .15); at(chest, t); } }
-  // cartridge belt across the chest
-  if (Math.random() < .4) { const ab = new THREE.Mesh(new THREE.BoxGeometry(.07, .62, .05), mat(0x8a6a30)); ab.position.set(C.x, C.y + .02, C.z + .15); ab.rotation.z = .75; at(chest, ab); }
+  // the wide embroidered belt with its jambiya at the front
+  const bg = new THREE.CylinderGeometry(.2, .205, .075, 24, 1, true), belt = new THREE.Mesh(bg, BELT_M); belt.scale.set(1, 1, .78); belt.position.set(P.x, P.y + .03, P.z); at(hips, belt);
+  const jS = new THREE.Mesh(JGEO[0], pick(SHEATH_M)), jH = new THREE.Mesh(JGEO[1], pick(HORN_M)), col = new THREE.Mesh(new THREE.TorusGeometry(.024, .008, 6, 12), BRASS_M);
+  jS.position.set(P.x, P.y + .05, P.z + .17); jS.rotation.z = .12; at(hips, jS);
+  jH.position.set(P.x - .003, P.y + .05, P.z + .175); at(hips, jH);
+  col.rotation.x = PI / 2; col.position.set(P.x - .002, P.y + .055, P.z + .175); at(hips, col);
+  // shawl draped over the shoulders, its two ends hanging down the chest
+  if (Math.random() < .65) {
+    const sM = pick(SHAWL), dr = new THREE.Mesh(new THREE.TorusGeometry(.17, .045, 8, 18, PI * 1.15), sM); dr.rotation.set(PI / 2 - .25, 0, PI * 1.07); dr.scale.set(1.15, 1, .8); dr.position.set(C.x, C.y + .22, C.z - .02); at(chest, dr);
+    for (const sx of [-.12, .12]) { const t = new THREE.Mesh(ribbonGeo(.1, .085, .42, .025), sM); t.material.side = THREE.DoubleSide; t.position.set(C.x + sx, C.y + .02, C.z + .14); t.rotation.z = -sx * .4; at(chest, t); }
+  }
+  // cartridge belt slung across the chest: a band of brass rounds that wraps round the body
+  if (Math.random() < .4) {
+    const pts = []; for (let i = 0; i <= 20; i++) { const a = i / 20 * PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * .2, Math.cos(a) * .17, Math.sin(a) * .155)); } // round the chest, tilted shoulder to hip
+    const crv = new THREE.CatmullRomCurve3(pts, true), ab = new THREE.Mesh(new THREE.TubeGeometry(crv, 40, .022, 6, true), AMMO_M);
+    ab.position.set(C.x, C.y + .02, C.z + .01); at(chest, ab);
+  }
 }
 function makeRifleman(outfit, kind = 'ally') {
   const R = RIG[kind], g = new THREE.Group(), m = SU.clone(R.model()); g.add(m); g.updateMatrixWorld(true);
   if (R.tint) m.traverse(o => { if (o.isSkinnedMesh && o.material.name === 'atlas') { const t = ATLAS_VARIANTS[kind]; if (t) o.material = t; } });
   if (R.tint) { R.mats = R.mats || {}; m.traverse(o => { if (o.isMesh && /^(Top|Bottom|Hat)mat/.test(o.material.name)) { const k = o.material.name; if (!R.mats[k]) { R.mats[k] = o.material.clone(); R.mats[k].color.setHex(R.tint); } o.material = R.mats[k]; } }); }
-  const bones = {}; m.traverse(o => { if (o.isBone) bones[o.name.replace(/_\d+$/, '').replace(/^Bip001_/, '')] = o; if (o.isMesh && o.material.name === 'rifle_man' && rifMats[outfit]) o.material = rifMats[outfit]; });
+  const bones = {}; m.traverse(o => { if (o.isBone) bones[o.name.replace(/_\d+$/, '').replace(/^Bip0?01_/, '')] = o; if (o.isMesh && o.material.name === 'rifle_man' && rifMats[outfit]) o.material = rifMats[outfit]; });
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ax = new THREE.Vector3();
   const rw = (b, axis, ang) => { b.getWorldQuaternion(qa); b.parent.getWorldQuaternion(qb); b.quaternion.copy(qb.invert().multiply(new THREE.Quaternion().setFromAxisAngle(ax.set(...axis), ang).multiply(qa))); b.updateMatrixWorld(true); };
   for (const [n, a, v] of R.pose) if (bones[n]) rw(bones[n], a, v);
@@ -179,7 +245,8 @@ function makeRifleman(outfit, kind = 'ally') {
   const L = R.thigh.map(leg), K = R.calf.map(leg);
   const legs = [new THREE.Object3D(), new THREE.Object3D()], tq = new THREE.Quaternion();
   const rig = { apply() { for (let i = 0; i < 2; i++) { const a = legs[i].rotation.x; if (L[i]) L[i].b.quaternion.copy(L[i].rest).multiply(tq.setFromAxisAngle(L[i].axis, a)); if (K[i]) K[i].b.quaternion.copy(K[i].rest).multiply(tq.setFromAxisAngle(K[i].axis, Math.max(0, -a) * 1.1)); } } };
-  if (kind !== 'merc') dressYemeni(g, bones, kind);
+  // the code-built Yemeni dress is off at the owner's request (realistic models to come)
+  if (false && kind !== 'merc') dressYemeni(g, bones, kind);
   // rifle held across the chest
   const gun = new THREE.Group(); gun.position.set(-.07, 1.27, .36); g.add(gun);
   const gm = mat(0x1d1b19), wood = mat(0x6b3a1e);
@@ -194,6 +261,8 @@ function makeRifleman(outfit, kind = 'ally') {
   return { g, legs, muzzle, rig, gun };
 }
 function makeChar(kind) {
+  if (kind === 'ally' && soldiers.length) return makeRifleman(-1, 'soldier');
+  if ((kind === 'ally' || kind === 'smug') && people.length) return makeRifleman(-1, 'people');
   if (kind === 'ally' && rifModel) return makeRifleman(1 + (rifCount++ % 3));
   if (kind === 'merc' && mercModel) return makeRifleman(-1, 'merc');
   if (kind === 'smug' && mercModel) return makeRifleman(-1, 'smug');
@@ -291,7 +360,7 @@ function spawnNpc(team, kind, x, z, opts = {}) {
 }
 
 
-export { matCache, mat, camoTex, plaidTex, tm, DRESS, SKIN, BEARD, THOBE, JACKET, SPH, HELM, CYL, blob, OUTFITS, rifModel, SU, rifMats, rifReady, RIF_POSE, mercModel, mercReady, MERC_POSE, RIG, rifCount, makeRifleman, makeChar, npcs, spawnNpc };
+export { peopleReady, matCache, mat, camoTex, plaidTex, tm, DRESS, SKIN, BEARD, THOBE, JACKET, SPH, HELM, CYL, blob, OUTFITS, rifModel, SU, rifMats, rifReady, RIF_POSE, mercModel, mercReady, MERC_POSE, RIG, rifCount, makeRifleman, makeChar, npcs, spawnNpc };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   mat: { get: () => mat, enumerable: true },

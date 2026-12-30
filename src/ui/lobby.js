@@ -33,8 +33,8 @@ const ico = k => `<i class="ic">${I[k]}</i>`;
 
 // ---------- persistent profile ----------
 const load = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.getItem(k) || 'null') || {}); } catch (e) { return d; } };
-const P = load('yemen_profile', { name: 'أبو صايل', xp: 0, coins: 0, kills: 0, deaths: 0, shots: 0, hits: 0, missions: 0, done: {}, seen: 0, daily: {}, claimed: {} });
-if (P.name === 'أبو سيف') P.name = 'أبو صايل'; // the old default name only; a name the player typed stays
+const P = load('yemen_profile', { name: 'صايل', xp: 0, coins: 0, kills: 0, deaths: 0, shots: 0, hits: 0, missions: 0, done: {}, seen: 0, daily: {}, claimed: {} });
+if (P.name === 'أبو سيف' || P.name === 'أبو صايل') P.name = 'صايل'; // the old default names only; a name the player typed stays
 const saveP = () => { try { localStorage.setItem('yemen_profile', JSON.stringify(P)); } catch (e) {} };
 const RANKS = [[1, 'جندي'], [3, 'عريف'], [6, 'رقيب'], [10, 'ملازم'], [15, 'نقيب'], [21, 'رائد'], [28, 'مقدم'], [36, 'عقيد'], [45, 'عميد']];
 const XP_LV = 500;
@@ -217,7 +217,7 @@ function initLobby(d) {
   for (const b of document.querySelectorAll('.lb-nav button')) b.onclick = () => modal(b.dataset.m, b.textContent.trim());
   $('lbMX').onclick = closeModal; $('lbModal').onclick = e => { if (e.target === $('lbModal')) closeModal(); };
   $('kitSave').onclick = () => { applyKit(); slot = null; renderKit(); $('kitSave').classList.add('saved'); setTimeout(() => $('kitSave').classList.remove('saved'), 1200); };
-  $('pname').onchange = () => { P.name = $('pname').value.trim().slice(0, 16) || 'أبو صايل'; saveP(); renderProfile(); };
+  $('pname').onchange = () => { P.name = $('pname').value.trim().slice(0, 16) || 'صايل'; saveP(); renderProfile(); };
   $('mode').value = SET.mode; $('mode').onchange = () => { SET.mode = $('mode').value; saveSet(); };
   const rng = (id, key, fmt) => { const r = $(id); r.value = SET[key]; $(id + 'V').textContent = fmt(SET[key]); r.oninput = () => { SET[key] = +r.value; $(id + 'V').textContent = fmt(SET[key]); saveSet(); setVolume(); }; };
   rng('msens', 'msens', v => v.toFixed(1)); rng('vol', 'vol', v => Math.round(v * 100) + '%'); rng('voice', 'voice', v => Math.round(v / 1.5 * 100) + '%');

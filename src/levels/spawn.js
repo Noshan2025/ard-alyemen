@@ -11,7 +11,7 @@ import { spawnStreet } from './regions.js';
 import { addPickup, pickups, player, setWeapon } from '../weapons/player.js';
 // ================= SPAWN WORLD =================
 let checkpoint, levelBuilt = false;
-const MATES = SQUAD.filter(s => s.ai), allyNames = MATES.map(s => s.name); // أبو صقر، أبو رعد، أبو حيدر
+const MATES = SQUAD.filter(s => s.ai), allyNames = MATES.map(s => s.name); // صقر، رعد، حيدر
 function spawnLevel() {
   for (const n of npcs) scene.remove(n.g);
   npcs.length = 0;
