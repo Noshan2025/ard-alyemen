@@ -272,9 +272,23 @@ function makeRifleman(outfit, kind = 'ally') {
   box(.05, .16, .07, gm, 0, -.11, .07, gun).rotation.x = -.35; box(.05, .1, .05, wood, 0, -.08, -.12, gun).rotation.x = .3;
   box(.05, .09, .3, wood, 0, -.02, -.36, gun);
   mergeByMaterial(gun, [], true);
+  // seat the rifle in the hands as posed: the pistol grip in the right palm, the barrel laid along the line to the left
+  // palm, so the support hand holds the handguard whatever the model's arm lengths
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0, .02, .6); gun.add(muzzle);
+  g.updateMatrixWorld(true);
+  const bn = (...ns) => ns.map(k => bones[k]).find(Boolean), palm = (h, f) => { const p = h.getWorldPosition(new THREE.Vector3()); return f ? p.lerp(f.getWorldPosition(new THREE.Vector3()), .55) : p; };
+  const hR = bn('R_Hand', 'mixamorigRightHand'), hL = bn('L_Hand', 'mixamorigLeftHand');
+  if (hR && hL) {
+    const pR = palm(hR, bn('R_Finger2', 'R_Finger1', 'mixamorigRightHandMiddle1')), pL = palm(hL, bn('L_Finger2', 'L_Finger1', 'mixamorigLeftHandMiddle1'));
+    g.worldToLocal(pR); g.worldToLocal(pL);
+    const z = pL.clone().sub(pR); if (z.z < .05) z.z = .05; z.normalize().lerp(new THREE.Vector3(0, 0, 1), .25).normalize();
+    const x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x);
+    gun.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+    gun.position.copy(pR).sub(new THREE.Vector3(0, -.075, .06).applyQuaternion(gun.quaternion));
+    rig.gunY = gun.position.y; rig.gunZ = gun.position.z;
+  }
   // let the renderer skip people outside the view (a padded sphere, so a raised arm never pops)
   m.traverse(o => { if (o.isSkinnedMesh) { o.computeBoundingSphere(); o.boundingSphere.radius = Math.max(o.boundingSphere.radius * 1.4, 1.4); o.frustumCulled = true; } });
-  const muzzle = new THREE.Object3D(); muzzle.position.set(-.07, 1.29, .82); g.add(muzzle);
   scene.add(g);
   return { g, legs, muzzle, rig, gun };
 }

@@ -128,9 +128,16 @@ function updateNpc(n, dt) {
     return;
   }
   if (n.puppet) return later.net.puppet(n, dt); // moved by the network, not by the AI
-  if (n.truck) { n.pos.copy(truckMount(n.truck, _v)); n.pos.y -= 1.0; }
+  if (n.truck) {
+    const t = n.truck;
+    if (t.kind === 'dshk') { // on his feet in the bed, hands on the spade grips, turning with the gun
+      t.turret.updateWorldMatrix(true, false); n.pos.set(0, -1.29, -.86).applyMatrix4(t.turret.matrixWorld);
+      const e = t.turret.matrixWorld.elements; n.yaw = Math.atan2(e[8], e[10]);
+    } else { n.pos.copy(truckMount(t, _v)); n.pos.y -= 1.0; }
+    if (n.gun && n.gun.visible) n.gun.visible = false;
+  }
   if (n.inside && n.onCar && !n.onCar.wrecked) { n.pos.set(...n.inside).applyMatrix4(n.onCar.g.matrixWorld); n.g.visible = false; }
-  else if (!n.roof) n.pos.y = hAt(n.pos.x, n.pos.z);
+  else if (!n.roof && !n.truck) n.pos.y = hAt(n.pos.x, n.pos.z);
   n.think -= dt; n.react -= dt; n.fireCd -= dt;
   if (n.think <= 0) {
     n.think = rnd(.25, .45);
