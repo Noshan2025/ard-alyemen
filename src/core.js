@@ -13,7 +13,8 @@ const PI = Math.PI;
 const WEAPONS = {
   ak:  { name: 'كلاشنكوف', dmg: 42, rpm: 600, mag: 30, reserve: 420, spread: .016, auto: true, reload: 2.2, range: 260, kind: 'ak', snd: [1400, .11, .9] },
   m4:  { name: 'إم 4', dmg: 41, rpm: 780, mag: 30, reserve: 450, spread: .010, auto: true, reload: 2.0, range: 280, kind: 'm4', snd: [1900, .09, .8] },
-  pkm: { name: 'رشاش بي كي إم', dmg: 42, rpm: 650, mag: 100, reserve: 600, spread: .028, auto: true, reload: 4.2, range: 300, kind: 'pkm', snd: [1100, .13, 1] },
+  pk:  { name: 'رشاش بي كي إم', dmg: 42, rpm: 650, mag: 100, reserve: 600, spread: .028, auto: true, reload: 4.2, range: 300, kind: 'pkm', model: 'pk', snd: [1100, .13, 1] },
+  pkm: { name: 'رشاش إم 60', dmg: 42, rpm: 650, mag: 100, reserve: 600, spread: .028, auto: true, reload: 4.2, range: 300, kind: 'pkm', snd: [1100, .13, 1] },
   sg:  { name: 'شوزن', dmg: 17, pellets: 9, rpm: 75, mag: 7, reserve: 84, spread: .075, auto: false, reload: 2.8, range: 50, kind: 'sg', snd: [800, .2, 1.1] },
   sn:  { name: 'قنّاص', dmg: 170, rpm: 45, mag: 5, reserve: 60, spread: .0015, auto: false, reload: 3.0, range: 650, kind: 'sn', zoom: 4.5, snd: [700, .25, 1.2] },
   amr: { name: 'قنّاص عيار 50', dmg: 420, rpm: 35, mag: 5, reserve: 45, spread: .001, auto: false, reload: 3.6, range: 900, kind: 'amr', zoom: 6, truck: 160, snd: [420, .45, 1.6] },

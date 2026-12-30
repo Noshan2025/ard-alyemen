@@ -52,8 +52,15 @@ import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().lo
   const r = gl.scene; r.rotation.y = PI / 2;                     // barrel along +x in the model
   r.traverse(o => { if (o.isMesh) o.castShadow = false; });
   m60Model = new THREE.Group(); m60Model.add(r); m60Model.updateMatrixWorld(true);
-  if (WEAPONS.pkm) WEAPONS.pkm.name = 'رشاش إم 60';
-  if (later.player.weapons?.length && later.curW().def.kind === 'pkm') { later.buildViewModel('pkm'); $('wn').textContent = later.curW().def.name; }
+  if (later.player.weapons?.length && later.curW().def.kind === 'pkm' && !later.curW().def.model) { later.buildViewModel('pkm'); $('wn').textContent = later.curW().def.name; }
+})).catch(() => {});
+// first-person PKM: "PKM" by Ivan Norman (sketchfab.com/vanidza), CC BY-NC 4.0 (free, non-commercial use only); textures downsized
+let pkModel = null;
+import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/pk.glb', gl => {
+  const r = gl.scene; r.rotation.y = PI;                           // muzzle along +z in the model
+  r.traverse(o => { if (o.name === 'box') o.quaternion.identity(); if (o.isMesh) o.castShadow = false; }); // level the tilted barrel
+  pkModel = new THREE.Group(); pkModel.add(r); pkModel.updateMatrixWorld(true);
+  if (later.player.weapons?.length && later.curW().def.model === 'pk') later.buildViewModel('pkm', 'pk');
 })).catch(() => {});
 // RPG-7: "RPG 7 ( Free Model )" by javadbayat (sketchfab.com/javadbayat), CC BY 4.0; LAW: "LAW Light Anti-Tank weapon M72" by Vziuh (sketchfab.com/Vziuh), CC BY 4.0
 // (the LAW scene's closed copy removed; both converted and downsized)
@@ -398,7 +405,7 @@ function aiDrive(t, dt) {
 }
 export function __set_boss(v) { return (boss = v); }
 
-export { shasModel, shasMats, shasReady, akModel, m4Model, m60Model, rpgModel, lawModel, amrModel, svdModel, hiluxModel, hiluxReady, suvModel, suvReady, boss, iskModel, iskReady, launchers, missiles, spawnLaunchers, missileMesh, launchMissile, updateMissiles, updateLaunchers, fpvModel, drones, makeDrone, spawnDrone, downDrone, blowDrone, shootDrones, endDrone, callDrone, updateDrones, callMissile, spawnBoss, bossDrive, moveVehicle, aiDrive };
+export { pkModel, shasModel, shasMats, shasReady, akModel, m4Model, m60Model, rpgModel, lawModel, amrModel, svdModel, hiluxModel, hiluxReady, suvModel, suvReady, boss, iskModel, iskReady, launchers, missiles, spawnLaunchers, missileMesh, launchMissile, updateMissiles, updateLaunchers, fpvModel, drones, makeDrone, spawnDrone, downDrone, blowDrone, shootDrones, endDrone, callDrone, updateDrones, callMissile, spawnBoss, bossDrive, moveVehicle, aiDrive };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   downDrone: { get: () => downDrone, enumerable: true },

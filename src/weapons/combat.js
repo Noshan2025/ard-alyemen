@@ -24,7 +24,7 @@ function hurtNpc(n, dmg, byPlayer, head, from) {
     n.alive = false; n.deadT = 0;
     if (n.team === 'enemy' && !n.truck) { const r = Math.random(); if (r < .3) addPickup(Math.random() < .55 ? 'med' : 'gren', n.pos.x + .8, n.pos.z, n.roof ? n.pos.y : undefined);
       // the fallen man's weapon stays on the ground: mostly a Kalashnikov, now and then a PKM or an RPG
-      if (Math.random() < .5) { const q = Math.random(); addPickup('wpn', n.pos.x - .6, n.pos.z + .4, n.roof ? n.pos.y : undefined, q < .16 ? 'pkm' : q < .26 ? 'rpg' : 'ak'); } }
+      if (Math.random() < .5) { const q = Math.random(); addPickup('wpn', n.pos.x - .6, n.pos.z + .4, n.roof ? n.pos.y : undefined, q < .16 ? 'pk' : q < .26 ? 'rpg' : 'ak'); } }
     if (byPlayer) { player.kills++; later.feed((head ? 'طلقة رأس: ' : 'قتلت ') + n.name); }
     if (n.boss) { later.feed('سقط ' + FOES[LV.foe || 'ghuzat'].boss + '!'); later.say('سقط القائد! الله أكبر'); }
     if (n.truck) { const t = n.truck; t.gunner = null; n.truck = null; if (!t.wrecked) { t.team = 'free'; later.feed('سيارة رشاش صارت فاضية، استولِ عليها!'); } n.pos.x += 1.5; n.pos.y = hAt(n.pos.x, n.pos.z); }

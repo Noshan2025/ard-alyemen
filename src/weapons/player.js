@@ -6,7 +6,7 @@ import { hAt } from '../levels/terrain.js';
 import { _v } from './rays.js';
 import { sfx, speak } from '../audio.js';
 import { mat } from '../characters.js';
-import { akModel, amrModel, lawModel, m4Model, m60Model, rpgModel, svdModel } from '../vehicles/enemy.js';
+import { akModel, amrModel, lawModel, m4Model, m60Model, pkModel, rpgModel, svdModel } from '../vehicles/enemy.js';
 import { addArms, reloadArms } from './arms.js';
 // ================= PLAYER =================
 const player = {
@@ -25,8 +25,8 @@ function groundGun(k) {
   const g = new THREE.Group(), B = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; g.add(b); };
   if (k === 'rpg') { const t = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, 1.0, 10), gunMats.tube); t.rotation.x = PI / 2; g.add(t);
     const w = new THREE.Mesh(new THREE.ConeGeometry(.08, .3, 10), gunMats.tube); w.rotation.x = PI / 2; w.position.z = .62; g.add(w); B(.04, .12, .05, gunMats.wood, 0, -.08, .1); }
-  else { const L = k === 'pkm' ? 1.15 : .9; B(.06, .1, .45, gunMats.metal, 0, 0, 0); B(.025, .025, L * .45, gunMats.metal, 0, .02, .22 + L * .22); B(.06, .09, .32, gunMats.wood, 0, -.02, -.36);
-    if (k === 'pkm') { B(.12, .12, .12, gunMats.tube, .07, -.06, .02); B(.02, .16, .02, gunMats.metal, 0, -.08, .5); } else B(.05, .16, .07, gunMats.metal, 0, -.11, .07); }
+  else { const L = k === 'pkm' || k === 'pk' ? 1.15 : .9; B(.06, .1, .45, gunMats.metal, 0, 0, 0); B(.025, .025, L * .45, gunMats.metal, 0, .02, .22 + L * .22); B(.06, .09, .32, gunMats.wood, 0, -.02, -.36);
+    if (k === 'pkm' || k === 'pk') { B(.12, .12, .12, gunMats.tube, .07, -.06, .02); B(.02, .16, .02, gunMats.metal, 0, -.08, .5); } else B(.05, .16, .07, gunMats.metal, 0, -.11, .07); }
   g.rotation.set(0, Math.random() * PI * 2, PI / 2); return g;
 }
 function addPickup(type, x, z, y, k) {
@@ -179,7 +179,7 @@ function fitGunModel(g, model, top, grow = 1) {
   m.scale.multiplyScalar(k); m.position.set(-(mb.min.x + mb.max.x) / 2 * k, (bb.max.y - top) - mb.max.y * k, bb.max.z - mb.max.z * k);
   g.add(m); return bb.max.z - (mb.max.z - mb.min.z) * k;
 }
-function buildViewModel(kind) {
+function buildViewModel(kind, model) {
   if (vmGun) vm.remove(vmGun);
   const g = new THREE.Group(), dk = new THREE.MeshStandardMaterial({ color: 0x1f1e1c, roughness: .55, metalness: .5 }), wood = new THREE.MeshStandardMaterial({ color: 0x7a4a26, roughness: .7 }), tan = new THREE.MeshStandardMaterial({ color: 0x8f7b58, roughness: .8 });
   const glove = new THREE.MeshStandardMaterial({ color: 0x2b2620, roughness: .9 }), sleeve = new THREE.MeshStandardMaterial({ color: 0x5b6142, roughness: .9 });
@@ -233,7 +233,8 @@ function buildViewModel(kind) {
     mz = -.3 - long - .02;
     if (kind === 'sn' && svdModel) mz = fitGunModel(g, svdModel, -.03, 1.25);
     if (kind === 'amr' && amrModel) mz = fitGunModel(g, amrModel, -.04, 1.3);
-    if (kind === 'pkm' && m60Model) mz = fitGunModel(g, m60Model, -.02, 1.3);
+    if (kind === 'pkm' && model === 'pk') { if (pkModel) mz = fitGunModel(g, pkModel, -.01, 1.12); }
+    else if (kind === 'pkm' && m60Model) mz = fitGunModel(g, m60Model, -.02, 1.3);
     if (kind === 'law' && lawModel) mz = fitGunModel(g, lawModel, -.07, 1.45);
   }
   // arms
@@ -250,7 +251,7 @@ function setWeapon(i) {
   if (player.vehicle) { later.say('انزل من السيارة لتبديل السلاح'); return; }
   if (player.weapons[player.w] && !player.weapons[player.w].def.side) player.lastW = player.w;
   player.w = i; player.reloading = 0; player.ads = false;
-  buildViewModel(curW().def.kind);
+  buildViewModel(curW().def.kind, curW().def.model);
   $('wn').textContent = curW().def.name;
   later.say('🔫 ' + curW().def.name);
   sfx('click');
