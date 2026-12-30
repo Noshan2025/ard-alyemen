@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { HEAVY, PI, clamp, lerp, rnd, later } from './core.js';
 import { PLAY, hAt, seaY, solids } from './levels/terrain.js';
 import { _v, los } from './weapons/rays.js';
-import { npcs } from './characters.js';
+import { npcs, stepGait } from './characters.js';
 import { speak, mateSay } from './audio.js';
 import { truckMount } from './vehicles/trucks.js';
 import { player } from './weapons/player.js';
@@ -170,9 +170,7 @@ function updateNpc(n, dt) {
     }
   } else if (n.yawGoal != null && n.walk > 0) turnTo(n, n.yawGoal, dt, 6);
   // animate
-  n.phase = (n.phase || 0) + dt * n.walk * 2.2;
-  const sw = n.walk > 0 ? Math.sin(n.phase) * .6 : 0;
-  n.legs[0].rotation.x = sw; n.legs[1].rotation.x = -sw; if (n.rig) n.rig.apply();
+  stepGait(n, n.walk, dt);
   // crouched behind cover between bursts, up to fire
   n.supT = (n.supT || 0) - dt;
   const inCover = n.cover && Math.hypot(n.pos.x - n.cover.x, n.pos.z - n.cover.z) < 1.1;

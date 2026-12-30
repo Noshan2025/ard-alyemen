@@ -244,11 +244,29 @@ function makeRifleman(outfit, kind = 'ally') {
   const leg = n => { const b = bones[n]; if (!b) return null; const q = b.getWorldQuaternion(new THREE.Quaternion()).invert(); return { b, rest: b.quaternion.clone(), axis: new THREE.Vector3(1, 0, 0).applyQuaternion(q) }; };
   const L = R.thigh.map(leg), K = R.calf.map(leg);
   const legs = [new THREE.Object3D(), new THREE.Object3D()], tq = new THREE.Quaternion();
-  const rig = { apply() { for (let i = 0; i < 2; i++) { const a = legs[i].rotation.x; if (L[i]) L[i].b.quaternion.copy(L[i].rest).multiply(tq.setFromAxisAngle(L[i].axis, a)); if (K[i]) K[i].b.quaternion.copy(K[i].rest).multiply(tq.setFromAxisAngle(K[i].axis, Math.max(0, -a) * 1.1)); } } };
+  const restY = m.position.y;
+  const rig = {
+    apply() { for (let i = 0; i < 2; i++) { const a = legs[i].rotation.x; if (L[i]) L[i].b.quaternion.copy(L[i].rest).multiply(tq.setFromAxisAngle(L[i].axis, a)); if (K[i]) K[i].b.quaternion.copy(K[i].rest).multiply(tq.setFromAxisAngle(K[i].axis, Math.max(0, -a) * 1.1)); } },
+    // a walking or running gait: each thigh swings on its half of the cycle (negative = forward), the knee folds as the leg
+    // comes through and stays a little soft on the ground, the hips sink with the stride and rise over the standing leg,
+    // and a runner leans into it
+    gait(p, amp, run) {
+      for (let i = 0; i < 2; i++) {
+        const q = p + i * PI, th = -amp * Math.sin(q), sw = Math.max(0, Math.cos(q));
+        const knee = amp * (.18 + (1.1 + run * 1.3) * sw * sw) + (amp > .02 ? .04 : 0);
+        if (L[i]) L[i].b.quaternion.copy(L[i].rest).multiply(tq.setFromAxisAngle(L[i].axis, th));
+        if (K[i]) K[i].b.quaternion.copy(K[i].rest).multiply(tq.setFromAxisAngle(K[i].axis, knee));
+      }
+      const k = Math.min(1, amp / .35);
+      m.position.y = restY - .9 * (1 - Math.cos(amp * .75)) - k * .025 + k * (.018 + run * .04) * Math.cos(2 * p);
+      m.rotation.x = run * .13 * k;
+      if (rig.gun) { rig.gun.position.y = rig.gunY + m.position.y - restY; rig.gun.position.z = rig.gunZ + run * .1 * k; }
+    }
+  };
   // the code-built Yemeni dress is off at the owner's request (realistic models to come)
   if (false && kind !== 'merc') dressYemeni(g, bones, kind);
   // rifle held across the chest
-  const gun = new THREE.Group(); gun.position.set(-.07, 1.27, .36); g.add(gun);
+  const gun = new THREE.Group(); gun.position.set(-.07, 1.27, .36); g.add(gun); rig.gun = gun; rig.gunY = 1.27; rig.gunZ = .36;
   const gm = mat(0x1d1b19), wood = mat(0x6b3a1e);
   box(.06, .1, .45, gm, 0, 0, 0, gun); box(.025, .025, .38, gm, 0, .02, .4, gun); box(.06, .06, .2, wood, 0, -.01, .2, gun);
   box(.05, .16, .07, gm, 0, -.11, .07, gun).rotation.x = -.35; box(.05, .1, .05, wood, 0, -.08, -.12, gun).rotation.x = .3;
@@ -360,7 +378,18 @@ function spawnNpc(team, kind, x, z, opts = {}) {
 }
 
 
-export { peopleReady, matCache, mat, camoTex, plaidTex, tm, DRESS, SKIN, BEARD, THOBE, JACKET, SPH, HELM, CYL, blob, OUTFITS, rifModel, SU, rifMats, rifReady, RIF_POSE, mercModel, mercReady, MERC_POSE, RIG, rifCount, makeRifleman, makeChar, npcs, spawnNpc };
+// drive a character's legs from its ground speed (m/s): cadence rises with speed, stride length follows from it so the
+// feet keep pace with the ground, and the swing eases in and out when it starts or stops
+function stepGait(n, sp, dt) {
+  const f = Math.min(3.2, Math.max(1.7, 1.6 + .22 * sp)), run = Math.min(1, Math.max(0, (sp - 2.5) / 3));
+  const goal = sp > .05 ? Math.min(.6, Math.max(.2, Math.asin(Math.min(.62, sp / f / 1.8)))) : 0;
+  n.gA = (n.gA || 0) + (goal - (n.gA || 0)) * Math.min(1, dt * 8);
+  if (sp > .05) n.phase = (n.phase || 0) + dt * PI * f;
+  else if (n.gA < .02) n.phase = 0;
+  if (n.rig && n.rig.gait) n.rig.gait(n.phase || 0, n.gA, run);
+  else { const sw = Math.sin(n.phase || 0) * n.gA; n.legs[0].rotation.x = sw; n.legs[1].rotation.x = -sw; }
+}
+export { stepGait, peopleReady, matCache, mat, camoTex, plaidTex, tm, DRESS, SKIN, BEARD, THOBE, JACKET, SPH, HELM, CYL, blob, OUTFITS, rifModel, SU, rifMats, rifReady, RIF_POSE, mercModel, mercReady, MERC_POSE, RIG, rifCount, makeRifleman, makeChar, npcs, spawnNpc };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   mat: { get: () => mat, enumerable: true },

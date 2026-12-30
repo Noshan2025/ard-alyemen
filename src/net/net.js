@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { $, LV, PI, rnd, lerp, clamp, camera, later } from '../core.js';
 import { hAt, startPos, roadB, solids, seaY } from '../levels/terrain.js';
-import { npcs, spawnNpc } from '../characters.js';
+import { npcs, spawnNpc, stepGait } from '../characters.js';
 import { tracer, explode, puff } from '../fx.js';
 import { sfx } from '../audio.js';
 import { player, curW } from '../weapons/player.js';
@@ -173,8 +173,7 @@ function puppet(n, dt) { // runs instead of the AI for a body that belongs to so
   if (n.pos.distanceToSquared(new THREE.Vector3(...s.p)) > 400) n.pos.set(...s.p); // respawned: snap
   const sp = Math.hypot(n.pos.x - ox, n.pos.z - oz) / Math.max(dt, 1e-3);
   const dy = Math.atan2(Math.sin(s.y - n.yaw), Math.cos(s.y - n.yaw)); n.yaw += dy * k;
-  n.walk = clamp(sp / 4, 0, 1.6); n.phase = (n.phase || 0) + dt * n.walk * 2.2 * (sp > .3 ? 1 : 0);
-  const sw = sp > .3 ? Math.sin(n.phase) * .6 : 0; n.legs[0].rotation.x = sw; n.legs[1].rotation.x = -sw; if (n.rig) n.rig.apply();
+  n.walk = clamp(sp / 4, 0, 1.6); stepGait(n, sp > .3 ? sp : 0, dt);
   n.crouch = s.st === 1; n.prone = s.st === 2;
   n.g.position.copy(n.pos);
   if (n.prone) { n.g.rotation.set(-PI / 2 * .92, n.yaw, 0); n.g.position.y += .18; }
