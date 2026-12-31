@@ -157,7 +157,7 @@ function makeTruck(color) {
     // twin 23 mm anti-aircraft gun: wide carriage, seat, two long barrels with flash hiders
     box(1.1, .6, .9, olive, 0, 1.42, -1.3, g);
     turret = new THREE.Group(); turret.position.set(0, 2.05, -1.3); g.add(turret);
-    box(1.0, .5, .6, olive, 0, -.1, 0, turret); box(.35, .05, .35, gm, -.45, -.05, -.45, turret);
+    box(1.0, .5, .6, olive, 0, -.1, 0, turret); box(.34, .05, .3, gm, -.74, -.05, -.12, turret); box(.05, .4, .05, gm, -.74, -.27, -.12, turret); box(.3, .04, .14, gm, -.74, -.42, .38, turret); // gunner's seat out on the left of the guns, his footrest ahead
     gun = new THREE.Group(); turret.add(gun);
     for (const sx of [-.2, .2]) {
       box(.18, .26, .9, olive, sx, .2, .1, gun);

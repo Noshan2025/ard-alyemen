@@ -133,6 +133,12 @@ function updateNpc(n, dt) {
     if (t.kind === 'dshk') { // on his feet in the bed, hands on the spade grips, turning with the gun
       t.turret.updateWorldMatrix(true, false); n.pos.set(0, -1.29, -.86).applyMatrix4(t.turret.matrixWorld);
       const e = t.turret.matrixWorld.elements; n.yaw = Math.atan2(e[8], e[10]);
+    } else if (t.kind === 'zu') { // seated on the mount's left seat, feet on the footrest, turning with the guns
+      t.turret.updateWorldMatrix(true, false); n.pos.set(-.74, -.95, -.2).applyMatrix4(t.turret.matrixWorld);
+      const e = t.turret.matrixWorld.elements; n.yaw = Math.atan2(e[8], e[10]); n.seated = true;
+    } else if (t.kind === 'rkt') { // on his feet in the bed beside the pod, by the elevating lever on its left
+      t.turret.updateWorldMatrix(true, false); n.pos.set(-.62, -1.04, -.45).applyMatrix4(t.turret.matrixWorld);
+      const e = t.turret.matrixWorld.elements; n.yaw = Math.atan2(e[8], e[10]);
     } else { n.pos.copy(truckMount(t, _v)); n.pos.y -= 1.0; }
     if (n.gun && n.gun.visible) n.gun.visible = false;
   }
@@ -178,6 +184,7 @@ function updateNpc(n, dt) {
   } else if (n.yawGoal != null && n.walk > 0) turnTo(n, n.yawGoal, dt, 6);
   // animate
   stepGait(n, n.walk, dt);
+  if (n.seated) { if (n.truck) { n.legs[0].rotation.x = n.legs[1].rotation.x = -1.45; if (n.rig) n.rig.apply(); } else n.seated = false; }
   // crouched behind cover between bursts, up to fire
   n.supT = (n.supT || 0) - dt;
   const inCover = n.cover && Math.hypot(n.pos.x - n.cover.x, n.pos.z - n.cover.z) < 1.1;
