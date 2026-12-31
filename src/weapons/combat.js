@@ -128,6 +128,7 @@ function playerFire() {
   const w = curW(), def = w.def;
   if (player.reloading > 0 || player.fireCd > 0) return;
   if (w.mag <= 0) { sfx('click'); if (w.res > 0) startReload(); player.fireCd = .25; return; }
+  if (def.kind === 'kon' && !player.konDep) { later.say('ثبّت قاعدة الكونكورس: توقّف ثانيتين'); player.fireCd = .6; return; }
   w.mag--; player.fireCd = 60 / def.rpm; player.shots++;
   const o = eyePos(_a.clone()), base = camDir(new THREE.Vector3());
   const moving = Math.hypot(player.vel.x, player.vel.z) > 1;

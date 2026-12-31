@@ -18,15 +18,15 @@ import { HOUSE } from './levels/blend.js';
 import { blowDrone, boss, callDrone, callMissile, drones, hiluxReady, iskReady, launchMissile, launchers, missiles, shasReady, spawnBoss, spawnDrone, spawnLaunchers, suvReady, updateDrones, updateLaunchers, updateMissiles } from './vehicles/enemy.js';
 import { updateWavers } from './levels/regions.js';
 import { carsReady, updateContact } from './vehicles/realcars.js';
-import { armsReload, curW, pickups, player, setWeapon, throwGrenade, tickPump, updatePickups, useMed, vm, vmFlash, vmMuzzle } from './weapons/player.js';
-const _ai = new THREE.Matrix4(), _ap = new THREE.Vector3(), _ad = new THREE.Vector3(), _at = new THREE.Vector3(), _aq = new THREE.Quaternion(), _aq0 = new THREE.Quaternion(), _ae = new THREE.Euler();
+import { armsReload, curW, pickups, player, setWeapon, throwGrenade, tickPump, updatePickups, useMed, vm, vmFlash, vmGun, vmMuzzle } from './weapons/player.js';
+const _ai = new THREE.Matrix4(), _ap = new THREE.Vector3(), _ad = new THREE.Vector3(), _at = new THREE.Vector3(), _aq = new THREE.Quaternion(), _aq0 = new THREE.Quaternion(), _ae = new THREE.Euler(), _kp = new THREE.Vector3();
 import { checkpoint, spawnLevel, startTime, __set_checkpoint } from './levels/spawn.js';
 import { breath, camDir, flashT, hurtPlayer, playerDies, playerFire, recoil, startFlee, startReload, updateCompass, __set_recoil, __set_flashT } from './weapons/combat.js';
 import { projectiles, updateProjectiles } from './weapons/projectiles.js';
 import { aircraft, callAir, makeHeli, makeJet, updateAir } from './weapons/air.js';
 import { updateNpc, pickMedics } from './ai.js';
 import { enterVehicle, nearestTruck, updateTruck } from './vehicles/control.js';
-import { input, lookSens, touches } from './ui/input.js';
+import { input, lookSens, showStance, touches } from './ui/input.js';
 import { buildMinimap, drawMinimap, say, updateHud } from './ui/hud.js';
 import { loadGeo, setTerrainData, buildGeo, updateGeo } from './geo/geo.js';
 // ================= PLAYER UPDATE =================
@@ -72,6 +72,12 @@ function updatePlayer(dt) {
     const stance = player.stance || 0;
     const sprint = (input.sprint || k.ShiftLeft) && !player.ads && my < -.3 && stance === 0;
     const sp = stance === 2 ? 1.1 : stance === 1 ? (player.ads ? 1.8 : 2.6) : player.ads ? 2.6 : sprint ? 7.2 : 4.6;
+    // Konkurs fires only from its tripod: stand still and the gunner kneels and sets it on the ground; any move picks it up again
+    if (curW().def.kind === 'kon') {
+      if (Math.hypot(mx, my) > .1 || !player.onGround) { if (player.konDep) { player.konDep = false; say('رفعت القاعدة'); } player.konSet = 0; }
+      else if (!player.konDep && (player.konSet = (player.konSet || 0) + dt) > 1.6) {
+        player.konDep = true; if (!player.stance) { player.stance = 1; player.crouch = true; showStance(); } say('القاعدة على الأرض — جاهز للرمي'); sfx('click'); }
+    } else { player.konDep = false; player.konSet = 0; }
     const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
     const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
     const vx = (fx * -my + rx * mx) * sp, vz = (fz * -my + rz * mx) * sp;
@@ -149,10 +155,11 @@ function updatePlayer(dt) {
   armsReload(rl);
   const sway = Math.sin(performance.now() / 160) * Math.hypot(player.vel.x, player.vel.z) * .0025;
   const pst = def.kind === 'pst'; // pistol: held out on straight arms, front post lined up in the rear notch
-  vm.position.set(lerp(pst ? .12 : .085, 0, player.adsK) + sway, lerp(pst ? -.17 : -.09, pst ? -.047 : def.kind === 'sn' ? -.085 : -.095, player.adsK) - rl * .15 + Math.abs(sway) * .5, lerp(pst ? -.5 : -.34, pst ? -.42 : -.36, player.adsK) + recoil * .8);
+  vm.position.set(lerp(pst ? .1 : .085, 0, player.adsK) + sway, lerp(pst ? -.075 : -.09, pst ? -.047 : def.kind === 'sn' ? -.085 : -.095, player.adsK) - rl * .15 + Math.abs(sway) * .5, lerp(pst ? -.27 : -.34, pst ? -.42 : -.36, player.adsK) + recoil * .8);
   tickPump(dt);
   const hip = pst ? 0 : 1 - player.adsK; // at the hip a long gun is canted in towards the middle of the view, as one holds it
   vm.rotation.set(-hip * .07, hip * .28, -hip * .16);
+  if (pst) vm.rotation.set(-.04 * (1 - player.adsK), .5 * (1 - player.adsK), -.04 * (1 - player.adsK)); // the pistol turned a little so its side shows until you aim
   if (hip > 0 && vmMuzzle.parent) { // the cant is only the hold: swing the gun so its bore meets the crosshair at fighting range
     vmMuzzle.updateWorldMatrix(true, false); _ai.copy(vm.parent.matrixWorld).invert().multiply(vmMuzzle.matrixWorld);
     _ap.setFromMatrixPosition(_ai); _ad.set(0, 0, -1).transformDirection(_ai);
@@ -160,6 +167,11 @@ function updatePlayer(dt) {
     vm.quaternion.premultiply(_aq);
   }
   vm.quaternion.multiply(_aq.setFromEuler(_ae.set(recoil * (pst ? 2.8 : 1.2) + rl * .6, rl * .4, rl * .3))); // a pistol's muzzle flips up harder and settles
+  // the Konkurs on its tripod sits square in front of the kneeling gunner, the legs spread to the ground
+  player.konK = lerp(player.konK || 0, player.konDep && def.kind === 'kon' ? 1 : 0, Math.min(1, dt * 4));
+  if (def.kind === 'kon') vm.position.add(_kp.set(.11, -.12, -.16).multiplyScalar((1 - player.konK) * (1 - player.adsK))); // carried low at the side, the tube's back end clear of the face
+  if (player.konK > .005) { vm.position.lerp(_kp.set(.2, -.21, -.62 + recoil * .8), player.konK); vm.quaternion.slerp(_aq0, player.konK); }
+  const ku = vmGun && vmGun.userData; if (ku && ku.legD) { ku.legD.visible = player.konK > .5; ku.legF.visible = !ku.legD.visible; }
   if (flashT > 0) { __set_flashT(flashT - (dt)); if (flashT <= 0) vmFlash.visible = false; }
 }
 
