@@ -350,7 +350,8 @@ $('sideBtn').addEventListener('touchend', e => { e.preventDefault(); __set_SIDE(
 // and only those close by draw shadows ----
 const _ce = new THREE.Vector3(), _cq = new THREE.Quaternion(), _cq2 = new THREE.Quaternion(), _ceu = new THREE.Euler();
 function cullDyn() {
-  const cp = camera.position, z = 70 / camera.fov * (SET.lite ? .72 : 1), sh = isTouch ? 35 : 55;
+  // phones (and the lite setting) switch to the simple vehicles, drop wheels and guns, and stop drawing distant people sooner
+  const mob = isTouch || SET.lite, cp = camera.position, z = 70 / camera.fov * (SET.lite ? .72 : 1), sh = isTouch ? 35 : 55;
   updateContact(trucks, cp);
   const set = (o, root, far, shR) => {
     if (!o._cm) { o._cm = []; root.traverse(m => { if (m.isMesh || m.isSprite) o._cm.push(m); }); o._cs = o._cm.map(m => m.castShadow); }
@@ -359,10 +360,10 @@ function cullDyn() {
     o._cm.forEach((m, i) => { m.layers.mask = st === 2 ? 2 : 1; m.castShadow = st === 0 && o._cs[i]; });
   };
   // small parts of far-off people and vehicles are only a few pixels: drop their draw calls
-  for (const n of npcs) if (n.g) { set(n, n.g, 230 * z, sh); if (n.gun) { const f = n.g.position.distanceTo(cp) > 70 * z || !!n.truck; if (f !== n._gf) { n._gf = f; n.gun.visible = !f; } } }
-  for (const t of trucks) if (t.g) { set(t, t.g, 380 * z, sh + 10);
-    { const f = t.g.position.distanceTo(cp) > (t.civ && isTouch ? 55 : 90) * z && later.player.vehicle !== t; if (f !== t._df) { t._df = f; for (const w of t.wheels || []) w.visible = !f; if (t.gun) t.gun.visible = !f; } }
-    if (t.hi && t.low) { const near = t.g.position.distanceTo(cp) < 120 * z || later.player.vehicle === t; if (near !== t._near) { t._near = near; t.hi.visible = near; t.low.visible = !near; } } }
+  for (const n of npcs) if (n.g) { set(n, n.g, (mob ? 165 : 230) * z, sh); if (n.gun) { const f = n.g.position.distanceTo(cp) > (mob ? 45 : 70) * z || !!n.truck; if (f !== n._gf) { n._gf = f; n.gun.visible = !f; } } }
+  for (const t of trucks) if (t.g) { set(t, t.g, 380 * z, mob ? 22 : sh + 10);
+    { const f = t.g.position.distanceTo(cp) > (mob ? 50 : 90) * z && later.player.vehicle !== t; if (f !== t._df) { t._df = f; for (const w of t.wheels || []) w.visible = !f; if (t.gun) t.gun.visible = !f; } }
+    if (t.hi && t.low) { const near = t.g.position.distanceTo(cp) < (mob ? 45 : 120) * z || later.player.vehicle === t; if (near !== t._near) { t._near = near; t.hi.visible = near; t.low.visible = !near; } } }
 }
 
 export { updatePlayer, state, checkWin, endGame, startGame, pauseGame, toMenu, buildMenu, resize, last, mmT, menuT, frame, boot, restore };

@@ -1,7 +1,7 @@
 // src/levels/cities.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
 import { HOUSE, placePart } from './blend.js';
-import { LV, PI, camera, canvasTex, canvasTexHi, clamp, lerp, mergeByMaterial, rnd, scene, later } from '../core.js';
+import { isTouch, LV, PI, camera, canvasTex, canvasTexHi, clamp, lerp, mergeByMaterial, rnd, scene, later } from '../core.js';
 import { STY, doorMat, groundMats, relief, roofMat, soft, stoneFill, upperMats, whiteMat } from './houses.js';
 import { PLAY, addSolid, box, castle, crenels, crown, hAt, houses, roadA, roadB, seaY, segDist, solids, texBox, village, vnoise } from './terrain.js';
 import { mergeGeometries } from '../../lib/utils/BufferGeometryUtils.js';
@@ -122,7 +122,7 @@ function buildHouse(x, z, w, d, floors, st) {
   // the carved wooden door in its arched surround (Blender model), standing on the ground at the door; the flat picture where it can't load
   if (!placePart(HOUSE, 'door', H_MATS, dm.position.x, Math.max(y0 + .6, hAt(dm.position.x, dm.position.z) - .06), dm.position.z, dm.rotation.y)) scene.add(dm);
   // gypsum frames, arch bands and sills round the painted qamariya windows of the upper storeys, lined up with the painting
-  if (UPPER.has(S.u) || UPPER.has(S.u2)) {
+  if (!isTouch && (UPPER.has(S.u) || UPPER.has(S.u2))) { // phones keep the painted windows only: the frames would add ~0.5 M triangles in Sana'a
     const wins = (bw, bd, yb, nf, mt) => { if (!UPPER.has(mt) || nf <= 0) return;
       for (const [nx, nz, W, sx0, sz0, tx, tz] of [[1, 0, bd, x + bw / 2, z + bd / 2, 0, -1], [-1, 0, bd, x - bw / 2, z - bd / 2, 0, 1], [0, 1, bw, x - bw / 2, z + bd / 2, 1, 0], [0, -1, bw, x + bw / 2, z - bd / 2, -1, 0]])
         for (let u = 1.75; u + .98 <= W; u += 3.5) { if (u < .98) continue;
