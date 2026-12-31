@@ -5,7 +5,7 @@ import { soft } from '../levels/houses.js';
 import { box } from '../levels/terrain.js';
 import { _up } from '../levels/cities.js';
 import { _v, castRay, rayTerrain } from './rays.js';
-import { puff } from '../fx.js';
+import { puff, explode } from '../fx.js';
 import { rotor, rotorNode, sfx } from '../audio.js';
 import { mat, npcs } from '../characters.js';
 import { trucks } from '../vehicles/trucks.js';
@@ -144,7 +144,39 @@ function callAir(type) {
   }
   player.airCd = 50;
 }
+// enemy surface-to-air missile: when the player's helicopter works over the target, an enemy within 600 m may fire a
+// shoulder-launched missile at it. The pilot fires flares; the missile is decoyed or it hits, and a hit helicopter
+// trails smoke and pulls out early with its remaining rockets
+const sams = [];
+function enemySam(a, dt) {
+  if (a.samTried || a.phase !== 'atk' || a.t < 3) return;
+  const sh = npcs.filter(n => n.alive && n.team === 'enemy' && !n.truck && n.pos.distanceTo(a.pos) < 600);
+  if (!sh.length) { a.samTried = true; return; }
+  if (Math.random() > dt * .25) return; a.samTried = Math.random() < .5 || (a.samN = (a.samN || 0) + 1) > 1;
+  const n = sh[Math.random() * sh.length | 0], p = new THREE.Vector3(n.pos.x, n.pos.y + 1.6, n.pos.z);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1.2, 6), mat(0x3c4130)); m.position.copy(p); scene.add(m);
+  sams.push({ m, a, v: new THREE.Vector3(0, 30, 0), t: 0, hit: Math.random() < .45, flared: false });
+  sfx('gun', camera.position.distanceTo(p), 1.2, [300, .6, 1.4]);
+  later.say('صاروخ أرض-جو على الهليكوبتر!'); later.feed('⚠️ العدو أطلق صاروخ ستينغر على الهليكوبتر');
+}
+function updateSams(dt) {
+  for (let i = sams.length - 1; i >= 0; i--) {
+    const s = sams[i], a = s.a; s.t += dt;
+    const to = new THREE.Vector3().subVectors(a.pos, s.m.position), L = to.length();
+    if (!s.flared && L < 160) { s.flared = true; for (let k = 0; k < 10; k++) puff(_v.copy(a.pos).add(new THREE.Vector3(rnd(-2, 2), -1, rnd(-2, 2))), { color: 0xffe0a0, size: 1.2, life: 2.2, add: true, vel: new THREE.Vector3(rnd(-12, 12), rnd(-8, 2), rnd(-12, 12)) }); }
+    const aim = s.hit || !s.flared ? to : to.add(new THREE.Vector3(30, -25, 20));
+    s.v.lerp(aim.normalize().multiplyScalar(140), Math.min(1, dt * 3)); s.m.position.addScaledVector(s.v, dt); s.m.lookAt(_v.copy(s.m.position).add(s.v)); s.m.rotateX(PI / 2);
+    puff(s.m.position, { color: 0xd8d2c6, size: .7, life: 1.6, grow: 3, op: .6 }); puff(s.m.position, { color: 0xffa040, size: .35, life: .05, add: true });
+    if ((s.hit && L < 4) || s.t > 6) {
+      explode(s.m.position.clone(), 5, 0, false);
+      scene.remove(s.m); sams.splice(i, 1);
+      if (s.hit && L < 4 && aircraft.includes(a)) { a.phase = 'out'; a.t = 0; a.hurt = true; later.say('الهليكوبتر انضربت! تنسحب'); later.feed('🚁 الهليكوبتر أُصيبت بصاروخ أرض-جو وانسحبت'); }
+      else later.feed('✅ الهليكوبتر أفلتت من الصاروخ بالمشاعل الحرارية');
+    }
+  }
+}
 function updateAir(dt) {
+  updateSams(dt);
   if (markerT > 0) { markerT -= dt; if (Math.random() < dt * 14) puff(_v.copy(markerP).add(new THREE.Vector3(rnd(-.3, .3), .5, rnd(-.3, .3))), { color: 0xd8342a, size: 1.4, life: 3, grow: 2.5, op: .7, vel: new THREE.Vector3(rnd(-.6, .6), 3, rnd(-.6, .6)) }); }
   for (let i = aircraft.length - 1; i >= 0; i--) {
     const a = aircraft[i]; a.t += dt;
@@ -158,6 +190,7 @@ function updateAir(dt) {
         a.g.rotation.set(-.15, Math.atan2(v.x, v.z), 0);
         if (dist < 115) a.phase = 'atk';
       } else if (a.phase === 'atk') {
+        enemySam(a, dt);
         a.pos.addScaledVector(toT.normalize(), dt * 6);
         a.g.rotation.y = Math.atan2(toT.x, toT.z);
         if ((a.cd -= dt) <= 0) {
@@ -173,6 +206,7 @@ function updateAir(dt) {
         }
       } else {
         a.pos.addScaledVector(a.dir, dt * 55); a.pos.y += dt * 8;
+        if (a.hurt && Math.random() < dt * 25) puff(_v.copy(a.pos), { color: 0x2a2622, size: 2, life: 3, grow: 2.5, op: .7, vel: new THREE.Vector3(0, 1, 0) });
         a.g.rotation.set(-.2, Math.atan2(a.dir.x, a.dir.z), 0);
         if (a.t > 12) { scene.remove(a.g); aircraft.splice(i, 1); rotor(false); continue; }
       }

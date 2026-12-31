@@ -144,7 +144,8 @@ function playerFire() {
     p.guided = true; p.tgt = later.lockT > .6 ? later.lockTgt : null; p.grav = 0; p.life = 14;
     if (p.tgt) later.feed('الصاروخ مقفل على الهدف الحراري');
   } else if (def.rocket) {
-    later.fireRocket(o.clone().addScaledVector(base, .8), base.clone(), true, 75);
+    later.fireRocket(o.clone().addScaledVector(base, .8), base.clone(), true, 75, def.kind === 'cg' ? def.dmg : undefined);
+    if (def.kind === 'cg') backBlast(o, base);
   } else {
     let anyHit = false;
     for (let p = 0; p < (def.pellets || 1); p++) {
@@ -247,6 +248,23 @@ function heavyFire(t, byPlayer) {
   else if (h.kind !== 'none') dust(hp, true);
   sfx('gun', byPlayer ? 0 : camera.position.distanceTo(mp), 1, HEAVY.snd);
   if (byPlayer) { __set_shake(Math.max(shake, .42)); player.pitch += .0035; player.yaw += rnd(-.002, .002); alertNear(t.pos, 140); player.shots++; }
+}
+
+// Carl Gustaf back-blast: a cone of flame and grey-white smoke thrown out of the venturi behind the gunner, dust kicked
+// up off the ground, and a warning shout if one of the squad stands in the danger area behind (about 30 m, 60 degrees)
+function backBlast(o, d) {
+  const back = d.clone().setY(0).normalize().negate(), side = new THREE.Vector3(-back.z, 0, back.x);
+  const v0 = new THREE.Vector3(o.x, o.y - .1, o.z).addScaledVector(back, .9).addScaledVector(side, -.25);
+  for (let i = 0; i < 5; i++) puff(_v.copy(v0).addScaledVector(back, i * .6), { color: 0xffb050, size: 1.1 + i * .3, life: .12 + i * .02, add: true });
+  for (let i = 0; i < 16; i++) { const s = rnd(1, 9), w = rnd(-.45, .45) * s;
+    puff(_v.copy(v0).addScaledVector(back, s).addScaledVector(side, w).setY(v0.y + rnd(-.5, .6)), { color: i % 3 ? 0xd9d2c4 : 0xbfb5a2, size: rnd(1, 2.2), life: rnd(1.4, 3), grow: 3, op: .55,
+      vel: back.clone().multiplyScalar(rnd(2, 6)).add(new THREE.Vector3(rnd(-1, 1), rnd(.3, 1.4), rnd(-1, 1))), delay: s * .015 }); }
+  const g0 = hAt(v0.x, v0.z);
+  for (let i = 0; i < 10; i++) { const s = rnd(2, 12); puff(_v.copy(v0).addScaledVector(back, s).addScaledVector(side, rnd(-.4, .4) * s).setY(g0 + .3), { color: 0xb59a72, size: rnd(1.5, 3), life: rnd(2, 3.5), grow: 2.5, op: .5, vel: new THREE.Vector3(rnd(-1, 1), rnd(.5, 1.5), rnd(-1, 1)), delay: s * .02 }); }
+  for (let i = 0; i < 8; i++) { const sd = i % 2 ? 1 : -1; puff(_v.copy(v0).addScaledVector(side, sd * rnd(1.2, 3)).addScaledVector(back, rnd(-1.5, .5)).setY(g0 + .4), { color: 0xc2a47a, size: rnd(1.2, 2.2), life: rnd(1.5, 2.5), grow: 2.5, op: .45, vel: side.clone().multiplyScalar(sd * rnd(1, 3)).add(new THREE.Vector3(0, rnd(.4, 1), 0)) }); } // dust thrown out at the gunner's sides
+  __set_shake(Math.max(shake, .6));
+  const mate = npcs.find(n => n.team === 'ally' && n.alive && !n.downed && (() => { const dx = n.pos.x - o.x, dz = n.pos.z - o.z, L = Math.hypot(dx, dz); return L < 30 && L > .5 && (dx * back.x + dz * back.z) / L > .5; })());
+  if (mate) later.say(mate.name + ': انتبه للنفث! كنت ورا ظهرك');
 }
 
 // rocket technical: one rocket from the pod (a small scatter; salvos come from repeated shots)

@@ -6,7 +6,7 @@ import { _v, los } from './weapons/rays.js';
 import { npcs, stepGait } from './characters.js';
 import { speak, mateSay } from './audio.js';
 import { truckMount } from './vehicles/trucks.js';
-import { player } from './weapons/player.js';
+import { player, ATW } from './weapons/player.js';
 import { _a, _b, alertNear, npcFire, tgtPos, truckRocket } from './weapons/combat.js';
 // ================= AI =================
 function findTarget(n) {
@@ -111,7 +111,25 @@ function pickMedics() {
     if (best) { best.patient = h; if (h === player) setTimeout(() => speak('medic', best.name), 1200); }
   }
 }
+// enemy anti-tank gunner: about one enemy in ten carries a Carl Gustaf on his shoulder. He fires it at the player's
+// vehicle (or now and then at the player on foot) from 25 to 180 m, with a shout first and a long reload after
+function enemyAT(n, dt) {
+  n.atCd = (n.atCd ?? rnd(3, 8)) - dt; if (n.atCd > 0 || n.target !== player || !player.alive) return false;
+  const d = n.pos.distanceTo(player.pos); if (d < 25 || d > 180) return false;
+  if (!player.vehicle && Math.random() > .25) { n.atCd = rnd(6, 10); return false; }
+  const from = new THREE.Vector3(n.pos.x, n.pos.y + 1.5, n.pos.z), aim = tgtPos(player, new THREE.Vector3());
+  aim.add(new THREE.Vector3(rnd(-1, 1), rnd(-.5, .8), rnd(-1, 1)).multiplyScalar(d / 70));
+  const dir = aim.sub(from); dir.y += d * d * 1.2 / (2 * 75 * 75); dir.normalize();
+  later.fireRocket(from.addScaledVector(dir, 1.2), dir, false, 75, 300, 6.5);
+  for (let i = 0; i < 8; i++) later.puff(new THREE.Vector3(n.pos.x, n.pos.y + 1.4, n.pos.z).addScaledVector(dir, -1.5 - i * .9), { color: 0xd6cebf, size: rnd(1, 2), life: rnd(1.2, 2.4), grow: 3, op: .5 });
+  if (player.voiceCd2 === undefined || player.voiceCd2 <= 0) { later.say(player.vehicle ? 'صاروخ مضاد للدروع على السيارة! انتبه!' : 'صاروخ! انبطح!'); player.voiceCd2 = 6; }
+  n.atCd = rnd(14, 22); n.fireCd = 2.5; turnTo(n, Math.atan2(dir.x, dir.z), dt, 20);
+  return true;
+}
 function updateNpc(n, dt) {
+  if (n.at === undefined) n.at = n.team === 'enemy' && !n.truck && !n.roof && !n.inside && !n.boss && Math.random() < .1;
+  if (player.voiceCd2 > 0 && n === npcs[0]) player.voiceCd2 -= dt;
+  if (n.at && n.atGun === undefined && ATW.cg) { const m = ATW.cg.clone(true); m.scale.setScalar(.95); m.rotation.y = PI; m.position.set(-.2, 1.47, .05); n.g.add(m); n.atGun = m; } // the launcher rides on his right shoulder
   if (!n.alive || n.downed) {
     n.deadT += dt;
     const k = Math.min(1, n.deadT * 3);
@@ -172,7 +190,8 @@ function updateNpc(n, dt) {
       tr.aimPitch = lerp(tr.aimPitch, -Math.atan2(_b.y - mp.y, Math.hypot(_b.x - mp.x, _b.z - mp.z)), Math.min(1, dt * 3));
       n.yaw = yaw;
     } else turnTo(n, yaw, dt, 10);
-    if (n.react <= 0 && n.fireCd <= 0 && !(n.flee > 0)) {
+    if (n.at && n.react <= 0 && !(n.flee > 0) && enemyAT(n, dt)) {} // an anti-tank round instead of the rifle this time
+    else if (n.react <= 0 && n.fireCd <= 0 && !(n.flee > 0)) {
       const rk = n.truck && n.truck.kind === 'rkt';
       if (rk) { const tr = n.truck, mp = tr.muzzle.getWorldPosition(new THREE.Vector3()); tgtPos(n.target, _b); const dd = mp.distanceTo(_b);
         const dir = _b.clone().sub(mp); dir.y += dd * dd * 1.1 / (2 * 70 * 70) * 2.2 / 1.1; truckRocket(tr, mp, dir.normalize(), false); }

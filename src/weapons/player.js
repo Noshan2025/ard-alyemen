@@ -285,7 +285,7 @@ function setWeapon(i) {
 }
 
 
-export { armsReload, racked, tickPump, player, crossTex, crateTex, pickMats, pickups, addPickup, updatePickups, grenGeo, rgdModel, throwGrenade, useMed, gunTex, gunMat, gProf, gCyl, gBox, curvedMag, buildAK, buildM4, vm, vmGun, vmMuzzle, vmFlash, fitGunModel, buildViewModel, curW, setWeapon };
+export { ATW, armsReload, racked, tickPump, player, crossTex, crateTex, pickMats, pickups, addPickup, updatePickups, grenGeo, rgdModel, throwGrenade, useMed, gunTex, gunMat, gProf, gCyl, gBox, curvedMag, buildAK, buildM4, vm, vmGun, vmMuzzle, vmFlash, fitGunModel, buildViewModel, curW, setWeapon };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   buildViewModel: { get: () => buildViewModel, enumerable: true },
