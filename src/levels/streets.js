@@ -55,6 +55,35 @@ const paveTex = canvasTex(128, 128, (g, w, h) => {
 });
 const SHOPS = ['بقالة الخير', 'مطعم السعادة', 'صيدلية الشفاء', 'اتصالات وجوالات', 'مخبز الأمانة', 'ملابس الأناقة', 'بنشر وتغيير زيوت', 'مكتبة النور', 'عسل بلدي', 'بن يمني', 'حلويات الأصيل', 'مفروشات الوطن', 'صرافة الأمين', 'ذهب ومجوهرات', 'أدوات كهربائية', 'خضار وفواكه', 'لحوم طازجة', 'قطع غيار سيارات', 'معرض الأثاث', 'كافتيريا الربيع'];
 const SIGNC = [['#b3261e', '#fff'], ['#1f5fa8', '#fff'], ['#0f7a4a', '#fff'], ['#f0c419', '#3a2205'], ['#f4f1ea', '#a8201a'], ['#5b2a86', '#fff'], ['#e3711b', '#fff'], ['#202020', '#f5c518']];
+// ---- street props made for the game in Blender (models/props.glb): a 3 m roller-shutter bay, the black rooftop water tank on its
+// stand, and the vendor's hand cart with fruit. Geometry is dequantised and baked on load so the town's static merge can take it ----
+let PROPS = null;
+const PM = (() => { const S = (c, r, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  const housing = S(0x8c9196, .5, .5), wood = S(0x7a5230, .8);
+  return { housing, rim: housing, lock: housing, iron: S(0x2a2b2c, .6, .5), tank: S(0x131313, .55), wood, wood2: wood, tyre: S(0x151515, .9),
+    fruitA: S(0xe07a1a, .5), fruitB: S(0xb3201a, .45), fruitC: S(0x6e9a2a, .55), panel: S(0x6a737a, .5, .4) }; })();
+const SHUT3D = [0x7d8790, 0x5f7b8a, 0x3f6e5a, 0xa05a3a].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .5, metalness: .4 }));
+function deq(src, m) {
+  const g = new THREE.BufferGeometry();
+  for (const k of ['position', 'normal', 'uv']) { const a = src.attributes[k]; if (!a) continue;
+    const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = a.getComponent(i, c);
+    g.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); }
+  if (src.index) g.setIndex(Array.from(src.index.array));
+  g.applyMatrix4(m); return g;
+}
+const propsReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/props.glb', gl => {
+  const P = {}; gl.scene.updateMatrixWorld(true);
+  gl.scene.traverse(o => { if (!o.isMesh) return; let r = o; while (r.parent && r.parent !== gl.scene) r = r.parent;
+    (P[r.name] = P[r.name] || []).push({ geo: deq(o.geometry, o.matrixWorld), mat: o.material.name }); });
+  PROPS = P; ok(true);
+}, undefined, () => ok(false)))).catch(() => false);
+const _pe = new THREE.Euler();
+function placeProp(name, x, y, z, ry, sx = 1, sy = 1, over = null) {
+  const L = PROPS && PROPS[name]; if (!L) return false;
+  for (const { geo, mat } of L) { const m = new THREE.Mesh(geo, (over && over[mat]) || PM[mat] || PM.housing);
+    m.position.set(x, y, z); m.rotation.set(0, ry, 0); m.scale.set(sx, sy, 1); m.castShadow = m.receiveShadow = true; scene.add(m); }
+  return true;
+}
 let shopSignN = 0, signMats = null, shutterMats = null, awnMats = null, shopWall = null;
 function streetMats() {
   if (signMats) return;
@@ -157,8 +186,10 @@ function buildStreet() {
   for (let i = 0; i < 12; i++) {
     const s = rnd(s0 + 6, s1 - 6); if (Math.abs(s - cps) < 12) continue;
     const sd = Math.random() < .5 ? -1 : 1, Q = streetPt(s, sd * (5.2 + X)), y = hAt(Q.x, Q.y) + .22;
-    rotBox(1.6, .8, 1.1, mat(0x6b4a2e), Q.x, y + .4, Q.y, a + rnd(-.2, .2));
-    for (let k = 0; k < 5; k++) box(.3, .22, .3, mat(fruit[k % 4]), Q.x + rnd(-.6, .6), y + .9, Q.y + rnd(-.4, .4));
+    if (!placeProp('cart', Q.x, y - .22, Q.y, a + rnd(-.25, .25))) {
+      rotBox(1.6, .8, 1.1, mat(0x6b4a2e), Q.x, y + .4, Q.y, a + rnd(-.2, .2));
+      for (let k = 0; k < 5; k++) box(.3, .22, .3, mat(fruit[k % 4]), Q.x + rnd(-.6, .6), y + .9, Q.y + rnd(-.4, .4));
+    }
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 2.4, 6), mat(0xdedede)); pole.position.set(Q.x, y + 1.2, Q.y); pole.castShadow = true; scene.add(pole);
     const cone = new THREE.Mesh(new THREE.ConeGeometry(1.5, .7, 10, 1, true), new THREE.MeshStandardMaterial({ color: umb[i % 5], roughness: .8, side: THREE.DoubleSide }));
     cone.position.set(Q.x, y + 2.55, Q.y); cone.castShadow = true; scene.add(cone);
@@ -674,10 +705,21 @@ function buildShop(x, z, w, D, floors, sd, a, s) {
     rotBox(dd, 1.0, ww, parapetMat(), x + Math.cos(a) * u + Math.sin(a) * v, y0 + H + .78, z - Math.sin(a) * u + Math.cos(a) * v, a);
   // the face toward the road
   const nx = -sd * Math.cos(a), nz = sd * Math.sin(a), fy = Math.atan2(nx, nz), fx = x + nx * (D / 2 + .03), fz = z + nz * (D / 2 + .03);
-  const sh = new THREE.Mesh(new THREE.PlaneGeometry(w * .82, 2.9), shutterMats[(Math.random() * shutterMats.length) | 0]);
-  sh.position.set(fx, y0 + .5 + 1.45, fz); sh.rotation.y = fy; sh.receiveShadow = true; scene.add(sh);
+  if (PROPS) {
+    const n = Math.max(1, Math.round(w * .82 / 3)), uw = w * .82 / n, pm = { panel: SHUT3D[(Math.random() * SHUT3D.length) | 0] }, tx = Math.cos(fy), tz = -Math.sin(fy);
+    for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * uw; placeProp('shutter', fx - nx * .03 + tx * o, y0 + .5, fz - nz * .03 + tz * o, fy, uw / 3, .85, pm); }
+    rotBox(.14, 1.24, w * .96, PM.housing, fx, y0 + 4.05, fz, a);                    // the sign's box
+    // black water tanks on the roof, on their stands
+    if (Math.random() < .65) for (let k = 0, nt = Math.random() < .3 ? 2 : 1; k < nt; k++) {
+      const u = rnd(-1, 1) * Math.max(0, D / 2 - 1), v = rnd(-1, 1) * Math.max(0, w / 2 - 1);
+      placeProp('tank', x + Math.cos(a) * u + Math.sin(a) * v, y0 + H, z - Math.sin(a) * u + Math.cos(a) * v, rnd(0, 6.28), rnd(.8, 1));
+    }
+  } else {
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(w * .82, 2.9), shutterMats[(Math.random() * shutterMats.length) | 0]);
+    sh.position.set(fx, y0 + .5 + 1.45, fz); sh.rotation.y = fy; sh.receiveShadow = true; scene.add(sh);
+  }
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(w * .94, 1.15), signMats[LV.id === 'anan' && shopSignN % 3 < 2 ? shopSignN++ % 3 : (shopSignN++, (Math.random() * signMats.length) | 0)]);
-  sg.position.set(fx + nx * .05, y0 + 4.05, fz + nz * .05); sg.rotation.y = fy; scene.add(sg);
+  const so = PROPS ? .09 : .05; sg.position.set(fx + nx * so, y0 + 4.05, fz + nz * so); sg.rotation.y = fy; scene.add(sg);
   if (Math.random() < .55) { const aw = rotBox(1.7, .05, w * .86, awnMats[(Math.random() * awnMats.length) | 0], fx + nx * .8, y0 + 3.3, fz + nz * .8, a); aw.rotateZ(sd * .28); }
   for (let i = c0; i < scene.children.length; i++) scene.children[i].userData.hid = houses.length;
   // collision: small boxes over the rotated footprint
@@ -746,7 +788,7 @@ function spawnCar(c) {
   trucks.push(t); placeTruck(t, 0); return t;
 }
 
-export { street, streetPt, streetS, laneLat, setupStreet, inStreet, asphaltTex, curbTex, paveTex, SHOPS, SIGNC, shopSignN, signMats, shutterMats, awnMats, shopWall, streetMats, rotBox, buildStreet, checkpointS, laySurface, buildShop, makeCar, CAR_COLORS, spawnCar };
+export { propsReady, placeProp, street, streetPt, streetS, laneLat, setupStreet, inStreet, asphaltTex, curbTex, paveTex, SHOPS, SIGNC, shopSignN, signMats, shutterMats, awnMats, shopWall, streetMats, rotBox, buildStreet, checkpointS, laySurface, buildShop, makeCar, CAR_COLORS, spawnCar };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   buildStreet: { get: () => buildStreet, enumerable: true },
