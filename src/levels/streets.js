@@ -82,6 +82,7 @@ function streetMats() {
 }
 function rotBox(w, h, d, m, x, y, z, a) { const b = box(w, h, d, m, x, y, z); b.rotation.y = a; return b; }
 function buildStreet() {
+  street.fly = null;
   if (!street.on) {
     // still lay asphalt on the approach road
     laySurface(0, Math.min(street.L - 8, street.L), 3.6, asphaltTex, .14, 8);
@@ -355,7 +356,7 @@ function soukAlley(al, X) {
     while (l < l0 + ALLEY_L) {
       const len = rnd(6, 9), H = rnd(11, 19), D = 7, C = streetPt(s + side * (ALLEY_W / 2 + D / 2), sd * (l + len / 2));
       const y0 = Math.min(hAt(C.x, C.y), hAt(...streetPt(s + side * ALLEY_W / 2, sd * l).toArray()), hAt(...streetPt(s + side * ALLEY_W / 2, sd * (l + len)).toArray())) - .5;
-      if (!houses.some(h => !h.shop && Math.abs(h.x - C.x) < h.w / 2 + 3 && Math.abs(h.z - C.y) < h.d / 2 + 3)) {
+      if (!houses.some(h => !h.shop && Math.abs(h.x - C.x) < h.w / 2 + 3 && Math.abs(h.z - C.y) < h.d / 2 + 3) && !underFly(C.x, C.y, Math.hypot(len, D) / 2)) {
         texBox(len, H, D, oldMats.houses[(Math.random() * 3) | 0], roofMat, C.x, y0 + H / 2, C.y, len, H).rotation.y = a;
         rotBox(len + .3, .3, D + .3, whiteMat, C.x, y0 + H + .15, C.y, a);
         for (let u = -len / 2 + .9; u <= len / 2 - .8; u += 1.8) for (let v = -D / 2 + .9; v <= D / 2 - .8; v += 1.8) { const R = streetPt(s + side * (ALLEY_W / 2 + D / 2) + v, sd * (l + len / 2 + u)); addSolid(R.x, R.y, 1, 1, y0, y0 + H + .3); }
@@ -454,6 +455,12 @@ function mudTower(x, z, H) {
   const pipe = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, H, 6), T.white); pipe.position.set(x + Math.cos(a + .6) * (R * .93 + .05), y0 + H / 2 + .5, z + Math.sin(a + .6) * (R * .93 + .05)); scene.add(pipe);
   addSolid(x, z, R * .8, R * .8, y0, y0 + H + 4.5);
 }
+// is a footprint of radius r centred on (x, z) under the overpass deck (with a metre's clearance)?
+function underFly(x, z, r) {
+  const f = street.fly; if (!f) return false;
+  const ox = x - f.x, oz = z - f.z;
+  return Math.abs(ox * f.vx + oz * f.vz) < f.L / 2 + r * .7 && Math.abs(ox * f.ux + oz * f.uz) < f.W / 2 + 1 + r * .7;
+}
 // an overpass like Sana'a's: a long concrete deck on square piers, yellow-and-black kerbs, steel railings, lamps and a few cars
 function buildFlyover(sB) {
   { const F = streetPt(sB, 0); for (let i = street.medTrees.length - 1; i >= 0; i--) if (Math.hypot(street.medTrees[i][0] - F.x, street.medTrees[i][1] - F.y) < 4) street.medTrees.splice(i, 1); }
@@ -464,6 +471,17 @@ function buildFlyover(sB) {
   const asph = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: .95 }), curbM = new THREE.MeshStandardMaterial({ map: curbTex, roughness: .8 });
   const at = (a, b) => [C.x + vx * a + ux * b, C.y + vz * a + uz * b];
   const B = (w, h, d, m, a, b, y) => { const [x, z] = at(a, b); const o = box(w, h, d, m, x, y, z); o.rotation.y = yaw; o.castShadow = o.receiveShadow = true; return o; };
+  street.fly = { x: C.x, z: C.y, ux, uz, vx, vz, L, W, top };
+  // no house may stand in the overpass's path: any whose footprint reaches under the deck is taken away before the town is merged
+  houses.forEach((h, i) => {
+    if (h.shop || h.dead) return;
+    const ox = h.x - C.x, oz = h.z - C.y, a = ox * vx + oz * vz, b = ox * ux + oz * uz, r = Math.hypot(h.w, h.d) / 2;
+    if (Math.abs(a) > L / 2 + r * .7 || Math.abs(b) > W / 2 + 1 + r * .7) return;
+    for (let k = scene.children.length - 1; k >= 0; k--) if (scene.children[k].userData.hid === i) scene.remove(scene.children[k]);
+    const si = solids.indexOf(h.solid); if (si >= 0) solids.splice(si, 1);
+    for (let k = h.cr[0]; k < h.cr[1]; k++) if (crenels[k]) crenels[k][1] = -1e4;
+    h.dead = h.gone = true; h.ruin = 0; h.top = h.top0 = h.y0 - 50; h.w = h.d = 0;
+  });
   B(W, 1.1, L, conc, 0, 0, top - .55);                  // the deck slab
   B(W + .6, .5, L, concD, 0, 0, top - 1.25);             // the darker beam under it
   B(W - 1, .05, L, asph, 0, 0, top + .03);
