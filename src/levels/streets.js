@@ -191,7 +191,7 @@ function buildStreet() {
     }) });
     for (const o of [-2.2, 2.2]) { const pp = streetPt(s + o, sd * (10.5 + X)); const p = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 6, 6), mat(0x55585c)); p.position.set(pp.x, hAt(pp.x, pp.y) + 3, pp.y); p.castShadow = true; scene.add(p); }
     const b = rotBox(.15, 3, 6.2, mat(0x2a2a2a), Q.x, y + 6.5, Q.y, a);
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(6, 2.8), bm); f.position.set(Q.x - Math.cos(a) * sd * .1, y + 6.5, Q.y + Math.sin(a) * sd * .1); f.rotation.y = a + (sd > 0 ? -PI / 2 : PI / 2); f.rotation.y += PI; scene.add(f);
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(6, 2.8), bm); f.position.set(Q.x - Math.cos(a) * sd * .1, y + 6.5, Q.y + Math.sin(a) * sd * .1); f.rotation.y = a + (sd > 0 ? -PI / 2 : PI / 2); scene.add(f); // each face looks outward from the board
     const f2 = f.clone(); f2.rotation.y += PI; f2.position.set(Q.x + Math.cos(a) * sd * .1, y + 6.5, Q.y - Math.sin(a) * sd * .1); scene.add(f2);
     b.castShadow = true;
   }
@@ -312,8 +312,9 @@ function oldMatsInit() {
     g.fillStyle = '#6e655a'; g.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 16) for (let x = ((y / 16) % 2) * 10; x < w; x += 20) { const v = rnd(-18, 18); g.fillStyle = `rgb(${172 + v | 0},${150 + v | 0},${122 + v | 0})`; g.fillRect(x + 1, y + 1, 18, 14); }
   });
-  stone.wrapS = stone.wrapT = THREE.RepeatWrapping;
-  oldMats = { houses: [0, 1, 2].map(i => { const t = house(i); return new THREE.MeshStandardMaterial({ map: t, roughness: .95, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .32 }); }), // lit a little from within: the narrow alley is otherwise in deep shade stone: new THREE.MeshStandardMaterial({ map: stone, roughness: .95 }), cobble,
+  stone.wrapS = stone.wrapT = cobble.wrapS = cobble.wrapT = THREE.RepeatWrapping;
+  oldMats = { houses: [0, 1, 2].map(i => { const t = house(i); return new THREE.MeshStandardMaterial({ map: t, roughness: .95, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .32 }); }), // lit a little from within: the narrow alley is otherwise in deep shade
+    stone: new THREE.MeshStandardMaterial({ map: stone, roughness: .95 }), cobble,
     coping: new THREE.MeshStandardMaterial({ color: 0xcfc8ba, roughness: .9 }), pipe: new THREE.MeshStandardMaterial({ color: 0x8a8a86, roughness: .6, metalness: .3 }) };
 }
 // a level strip of quads laid along any direction (centre P0, unit direction ux,uz), following the ground
