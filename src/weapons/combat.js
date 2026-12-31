@@ -87,6 +87,7 @@ function tgtPos(t, out) {
   return out.set(t.pos.x, t.pos.y + (t.crouch ? .8 : 1.25), t.pos.z);
 }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3();
+const NPC_SND = Object.assign([1200, .1, .8], { w: 'npc' }), ZU_SND = Object.assign([420, .32, 1.7], { w: 'zu' }), MRL_SND = Object.assign([560, .3, 1], { w: 'mrl' });
 function npcFire(n, heavy) {
   const t = n.target;
   const mp = heavy ? n.truck.muzzle.getWorldPosition(_a) : n.muzzle.getWorldPosition(_a);
@@ -106,7 +107,7 @@ function npcFire(n, heavy) {
   if (heavy) muzzleSmoke(mp, _v.subVectors(end, mp).normalize().clone(), true);
   if (heavy && n.truck.kind === 'zu' && !hit) explode(end.clone().setY(Math.max(end.y, hAt(end.x, end.z))), 2, 0, false, false);
   puff(mp, { color: 0xffb050, size: heavy ? .7 : .35, life: .05, add: true });
-  sfx('gun', camera.position.distanceTo(mp), heavy ? .9 : .6, heavy ? HEAVY.snd : [1200, .1, .8]);
+  sfx('gun', camera.position.distanceTo(mp), heavy ? .9 : .6, heavy ? HEAVY.snd : NPC_SND);
   if (hit) {
     const dmg = heavy ? 12 : n.dmg;
     if (t === player) hurtPlayer(dmg, mp);
@@ -238,7 +239,7 @@ function heavyFire(t, byPlayer) {
     if (hp.distanceTo(t.pos) > 6) explode(hp, 2.6, 55, byPlayer, false);
     if (h.kind === 'truck') hurtTruck(h.obj, 150, byPlayer);
     puff(hp, { color: 0xff7a20, size: 2.2, life: .18, grow: 1.5, add: true });
-    sfx('gun', byPlayer ? 0 : camera.position.distanceTo(mp), 1.3, [420, .32, 1.7]);
+    sfx('gun', byPlayer ? 0 : camera.position.distanceTo(mp), 1.3, ZU_SND);
     if (byPlayer) { __set_shake(Math.max(shake, .55)); player.pitch += .006; alertNear(t.pos, 200); player.shots++; }
     return;
   }
@@ -275,7 +276,7 @@ function truckRocket(t, mp, d, byPlayer) {
   const pr = later.fireRocket(mp, d, byPlayer, 70, 170, 5.5); pr.owner = t; pr.grav = 2.2;
   for (let i = 0; i < 5; i++) puff(_v.copy(mp).addScaledVector(d, -1.2 - i * .4), { color: 0xcfc4b2, size: rnd(.8, 1.5), life: rnd(.8, 1.6), grow: 2, op: .5 });
   puff(mp, { color: 0xffa040, size: 1.2, life: .1, add: true });
-  sfx('gun', byPlayer ? 0 : camera.position.distanceTo(mp), 1.1, [560, .3, 1]);
+  sfx('gun', byPlayer ? 0 : camera.position.distanceTo(mp), 1.1, MRL_SND);
   if (byPlayer) { __set_shake(Math.max(shake, .15)); alertNear(t.pos, 200); player.shots++; }
 }
 export function __set_crossHitT(v) { return (crossHitT = v); }

@@ -42,21 +42,22 @@ const SPEED_OF_SOUND = 343;
 // a bullet passing close by: the supersonic crack (a sharp snap) and the whine of the round tearing past
 function crack(d, heavy) {
   if (!AC || AC.state !== 'running') return;
-  const t = AC.currentTime;
-  const s = AC.createBufferSource(); s.buffer = noise; const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2200;
-  const g = AC.createGain(); g.gain.setValueAtTime(heavy ? 1.1 : .8, t); g.gain.exponentialRampToValueAtTime(.001, t + .018);
-  s.connect(hp); hp.connect(g); g.connect(master); toVerb(g, 40); s.start(t, rnd(0, 1.5)); s.stop(t + .03);
-  if (Math.random() < (heavy ? .5 : .25)) playSample('whiz', rnd(.3, .45), rnd(.8, .95));
-  return;
-  const w = AC.createBufferSource(); w.buffer = noise; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 9;
-  bp.frequency.setValueAtTime(rnd(2600, 3400), t); bp.frequency.exponentialRampToValueAtTime(rnd(500, 800), t + .16);
-  const wg = AC.createGain(); wg.gain.setValueAtTime(.001, t); wg.gain.exponentialRampToValueAtTime(.7, t + .03); wg.gain.exponentialRampToValueAtTime(.001, t + .18);
-  const pan = AC.createStereoPanner ? AC.createStereoPanner() : null;
-  w.connect(bp); bp.connect(wg); if (pan) { pan.pan.setValueAtTime(rnd(-1, 1), t); pan.pan.linearRampToValueAtTime(rnd(-1, 1), t + .18); wg.connect(pan); pan.connect(master); } else wg.connect(master);
-  w.start(t, rnd(0, 1.5)); w.stop(t + .2);
+  if (!playSample('crk', heavy ? .95 : rnd(.5, .7), (heavy ? .82 : 1) * rnd(.93, 1.07), 20000)) {
+    const t = AC.currentTime, s = AC.createBufferSource(); s.buffer = noise; const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2200;
+    const g = AC.createGain(); g.gain.setValueAtTime(heavy ? 1.1 : .8, t); g.gain.exponentialRampToValueAtTime(.001, t + .018);
+    s.connect(hp); hp.connect(g); g.connect(master); toVerb(g, 40); s.start(t, rnd(0, 1.5)); s.stop(t + .03);
+  }
+  if (Math.random() < (heavy ? .55 : .35)) playSample('whiz', rnd(.35, .55), rnd(.85, 1.05));
+  if (Math.random() < .14) playSample('ric', rnd(.25, .4), rnd(.9, 1.1), 14000, rnd(.04, .12));
 }
 // recorded gunfire: real shots, a passing-bullet whizz and a distant battle bed (synth is the fallback)
-const SND = { shot: ['voice/shot1.mp3', 'voice/shot2.mp3', 'voice/shot3.mp3', 'voice/shot4.mp3'], whiz: ['voice/whiz1.mp3'], amb: ['voice/battle_amb.mp3'] }, sndBuf = {};
+const SR = (n, k) => Array.from({ length: k }, (_, i) => `sounds/${n}${i + 1}.mp3`);
+const SND = { shot: ['voice/shot1.mp3', 'voice/shot2.mp3', 'voice/shot3.mp3', 'voice/shot4.mp3'], whiz: ['sounds/whz1.mp3', 'sounds/zip1.mp3', 'voice/whiz1.mp3'], amb: ['voice/battle_amb.mp3'],
+  ak: SR('ak', 5), m4: SR('m4', 2), pk: SR('pk', 4), m60: SR('m60', 2), sg: SR('sg', 1), sn: SR('sn', 3), ps: SR('ps', 4), rpg: SR('rpg', 2), atm: SR('atm', 2),
+  exn: SR('exn', 3), exf: SR('exf', 2), crk: SR('crk', 1), ric: SR('ric', 3), jet: SR('jet', 1), heli: ['sounds/heli.mp3'] }, sndBuf = {};
+// which real recording each weapon fires with, and how far to drop its pitch (a 12.7 is the PK's bang, deeper)
+const GUNSND = { ak: ['ak', 1], m4: ['m4', 1], pk: ['pk', 1], pkm: ['m60', 1], sg: ['sg', 1], sn: ['sn', 1], amr: ['sn', .78], pst: ['ps', 1], rpg: ['rpg', 1], law: ['rpg', 1.12], cg: ['rpg', .9],
+  kon: ['atm', 1], sam: ['atm', .9], stg: ['atm', 1.08], dshk: ['pk', .72], zu: ['m60', .62], mrl: ['rpg', .95], npc: ['ak', 1] };
 function loadSnd() {
   if (!AC) return;
   for (const k in SND) for (const u of SND[k]) if (!(u in sndBuf)) { sndBuf[u] = null; fetch(u).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(d => { sndBuf[u] = d; }).catch(() => { delete sndBuf[u]; }); }
@@ -82,6 +83,10 @@ function sfx(type, dist = 0, k = 1, p) {
   const t = AC.currentTime + lag, vol = clamp(k / (1 + dist / 22), 0, 1.5);
   if (vol < .02 && type !== 'boom') return;
   // real recorded shot: pitch follows the weapon (heavier gun = deeper), distance muffles it, the valley throws it back
+  const gs = type === 'gun' && p && GUNSND[p.w];
+  if (gs && playSample(gs[0], vol * p[2] * 1.25, gs[1] * rnd(.96, 1.04), 17000 / (1 + dist / 30), lag, dist)) return;
+  if (type === 'boom' && playSample(dist > 140 ? 'exf' : 'exn', clamp(k * 1.25 / (1 + dist / 70), .06, 1.5), rnd(.9, 1.05), 18000 / (1 + dist / 90), lag, dist)) { bassRumble(t, dist, k); return; }
+  if (type === 'jet' && playSample('jet', clamp(k * 1.4 / (1 + dist / 400), .05, 1.4), rnd(.95, 1.05), 16000, 0, dist)) return;
   if (type === 'gun' && playSample('shot', vol * p[2] * 1.25, clamp(p[0] / 1300, .55, 1.45) * rnd(.94, 1.06), 16000 / (1 + dist / 25), lag, dist)) return;
   const src = AC.createBufferSource(); src.buffer = noise; src.playbackRate.value = rnd(.9, 1.1);
   const f = AC.createBiquadFilter(), g = AC.createGain();
@@ -206,7 +211,10 @@ function allyReply(kind = 'yes') { const a = later.npcs.filter(n => n.team === '
 let rotorNode = null;
 function rotor(on) {
   if (!AC) return;
-  if (on && !rotorNode) {
+  if (on && !rotorNode && sndBuf['sounds/heli.mp3']) {
+    const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = sndBuf['sounds/heli.mp3']; src.loop = true; g.gain.value = 0;
+    src.connect(g); g.connect(master); src.start(); rotorNode = { src, lfo: { stop() {} }, g, base: .25 };
+  } else if (on && !rotorNode) {
     const src = AC.createBufferSource(); src.buffer = noise; src.loop = true;
     const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260;
     const g = AC.createGain(); g.gain.value = 0;
@@ -220,7 +228,7 @@ function rotor(on) {
 
 export function __set_subT(v) { return (subT = v); }
 
-export { AC, master, noise, audioInit, SND, sndBuf, loadSnd, playSample, ambSrc, battleAmb, whiz, sfx, cry, LINES, arVoice, voiceT, subT, pickVoice, CLIPS, clipBuf, voiceSrc, loadClips, zamil, zamilBuf, startZamil, duckZamil, stopZamil, playClip, speak, squadReady, mateSay, allyReply, rotorNode, rotor, crack, setVolume };
+export { AC, master, noise, audioInit, SND, GUNSND, sndBuf, loadSnd, playSample, ambSrc, battleAmb, whiz, sfx, cry, LINES, arVoice, voiceT, subT, pickVoice, CLIPS, clipBuf, voiceSrc, loadClips, zamil, zamilBuf, startZamil, duckZamil, stopZamil, playClip, speak, squadReady, mateSay, allyReply, rotorNode, rotor, crack, setVolume };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   sfx: { get: () => sfx, enumerable: true },

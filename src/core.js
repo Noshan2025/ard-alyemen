@@ -93,6 +93,8 @@ LEVELS.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 let LV = LEVELS[0];
 try { const want = location.hash.slice(1) || localStorage.getItem('yemen_lvl'); const f = LEVELS.find(l => l.id === want && l.on); if (f) LV = f; } catch (e) {}
 const HEAVY = { name: 'رشاش ثقيل', dmg: 75, rpm: 520, spread: .02, range: 400, snd: [600, .2, 1.4] };
+// each weapon's sound carries its key so the audio picks that gun's own recording
+for (const k in WEAPONS) WEAPONS[k].snd.w = k; HEAVY.snd.w = 'dshk';
 
 let loadout = ['ak', 'pkm', 'rpg'];
 // player settings: look sensitivity and graphics level (lite = phones that struggle: 1x pixels, no sun shadows, shorter view of distant figures)
