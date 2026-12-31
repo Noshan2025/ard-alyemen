@@ -68,7 +68,7 @@ const GRIPS = {
   amr: { r: R(.003, -.18, .03, 'y', .35, .55, 1, .022, 1), l: R(-.006, -.09, -.48, 'z', 0, -1.0, -1, .028) },
   pkm: { r: R(.003, -.23, -.08, 'y', .35, .55, 1, .022, 1), l: R(-.01, -.16, -.48, 'z', 0, -1.0, -1, .03) },
   pk: { r: R(.003, -.23, -.08, 'y', .35, .55, 1, .022, 1), l: R(-.008, -.1, -.66, 'z', 0, -1.0, -1, .026) }, // PKM: the support hand forward under the gas tube, clear of the belt box
-  sg: { r: R(.003, -.1, .07, 'y', .35, .55, 1, .02, 1), l: R(-.004, -.08, -.42, 'z', 0, -1.0, -1, .03) },
+  sg: { r: R(.003, -.1, .07, 'y', .35, .55, 1, .02, 1), l: R(-.004, -.05, -.42, 'z', 0, -1.0, -1, .03) }, // left hand round the pump
   law: { r: R(.003, -.15, -.2, 'z', 0, 1.0, 1, .055), l: R(-.003, -.15, -.6, 'z', 0, -1.0, -1, .055) },
 };
 // one arm: the fist at its grip, the glove's cuff, the sleeved forearm to an elbow off-screen and the upper arm
@@ -181,6 +181,12 @@ function addArms(gun, kind) {
   return { right, left };
 }
 // reload: the support hand drops to the magazine and comes back (k: 0 … 1 … 0 through the reload)
+// the support hand rides the shotgun's pump back by dz and home again
+function pumpArm(gun, dz) {
+  const r = gun && gun.userData.real;
+  if (r) { const p = r.s.l.p; poseArm(r.R, -1, { ...r.s.l, p: [p[0], p[1], p[2] + dz] }); return; }
+  const l = gun && gun.userData.leftArm; if (l) l.position.z = dz;
+}
 function reloadArms(gun, k) {
   const r = gun && gun.userData.real;
   if (r) { if (k !== r.k) { r.k = k; poseArm(r.R, -1, r.s.l, k); } return; }
@@ -213,5 +219,5 @@ function wheelHands(cab, steer, shoulderL, shoulderR) {
   };
 }
 
-export { addArms, reloadArms, wheelHands, GRIPS, realReady };
+export { addArms, reloadArms, wheelHands, GRIPS, realReady , pumpArm };
 function realReady() { return !!REAL; }

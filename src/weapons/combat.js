@@ -166,7 +166,7 @@ function playerFire() {
     }
     if (anyHit) { player.hits++; crossHitT = .12; sfx('hit'); }
   }
-  vmFlash.visible = true; vmFlash.material.rotation = rnd(0, 6); vmFlash.scale.setScalar(def.kind === 'pst' ? rnd(.3, .4) : def.rocket ? rnd(.9, 1.1) : rnd(.5, .72)); flashT = .06;
+  if (def.kind === 'sg') later.racked(); vmFlash.visible = true; vmFlash.material.rotation = rnd(0, 6); vmFlash.scale.setScalar(def.kind === 'pst' ? rnd(.3, .4) : def.rocket ? rnd(.9, 1.1) : rnd(.5, .72)); flashT = .06;
   flash.position.copy(camera.position); flash.intensity = 6; flash.distance = 10;
   // kick by weapon: [view-model recoil, muzzle climb, camera shake]; steadier crouched and prone
   const K = KICK[def.kind] || (def.rocket ? [.12, .012, .3] : KICK.ak), st = [1, .8, .55][player.stance || 0];

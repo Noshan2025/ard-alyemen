@@ -7,7 +7,7 @@ import { _v } from './rays.js';
 import { sfx, speak } from '../audio.js';
 import { mat } from '../characters.js';
 import { akModel, amrModel, lawModel, m4Model, m60Model, pkModel, rpgModel, svdModel } from '../vehicles/enemy.js';
-import { addArms, reloadArms } from './arms.js';
+import { addArms, pumpArm, reloadArms } from './arms.js';
 // ================= PLAYER =================
 const player = {
   pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, hp: 100, alive: true, onGround: true,
@@ -65,6 +65,12 @@ function updatePickups(dt) {
 const grenGeo = new THREE.SphereGeometry(.09, 10, 8);
 // hand grenade: "RGD-5" by Навіжена Лярва (sketchfab.com/khalibiorn), CC BY 4.0; textures downsized
 let rgdModel = null;
+// the pump-action shotgun built in Blender (tools/sg_blender.py), already in view-model space; its forend 'sg_pump' slides
+let sgModel = null;
+import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/sg.glb', gl => {
+  const S = (c, r, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  const MATS = { steel: S(0x1b1c1e, .42, .65), wood: S(0x4a2614, .55), rubber: S(0x121212, .9), brass: S(0xa8842f, .35, .8) };
+  gl.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material = MATS[o.material.name] || MATS.steel; } }); sgModel = gl.scene; }));
 import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/rgd.glb', gl => {
   const r = gl.scene; r.traverse(o => { if (o.isMesh) o.castShadow = true; });
   const m = new THREE.Group(); m.add(r); m.updateMatrixWorld(true);
@@ -240,12 +246,21 @@ function buildViewModel(kind, model) {
   // arms
   mergeByMaterial(g); for (const c of g.children) mergeByMaterial(c);
   g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.depthTest = true; } });
+  if (kind === 'sg' && sgModel) { for (const c of [...g.children]) g.remove(c); const m = sgModel.clone(true); g.add(m); mz = -.87;
+    const pump = m.getObjectByName('sg_pump'); if (pump) { g.userData.pump = pump; g.userData.pumpZ = pump.position.z; } }
   addArms(g, kind === 'pkm' && model === 'pk' ? 'pk' : kind);
   vmMuzzle.position.set(0, .02, mz); g.add(vmMuzzle); vmMuzzle.add(vmFlash); vmFlash.scale.setScalar(.28); vmFlash.visible = false;
   vm.add(g); vmGun = g;
 }
 
 function armsReload(k) { reloadArms(vmGun, k); }
+// rack the pump after each shotgun shot: back 7 cm and home again, the left hand riding on it
+function racked() { if (vmGun && vmGun.userData.pump) vmGun.userData.pumpT = .5; }
+function tickPump(dt) {
+  const u = vmGun && vmGun.userData; if (!u || !u.pump || !(u.pumpT > 0)) return;
+  u.pumpT -= dt; const t = 1 - Math.max(0, u.pumpT) / .5, k = t < .25 ? 0 : Math.sin((t - .25) / .75 * PI) * .07;
+  u.pump.position.z = u.pumpZ + k; pumpArm(vmGun, k);
+}
 function curW() { return player.weapons[player.w]; }
 function setWeapon(i) {
   if (player.vehicle) { later.say('انزل من السيارة لتبديل السلاح'); return; }
@@ -258,10 +273,11 @@ function setWeapon(i) {
 }
 
 
-export { armsReload, player, crossTex, crateTex, pickMats, pickups, addPickup, updatePickups, grenGeo, rgdModel, throwGrenade, useMed, gunTex, gunMat, gProf, gCyl, gBox, curvedMag, buildAK, buildM4, vm, vmGun, vmMuzzle, vmFlash, fitGunModel, buildViewModel, curW, setWeapon };
+export { armsReload, racked, tickPump, player, crossTex, crateTex, pickMats, pickups, addPickup, updatePickups, grenGeo, rgdModel, throwGrenade, useMed, gunTex, gunMat, gProf, gCyl, gBox, curvedMag, buildAK, buildM4, vm, vmGun, vmMuzzle, vmFlash, fitGunModel, buildViewModel, curW, setWeapon };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   buildViewModel: { get: () => buildViewModel, enumerable: true },
   curW: { get: () => curW, enumerable: true },
+  racked: { get: () => racked, enumerable: true },
   player: { get: () => player, enumerable: true },
 });

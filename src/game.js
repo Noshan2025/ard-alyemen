@@ -18,7 +18,7 @@ import { HOUSE } from './levels/blend.js';
 import { blowDrone, boss, callDrone, callMissile, drones, hiluxReady, iskReady, launchMissile, launchers, missiles, shasReady, spawnBoss, spawnDrone, spawnLaunchers, suvReady, updateDrones, updateLaunchers, updateMissiles } from './vehicles/enemy.js';
 import { updateWavers } from './levels/regions.js';
 import { carsReady, updateContact } from './vehicles/realcars.js';
-import { armsReload, curW, pickups, player, setWeapon, throwGrenade, updatePickups, useMed, vm, vmFlash, vmMuzzle } from './weapons/player.js';
+import { armsReload, curW, pickups, player, setWeapon, throwGrenade, tickPump, updatePickups, useMed, vm, vmFlash, vmMuzzle } from './weapons/player.js';
 const _ai = new THREE.Matrix4(), _ap = new THREE.Vector3(), _ad = new THREE.Vector3(), _at = new THREE.Vector3(), _aq = new THREE.Quaternion(), _aq0 = new THREE.Quaternion(), _ae = new THREE.Euler();
 import { checkpoint, spawnLevel, startTime, __set_checkpoint } from './levels/spawn.js';
 import { breath, camDir, flashT, hurtPlayer, playerDies, playerFire, recoil, startFlee, startReload, updateCompass, __set_recoil, __set_flashT } from './weapons/combat.js';
@@ -150,6 +150,7 @@ function updatePlayer(dt) {
   const sway = Math.sin(performance.now() / 160) * Math.hypot(player.vel.x, player.vel.z) * .0025;
   const pst = def.kind === 'pst'; // pistol: held out on straight arms, front post lined up in the rear notch
   vm.position.set(lerp(pst ? .12 : .085, 0, player.adsK) + sway, lerp(pst ? -.17 : -.09, pst ? -.047 : def.kind === 'sn' ? -.085 : -.095, player.adsK) - rl * .15 + Math.abs(sway) * .5, lerp(pst ? -.5 : -.34, pst ? -.42 : -.36, player.adsK) + recoil * .8);
+  tickPump(dt);
   const hip = pst ? 0 : 1 - player.adsK; // at the hip a long gun is canted in towards the middle of the view, as one holds it
   vm.rotation.set(-hip * .07, hip * .28, -hip * .16);
   if (hip > 0 && vmMuzzle.parent) { // the cant is only the hold: swing the gun so its bore meets the crosshair at fighting range
