@@ -153,6 +153,14 @@ function makeTruck(color) {
     box(.05, .02, .12, gmt, -.08, -.08, -.06, gun);
     for (let k = 0; k < 7; k++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .1, 6), brass); c.rotation.x = PI / 2; c.position.set(-.115 + k * .009, .02 + k * .008, -.02); gun.add(c); }
     mz = 1.28;
+  } else if (zuModel) {
+    // ZU-23-2 built in Blender to the real gun's proportions: the base bolted to the bed, the traversing carriage with two seats,
+    // hand wheels and balancing springs, and the elevating cradle with the two 2A14 guns, their side magazines and the ZAP-23 sight
+    const part = n => zuModel.getObjectByName(n).clone(true);
+    const b = new THREE.Group(); b.position.set(0, 2.05, -1.3); b.add(part('base')); g.add(b); // wrapped: the part keeps its own (dequantising) transform
+    turret = new THREE.Group(); turret.position.set(0, 2.05, -1.3); g.add(turret); turret.add(part('turret'));
+    gun = new THREE.Group(); turret.add(gun); gun.add(part('gun'));
+    mz = 2.9;
   } else {
     // twin 23 mm anti-aircraft gun: wide carriage, seat, two long barrels with flash hiders
     box(1.1, .6, .9, olive, 0, 1.42, -1.3, g);
@@ -169,10 +177,18 @@ function makeTruck(color) {
     mz = 2.8;
   }
   mergeByMaterial(gun, [], true); mergeByMaterial(turret, [gun], true); mergeByMaterial(g, [turret, ...(hi ? [] : wheels), hi, low].filter(Boolean), true);
-  const muzzle = new THREE.Object3D(); muzzle.position.set(0, .02, mz); gun.add(muzzle);
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0, kind === 'zu' && zuModel ? .2 : .02, mz); gun.add(muzzle);
   scene.add(g);
   return { g, turret, gun, muzzle, wheels, kind, hi, low, body: hi ? (useHilux ? 'hilux' : 'shas') : 'drawn' };
 }
+// ZU-23-2 model, made for this game in Blender (three parts: base, turret, gun); where it can't load, the trucks keep the drawn gun
+let zuModel = null;
+const ZU_MATS = (() => { const S = (c, r, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  return { olive: S(0x4d5336, .75, .15), steel: S(0x1d1e1f, .45, .6), dark: S(0x0b0b0b, .9), seat: S(0x1e1d1a, .85), glass: S(0x1d2a30, .08, .9) }; })();
+const zuReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/zu23.glb', g => {
+  g.scene.traverse(o => { if (o.isMesh) { o.material = ZU_MATS[o.material.name] || ZU_MATS.olive; o.castShadow = true; } });
+  zuModel = g.scene; ok(true);
+}, undefined, () => ok(false)))).catch(() => false);
 const SHAS = [0xd8cbb0, 0xe6e0d2, 0xcdbd9b, 0xbfae8c];
 function spawnTruck(x, z, yaw, team, color) {
   color = SHAS[(Math.random() * SHAS.length) | 0];
@@ -260,7 +276,7 @@ function gunnerEye(t, out) { // behind the gun, looking through the shield's win
 }
 
 
-export { trucks, makeTruck, SHAS, spawnTruck, _n, _q, _m, placeTruck, hurtTruck, truckMount, gunnerEye, makeCab, driverEye, DRIVER_EYE, CAB_FIT };
+export { trucks, makeTruck, SHAS, spawnTruck, _n, _q, _m, placeTruck, hurtTruck, truckMount, gunnerEye, makeCab, driverEye, DRIVER_EYE, CAB_FIT, zuReady };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   hurtTruck: { get: () => hurtTruck, enumerable: true },
