@@ -223,7 +223,30 @@ const DRIVER_EYE = new THREE.Vector3(.42, 1.72, -.08);
 function driverEye(t, out) { t.g.updateWorldMatrix(true, false); return out.copy(t.eye || DRIVER_EYE).applyMatrix4(t.g.matrixWorld); }
 // cab placement per body: the old Hilux is open-topped (roll bar), lower and shorter in the cab than the Land Cruiser
 const CAB_FIT = { hilux: { dy: -.2, dz: -.55, ey: 1.72, roof: false }, shas: { dy: 0, dz: 0, ey: 1.72, roof: true } };
+// the cab built in Blender (tools/cab_blender.py): padded dash, binnacle with four dials, centre stack, column and stalks,
+// windscreen frame and mirror, door cards, levers and seats, and the four-spoke wheel; the drawn cab stays as the fallback
+let cabModel = null;
+const CAB_MATS = (() => { const S = (c, r, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  // a little of their own light: the cab's inside lies in the truck's shadow, and pure black panels read as holes
+  const E = (c, r, e) => new THREE.MeshStandardMaterial({ color: c, roughness: r, emissive: e });
+  return { dash: E(0x2a2724, .8, 0x14120f), plast: E(0x3a3530, .7, 0x1a1714), fab: new THREE.MeshStandardMaterial({ color: 0x9a8f7c, emissive: 0x2a2620, roughness: .95 }), chrome: S(0x9a9a95, .3, .9),
+    face: new THREE.MeshBasicMaterial({ color: 0xd9d2c0 }), dark: S(0x0c0c0c, .9), vinyl: E(0x5a4d3e, .6, 0x221c15) }; })();
+const cabReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/cab.glb', g => {
+  g.scene.traverse(o => { if (o.isMesh) { o.material = CAB_MATS[o.material.name] || CAB_MATS.plast; o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; } });
+  cabModel = g.scene; ok(true);
+}, undefined, () => ok(false)))).catch(() => false);
 function makeCab(fit = CAB_FIT.shas) {
+  if (cabModel) {
+    const c = new THREE.Group(), part = n => { const w = new THREE.Group(); w.add(cabModel.getObjectByName(n).clone(true)); return w; };
+    c.add(part('cab')); if (fit.roof) c.add(part('roof'));
+    const pivot = new THREE.Group(); pivot.position.set(.42, 1.465, .6); pivot.rotation.x = .45; c.add(pivot);
+    const steer = new THREE.Group(); pivot.add(steer); steer.add(part('wheel'));
+    const needle = new THREE.Mesh(new THREE.BoxGeometry(.004, .042, .002), new THREE.MeshBasicMaterial({ color: 0xc0301c }));
+    const np = new THREE.Group(); np.position.set(.335, 1.605, .757); np.rotation.y = PI; c.add(np); needle.position.y = .02; np.add(needle);
+    c.position.set(0, fit.dy, fit.dz);
+    const arms = wheelHands(c, steer, new THREE.Vector3(.16, 1.55, -.22), new THREE.Vector3(.68, 1.55, -.22)); arms();
+    return { g: c, steer, needle: np, arms };
+  }
   const c = new THREE.Group(), plast = mat(0x2e2a25), fab = new THREE.MeshStandardMaterial({ color: 0x9a8f7c, emissive: 0x2a2620, roughness: .95 }), dash = mat(0x1d1b18), chromeM = mat(0x9a9a95), face = new THREE.MeshBasicMaterial({ color: 0xd9d2c0 });
   box(1.72, .2, .42, dash, 0, 1.47, 1.0, c);                                                   // dashboard body
   box(1.72, .05, .5, plast, 0, 1.6, 1.02, c).rotation.x = -.18;                                 // dash top, raked to the glass
@@ -298,7 +321,7 @@ function gunnerEye(t, out) { // behind the gun, looking through the shield's win
 }
 
 
-export { trucks, makeTruck, SHAS, spawnTruck, _n, _q, _m, placeTruck, hurtTruck, truckMount, gunnerEye, makeCab, driverEye, DRIVER_EYE, CAB_FIT, zuReady, techReady };
+export { trucks, makeTruck, SHAS, spawnTruck, _n, _q, _m, placeTruck, hurtTruck, truckMount, gunnerEye, makeCab, driverEye, DRIVER_EYE, CAB_FIT, zuReady, techReady, cabReady };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   hurtTruck: { get: () => hurtTruck, enumerable: true },

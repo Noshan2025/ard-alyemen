@@ -50,7 +50,7 @@ function cabView(t, on) {
 }
 function showSeat(t) {
   const drv = player.seat === 'drive'; cabView(t, drv);
-  $('wn').textContent = drv ? 'السائق' : gunName(t); $('heat').classList.toggle('hide', drv); $('spd').classList.toggle('hide', !drv);
+  $('wn').textContent = drv ? 'السائق' : gunName(t); $('ch').classList.toggle('hide', drv); // no crosshair over the dashboard $('heat').classList.toggle('hide', drv); $('spd').classList.toggle('hide', !drv);
 }
 function switchSeat() {
   const t = player.vehicle; if (!t || t.wrecked) return;
@@ -60,7 +60,7 @@ function switchSeat() {
 }
 function exitVehicle() {
   const t = player.vehicle; if (!t) return;
-  player.vehicle = null; vm.visible = true; player.seat = null; $('spd').classList.add('hide');
+  player.vehicle = null; vm.visible = true; player.seat = null; $('spd').classList.add('hide'); $('ch').classList.remove('hide');
   if (t.cab) t.cab.g.visible = false; cabView(t, false);
   const sx = Math.cos(t.yaw) * 2.6, sz = -Math.sin(t.yaw) * 2.6;
   player.pos.set(t.pos.x + sx, hAt(t.pos.x + sx, t.pos.z + sz), t.pos.z + sz);
