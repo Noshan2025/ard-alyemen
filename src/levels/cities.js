@@ -119,6 +119,19 @@ function buildHouse(x, z, w, d, floors, st) {
   if (Math.abs(dx) > Math.abs(dz)) { dm.position.set(x + Math.sign(dx) * (w / 2 + .02), y0 + 2, z); dm.rotation.y = Math.sign(dx) * PI / 2; }
   else { dm.position.set(x, y0 + 2, z + Math.sign(dz) * (d / 2 + .02)); dm.rotation.y = dz > 0 ? 0 : PI; }
   scene.add(dm);
+  // split air-conditioner outdoor units hung on the side walls of the upper storeys, as on most town houses in Yemen
+  if (ups > 0 && Math.min(w, d) > 3.5 && !S.noAC) {
+    const doorX = Math.abs(dx) > Math.abs(dz), sides = doorX ? [[0, 1], [0, -1], [-Math.sign(dx), 0]] : [[1, 0], [-1, 0], [0, -Math.sign(dz)]];
+    const n = Math.random() < .55 ? 1 + (Math.random() < .35 ? 1 : 0) : 0;
+    for (let k = 0; k < n; k++) {
+      const [sx, sz] = sides[(Math.random() * sides.length) | 0], fl = (Math.random() * Math.min(ups, lower || ups)) | 0;
+      const ay = y0 + gh + fl * fh + rnd(.9, 1.5), along = rnd(-.3, .3) * (sx ? d : w);
+      const ax = sx ? x + sx * (w / 2 + .17) : x + along, az = sz ? z + sz * (d / 2 + .17) : z + along, ry = sx ? PI / 2 : 0;
+      const u = new THREE.Mesh(AC_GEO, AC_M); u.position.set(ax, ay, az); u.rotation.y = ry; u.castShadow = true; scene.add(u);
+      const f = new THREE.Mesh(AC_FAN, AC_DARK); f.position.set(ax + sx * .155, ay, az + sz * .155); f.rotation.y = sx ? sx * PI / 2 : (sz > 0 ? 0 : PI); scene.add(f);
+      const br = new THREE.Mesh(AC_BR, AC_DARK); br.position.set(ax, ay - .3, az); br.rotation.y = ry; scene.add(br);
+    }
+  }
   for (let i = c0; i < scene.children.length; i++) scene.children[i].userData.hid = houses.length;
   const h = { x, z, w, d, top, top0: top, y0, spot: [x - (maf ? tw / 4 : 0), z - (maf ? td / 4 : 0)], solid: addSolid(x, z, w / 2, d / 2, y0, top), cr: [k0, crenels.length], parts: [], col: S.col };
   houses.push(h);
@@ -126,6 +139,8 @@ function buildHouse(x, z, w, d, floors, st) {
 }
 let crenIM = null;
 const _cq = new THREE.Quaternion(), _cs = new THREE.Vector3(), _cp = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _cm = new THREE.Matrix4(), _ce = new THREE.Euler();
+const AC_GEO = new THREE.BoxGeometry(.82, .56, .3), AC_FAN = new THREE.CircleGeometry(.19, 14), AC_BR = new THREE.BoxGeometry(.9, .04, .34);
+const AC_M = new THREE.MeshStandardMaterial({ color: 0xdedcd4, roughness: .55 }), AC_DARK = new THREE.MeshStandardMaterial({ color: 0x2c2d2e, roughness: .7, metalness: .3 });
 function crenMatrix(i, hide) {
   const [x, y, z, rot, corner] = crenels[i], hgt = corner ? .9 : .5;
   _cq.setFromAxisAngle(_up, rot ? PI / 2 : 0);

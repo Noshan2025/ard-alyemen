@@ -267,14 +267,26 @@ function makeRifleman(outfit, kind = 'ally') {
   if (false && kind !== 'merc') dressYemeni(g, bones, kind);
   // rifle held across the chest
   const gun = new THREE.Group(); gun.position.set(-.07, 1.27, .36); g.add(gun); rig.gun = gun; rig.gunY = 1.27; rig.gunZ = .36;
+  // an AK-47 at its real proportions (0.88 m): wooden stock, stamped receiver with the rounded dust cover, curved
+  // magazine ahead of the pistol grip, wooden handguards over the gas tube, front-sight tower and slant brake
   const gm = mat(0x1d1b19), wood = mat(0x6b3a1e);
-  box(.06, .1, .45, gm, 0, 0, 0, gun); box(.025, .025, .38, gm, 0, .02, .4, gun); box(.06, .06, .2, wood, 0, -.01, .2, gun);
-  box(.05, .16, .07, gm, 0, -.11, .07, gun).rotation.x = -.35; box(.05, .1, .05, wood, 0, -.08, -.12, gun).rotation.x = .3;
-  box(.05, .09, .3, wood, 0, -.02, -.36, gun);
+  const cy = (r, len, m, y, z, rr = r) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(rr, r, len, 8), m); c.rotation.x = PI / 2; c.position.set(0, y, z); gun.add(c); return c; };
+  box(.046, .072, .3, gm, 0, 0, .15, gun); cy(.024, .28, gm, .03, .15);                    // receiver and dust cover
+  box(.04, .03, .05, gm, 0, .045, .29, gun); box(.012, .012, .012, gm, 0, .062, .30, gun); // rear sight block and leaf
+  box(.016, .01, .05, gm, .03, .02, .2, gun);                                              // charging handle
+  box(.034, .09, .042, wood, 0, -.075, .06, gun).rotation.x = .28;                          // pistol grip
+  box(.008, .008, .07, gm, 0, -.05, .1, gun); box(.008, .025, .008, gm, 0, -.04, .135, gun); // trigger guard
+  for (const [y, z, a, h] of [[-.07, .17, .12, .08], [-.135, .19, .32, .07], [-.19, .225, .55, .06]]) box(.03, h, .062, gm, 0, y, z, gun).rotation.x = a; // curved magazine
+  box(.052, .052, .2, wood, 0, -.01, .4, gun); box(.04, .03, .16, wood, 0, .045, .38, gun);  // lower and upper handguards
+  cy(.011, .14, gm, .045, .53); box(.026, .05, .03, gm, 0, .025, .6, gun);                 // gas tube, gas block
+  cy(.01, .2, gm, .005, .55); box(.022, .06, .02, gm, 0, .035, .64, gun); box(.006, .03, .006, gm, 0, .075, .64, gun); // barrel, front sight
+  cy(.015, .045, gm, .005, .67, .013);                                                     // slant muzzle brake
+  const st = box(.04, .085, .26, wood, 0, -.035, -.12, gun); st.rotation.x = .14;           // stock, dropping to the butt
+  box(.044, .11, .014, gm, 0, -.055, -.25, gun).rotation.x = .14;                           // butt plate
   mergeByMaterial(gun, [], true);
   // seat the rifle in the hands as posed: the pistol grip in the right palm, the barrel laid along the line to the left
   // palm, so the support hand holds the handguard whatever the model's arm lengths
-  const muzzle = new THREE.Object3D(); muzzle.position.set(0, .02, .6); gun.add(muzzle);
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0, .005, .7); gun.add(muzzle);
   g.updateMatrixWorld(true);
   const bn = (...ns) => ns.map(k => bones[k]).find(Boolean), palm = (h, f) => { const p = h.getWorldPosition(new THREE.Vector3()); return f ? p.lerp(f.getWorldPosition(new THREE.Vector3()), .55) : p; };
   const hR = bn('R_Hand', 'mixamorigRightHand'), hL = bn('L_Hand', 'mixamorigLeftHand');
@@ -284,7 +296,7 @@ function makeRifleman(outfit, kind = 'ally') {
     const z = pL.clone().sub(pR); if (z.z < .05) z.z = .05; z.normalize().lerp(new THREE.Vector3(0, 0, 1), .25).normalize();
     const x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x);
     gun.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
-    gun.position.copy(pR).sub(new THREE.Vector3(0, -.075, .06).applyQuaternion(gun.quaternion));
+    gun.position.copy(pR).sub(new THREE.Vector3(0, -.045, .06).applyQuaternion(gun.quaternion));
     rig.gunY = gun.position.y; rig.gunZ = gun.position.z;
   }
   // let the renderer skip people outside the view (a padded sphere, so a raised arm never pops)

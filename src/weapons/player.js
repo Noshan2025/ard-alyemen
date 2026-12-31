@@ -240,7 +240,7 @@ function buildViewModel(kind, model) {
   // arms
   mergeByMaterial(g); for (const c of g.children) mergeByMaterial(c);
   g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.depthTest = true; } });
-  addArms(g, kind);
+  addArms(g, kind === 'pkm' && model === 'pk' ? 'pk' : kind);
   vmMuzzle.position.set(0, .02, mz); g.add(vmMuzzle); vmMuzzle.add(vmFlash); vmFlash.scale.setScalar(.28); vmFlash.visible = false;
   vm.add(g); vmGun = g;
 }
