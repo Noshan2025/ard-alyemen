@@ -373,7 +373,7 @@ function spawnStreet() {
   if (!street.on) return;
   const sp = street.spots.slice().sort(() => Math.random() - .5);
   for (let i = 0; i < Math.min(6, sp.length); i++) spawnNpc('enemy', i % 2 ? 'merc' : 'smug', sp[i][0], sp[i][1]);
-  street.cars.filter(c => c.t && (c.type === 'van' || c.type === 'pickup' || c.type === 'suv')).slice(0, 3).forEach(c => { const n = spawnNpc('enemy', 'smug', c.t.pos.x, c.t.pos.z, { y: c.t.pos.y + c.t.top }); n.onCar = c.t; });
+  street.cars.filter(c => c.t).sort((a, b) => (b.type === 'van' || b.type === 'pickup' || b.type === 'suv') - (a.type === 'van' || a.type === 'pickup' || a.type === 'suv') || Math.random() - .5).slice(0, 4).forEach(c => { const n = spawnNpc('enemy', 'smug', c.t.pos.x, c.t.pos.z, { y: c.t.pos.y + c.t.top }); n.onCar = c.t; });
   street.shops.filter(h => !h.dead).sort(() => Math.random() - .5).slice(0, 3).forEach(h => spawnNpc('enemy', 'merc', h.spot[0], h.spot[1], { y: h.top }));
   // a technical patrolling the market street; it chases you when it sees you
   for (let i = 0; i < (LV.chase ?? 1); i++) {

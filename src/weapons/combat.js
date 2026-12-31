@@ -10,6 +10,7 @@ import { npcs } from '../characters.js';
 import { _q, hurtTruck } from '../vehicles/trucks.js';
 import { blowDrone, shootDrones } from '../vehicles/enemy.js';
 import { addPickup, curW, player, vmFlash, vmMuzzle } from './player.js';
+const _ft = new THREE.Vector3();
 // ================= COMBAT =================
 function hurtNpc(n, dmg, byPlayer, head, from) {
   if (!n.alive || n.downed) return;
@@ -157,7 +158,9 @@ function playerFire() {
       if (shootDrones(o, d, Math.min(h.t, def.range), true)) { anyHit = true; continue; }
       if (later.shootAir(o, d, Math.min(h.t, def.range), def.dmg)) { anyHit = true; continue; }
       if (h.kind === 'npc') { hurtNpc(h.obj, def.dmg * (h.head ? 2.6 : 1) * (h.obj.kind === 'merc' && !h.head ? .9 : 1), true, h.head, player.pos); blood(hp); anyHit = true; }
-      else if (h.kind === 'truck') { hurtTruck(h.obj, def.truck || def.dmg * (def.kind === 'pkm' ? .45 : .3), true); puff(hp, { color: 0xffe0a0, size: .3, life: .08, add: true }); }
+      else if (h.kind === 'truck') { // the fuel tank, low under the rear of the body, catches fire far sooner than the sheet metal around it
+        const lp = h.obj.g.worldToLocal(_ft.copy(hp)), tank = lp.z < -.5 && lp.z > -2.2 && lp.y < 1.05 && lp.y > .2, k = tank ? 3.5 : 1;
+        hurtTruck(h.obj, (def.truck || def.dmg * (def.kind === 'pkm' ? .45 : .3)) * k, true); puff(hp, { color: tank ? 0xff9a3a : 0xffe0a0, size: tank ? .5 : .3, life: tank ? .2 : .08, add: true }); }
       else if (h.kind === 'tree') { heatTree(h.obj, def.dmg); puff(hp, { color: 0x5c6a32, size: .4, life: .4, grow: 1.5, op: .9, vel: new THREE.Vector3(0, -1, 0) }); }
       else if (h.kind !== 'none') dust(hp, def.zoom > 3);
     }
