@@ -250,6 +250,8 @@ function makeRifleman(outfit, kind = 'ally') {
     // a walking or running gait: each thigh swings on its half of the cycle (negative = forward), the knee folds as the leg
     // comes through and stays a little soft on the ground, the hips sink with the stride and rise over the standing leg,
     // and a runner leans into it
+    // a still pose (a hostage sitting on the ground): thighs (negative = forward), knees bent, the body lowered by dy
+    pose(th, knee, dy) { for (let i = 0; i < 2; i++) { if (L[i]) L[i].b.quaternion.copy(L[i].rest).multiply(tq.setFromAxisAngle(L[i].axis, th)); if (K[i]) K[i].b.quaternion.copy(K[i].rest).multiply(tq.setFromAxisAngle(K[i].axis, knee)); } m.position.y = restY - dy; },
     gait(p, amp, run) {
       for (let i = 0; i < 2; i++) {
         const q = p + i * PI, th = -amp * Math.sin(q), sw = Math.max(0, Math.cos(q));

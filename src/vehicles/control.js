@@ -108,6 +108,7 @@ function updateTruck(t, dt) {
     if (player.seat !== 'drive' && later.input.fire && t.fireCd <= 0 && t.heat < 1) { heavyFire(t, true); t.fireCd = 60 / (t.kind === 'zu' ? 330 : t.kind === 'rkt' ? 110 : HEAVY.rpm); t.heat += .028; if (t.heat >= 1) { t.heat = 1.6; later.say('الرشاش حامي! انتظر'); } }
   } else if (t.boss && !t.wrecked) bossDrive(t, dt);
   else if (t.convoy && !t.wrecked && t.gunner && t.gunner.alive) later.convoyDrive(t, dt);
+  else if (t.escort && !t.wrecked) later.escortDrive(t, dt);
   else if (t.drive && t.team === 'enemy' && t.gunner && t.gunner.alive) aiDrive(t, dt);
   else if (t.team === 'enemy' && !t.civ && !t.launcher && !t.wrecked && t.gunner && t.gunner.alive && joinChase(t)) aiDrive(t, dt);
   else if (Math.abs(t.speed) > .05) { t.speed *= 1 - dt * 1.6; moveVehicle(t, dt); }

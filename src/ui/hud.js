@@ -55,6 +55,8 @@ function drawMinimap() {
     mmc.beginPath(); mmc.arc(W(n.pos.x), W(n.pos.z), 2.4, 0, 7); mmc.fill();
   }
   if (markerT > 0) { mmc.strokeStyle = '#ff3b2f'; mmc.lineWidth = 2; const x = W(markerP.x), y = W(markerP.z); mmc.beginPath(); mmc.moveTo(x - 4, y - 4); mmc.lineTo(x + 4, y + 4); mmc.moveTo(x + 4, y - 4); mmc.lineTo(x - 4, y + 4); mmc.stroke(); }
+  const om = later.objMark; // the mission's objective: a yellow diamond
+  if (om) { const x = W(om.x), y = W(om.z); mmc.fillStyle = '#ffd23f'; mmc.strokeStyle = '#000'; mmc.lineWidth = 1; mmc.beginPath(); mmc.moveTo(x, y - 6); mmc.lineTo(x + 5, y); mmc.lineTo(x, y + 6); mmc.lineTo(x - 5, y); mmc.closePath(); mmc.fill(); mmc.stroke(); }
   const px = W(player.pos.x), pz = W(player.pos.z);
   mmc.save(); mmc.translate(px, pz); mmc.rotate(-player.yaw + PI);
   mmc.fillStyle = '#fff'; mmc.beginPath(); mmc.moveTo(0, 6); mmc.lineTo(4, -4); mmc.lineTo(-4, -4); mmc.fill(); mmc.restore();

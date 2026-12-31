@@ -193,6 +193,7 @@ function explode(p, radius, dmg, byPlayer, bld) {
   for (const dr of [...later.drones]) if (!dr.dead && dr.pos.distanceTo(p) < radius + 1 && dr.pos.distanceTo(p) > .3) later.downDrone(dr, byPlayer);
   const d = later.player.pos.distanceTo(p);
   if (d < radius && later.player.alive) later.hurtPlayer(dmg * .55 * (1 - d / radius));
+  later.onBoom?.(p, radius, byPlayer); // mission objects (hostages, the ammo depot) feel the blast too
 }
 
 export function __set_shake(v) { return (shake = v); }
