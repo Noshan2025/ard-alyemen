@@ -1,6 +1,7 @@
 // src/ui/input.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { $, TX, TY, VW, canvas, isTouch, later, SET } from '../core.js';
+import { $, TX, TY, VW, canvas, isTouch, later, SET, scene } from '../core.js';
+import { hAt, solids } from '../levels/terrain.js';
 import { allyReply, audioInit, speak, squadReady } from '../audio.js';
 import { blowDrone, callDrone, callMissile, launchers } from '../vehicles/enemy.js';
 import { curW, player, setWeapon, throwGrenade, useMed } from '../weapons/player.js';
@@ -68,7 +69,7 @@ tbtn('aM', () => callMissile());
 tbtn('aT', () => later.callTactical());
 tbtn('aD', () => callDrone());
 tbtn('bQ', () => squadMenu());
-for (let i = 0; i < 3; i++) tbtn('sq' + i, () => setOrder(i));
+for (let i = 0; i < 4; i++) tbtn('sq' + i, () => setOrder(i));
 tbtn('bP', () => later.pauseGame());
 tbtn('bG', () => throwGrenade());
 tbtn('bM', () => useMed());
@@ -83,16 +84,28 @@ function cycleWeapon() { setWeapon((player.w + 1) % player.weapons.length); }
 function togglePistol() { const pi = player.weapons.findIndex(w => w.def.side); if (pi < 0) return; setWeapon(player.w === pi ? (player.lastW ?? 0) : pi); }
 function toggleVehicle() { if (player.vehicle) exitVehicle(); else { const t = nearestTruck(); if (t) enterVehicle(t); } }
 // three quick squad orders: Q (or the squad button) opens them, 1 / 2 / 3 or a tap picks one
-const ORDERS = ['لحاق بي', 'غطِّني', 'هجوم'], ORD_BTN = ['الفرقة<br>لحاق', 'الفرقة<br>تغطية', 'الفرقة<br>هجوم'];
+const ORDERS = ['لحاق بي', 'غطِّني', 'هجوم', 'تقدّموا هناك'], ORD_BTN = ['الفرقة<br>لحاق', 'الفرقة<br>تغطية', 'الفرقة<br>هجوم', 'الفرقة<br>هناك'];
+// 'go there': the spot you are looking at, up to 90 m off, stopping short of a wall; a flare-orange ring marks it for a while
+const sqMark = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.5, 28), new THREE.MeshBasicMaterial({ color: 0xff8a1e, transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide }));
+sqMark.rotation.x = -Math.PI / 2; sqMark.visible = false; sqMark.renderOrder = 5; scene.add(sqMark);
+function aimSpot() {
+  const cp = Math.cos(player.pitch), dx = -Math.sin(player.yaw) * cp, dy = Math.sin(player.pitch), dz = -Math.cos(player.yaw) * cp;
+  let x = player.pos.x, y = player.pos.y + (player.eyeH || 1.6), z = player.pos.z, px = x, pz = z;
+  for (let t = 0; t < 90; t += 1) { x += dx; y += dy; z += dz;
+    if (y < hAt(x, z) + .1 || solids.some(s => x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && y > s.y0 && y < s.y1)) break; px = x; pz = z; }
+  return new THREE.Vector3(px, hAt(px, pz), pz);
+}
+setInterval(() => { if (sqMark.visible) { sqMark.material.opacity = player.sqMode === 3 ? .55 + .3 * Math.sin(performance.now() / 250) : 0; if (player.sqMode !== 3) sqMark.visible = false; } }, 100);
 let sqmT = 0;
-function squadMenu(open = $('sqm').classList.contains('hide')) { $('sqm').classList.toggle('hide', !open); sqmT = open ? 6 : 0; for (const id of ['bG', 'bM']) $(id).style.visibility = open && isTouch ? 'hidden' : ''; for (let i = 0; i < 3; i++) $('sq' + i).classList.toggle('on', i === player.sqMode); }
+function squadMenu(open = $('sqm').classList.contains('hide')) { $('sqm').classList.toggle('hide', !open); sqmT = open ? 6 : 0; for (const id of ['bG', 'bM']) $(id).style.visibility = open && isTouch ? 'hidden' : ''; for (let i = 0; i < 4; i++) $('sq' + i).classList.toggle('on', i === player.sqMode); }
 function setOrder(i) {
   player.sqMode = i; squadMenu(false);
-  if (i === 2) { speak('attack'); squadReady(); } else { speak(i ? 'cover' : 'follow'); allyReply(i ? 'coverR' : 'yes'); }
+  if (i === 3) { player.sqPt = aimSpot(); sqMark.position.set(player.sqPt.x, player.sqPt.y + .08, player.sqPt.z); sqMark.visible = true; speak('goto'); allyReply('gotoR'); }
+  else if (i === 2) { speak('attack'); squadReady(); } else { speak(i ? 'cover' : 'follow'); allyReply(i ? 'coverR' : 'yes'); }
   player.voiceCd = 6;
   later.say('الفرقة: ' + ORDERS[i]); $('bQ').innerHTML = ORD_BTN[i];
 }
-function cycleSquad() { setOrder((player.sqMode + 1) % 3); }
+function cycleSquad() { setOrder((player.sqMode + 1) % 4); }
 setInterval(() => { if (sqmT > 0 && (sqmT -= .5) <= 0) squadMenu(false); }, 500);
 
 // desktop
@@ -117,7 +130,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') jump();
   if (e.code === 'KeyC') setStance(1);
   if (e.code === 'KeyZ' || e.code === 'ControlLeft') setStance(2);
-  if (/^Digit[1-3]$/.test(e.code) && !$('sqm').classList.contains('hide')) setOrder(+e.code[5] - 1);
+  if (/^Digit[1-4]$/.test(e.code) && !$('sqm').classList.contains('hide')) setOrder(+e.code[5] - 1);
   else if (/^Digit[1-4]$/.test(e.code) && +e.code[5] <= player.weapons.length) setWeapon(+e.code[5] - 1);
   if (e.code === 'KeyB') togglePistol();
   if (e.code === 'KeyE') toggleVehicle();

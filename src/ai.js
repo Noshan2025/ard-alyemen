@@ -194,7 +194,8 @@ function updateNpc(n, dt) {
   if (n.crawl) { n.g.rotation.set(-PI / 2 * .92, n.yaw, 0); n.g.position.y += .18; } // flat on the belly, dragging towards the wounded
   else n.g.rotation.set(0, n.yaw, 0);
 }
-// squad orders: 0 follow me, 1 cover me (hold cover around the player and lay down fire), 2 attack (bound forward cover to cover)
+// squad orders: 0 follow me, 1 cover me (hold cover around the player and lay down fire), 2 attack (bound forward cover to cover),
+// 3 go there: run to the marked spot, spread a few metres apart, and hold it from the nearest cover
 function allyMove(n, dt) {
   const mode = player.sqMode;
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
@@ -207,13 +208,14 @@ function allyMove(n, dt) {
     const tx = _th.x - player.pos.x, tz = _th.z - player.pos.z, L = Math.hypot(tx, tz) || 1, ux = tx / L, uz = tz / L, side = (n.slot - 1) * 5;
     gx2 = player.pos.x + ux * 5 - uz * side; gz2 = player.pos.z + uz * 5 + ux * side;
   }
+  if (mode === 3 && player.sqPt && !player.vehicle) { const P = player.sqPt; gx2 = P.x + (n.slot - 1) * 3.5; gz2 = P.z + (n.slot === 2 ? -3 : 1.5); sp = Math.hypot(gx2 - n.pos.x, gz2 - n.pos.z) > 8 ? 6.4 : 0; }
   if (mode === 2) {
     let best = null, bd = 1e9;
     for (const e of npcs) if (e.team === 'enemy' && e.alive && e.alerted) { const d = e.pos.distanceTo(n.pos); if (d < bd) { bd = d; best = e; } }
     if (best && (bd > 22 || !n.target)) { const k = bd > 40 ? .55 : .3; gx2 = lerp(n.pos.x, best.pos.x, k) + (n.slot - 1) * 4; gz2 = lerp(n.pos.z, best.pos.z, k) + (n.slot - 1) * 3; sp = 6.2; }
   }
   // under fire, or ordered to cover: go for a real piece of cover near the spot, re-chosen every couple of seconds
-  if ((mode === 1 || n.target) && !player.vehicle) {
+  if ((mode === 1 || mode === 3 || n.target) && !player.vehicle) {
     if (n.coverT <= 0) { n.coverT = rnd(1.6, 2.6); const cv = n._cv || (n._cv = new THREE.Vector3()); n.cover = coverSpot(gx2, gz2, _th.x, _th.z, mode === 1 ? 9 : 7, cv) || (mode !== 2 && coverSpot(player.pos.x + (n.slot - 1) * 4, player.pos.z, _th.x, _th.z, 14, cv)) || null; }
     if (n.cover) { gx2 = n.cover.x; gz2 = n.cover.z; }
   } else n.cover = null;
