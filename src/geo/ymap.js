@@ -29,7 +29,12 @@ function mountYMap(host, { onGo, title } = {}) {
   const wrap = host.querySelector('.ym'), cv = wrap.querySelector('canvas'), g = cv.getContext('2d'), info = wrap.querySelector('.ymi');
   let k = 1, ox = 0, oy = 0, W = 0, H = 0, dpr = Math.min(2, devicePixelRatio || 1), hits = [], meas = null;
   const toS = (x, y) => [(x - ox) * k, (y - oy) * k];
-  const fit = () => { k = Math.min(W / BOX.w, H / BOX.h) * 1.05; ox = (BOX.w - W / k) / 2; oy = (BOX.h - H / k) / 2; };
+  const fit = () => {
+    if (W < H * .9) { // a phone held upright: open on the west where the missions are (Socotra and Shibam stay a scroll away)
+      const ps = Object.values(MIS).filter(p => p[0] < 46.5).map(p => ll2i(...p)), xs = ps.map(p => p[0]), ys = ps.map(p => p[1]);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), bw = (x1 - x0) * 1.35, bh = (y1 - y0) * 1.25;
+      k = Math.min(W / bw, H / bh); ox = (x0 + x1) / 2 - W / k / 2; oy = (y0 + y1) / 2 - H / k / 2; return; }
+    k = Math.min(W / BOX.w, H / BOX.h) * 1.05; ox = (BOX.w - W / k) / 2; oy = (BOX.h - H / k) / 2; };
   function size() { const r = wrap.getBoundingClientRect(); W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
   function needCells() { // villages: only cells on screen, only zoomed in
     if (k < 1.6) return [];
@@ -62,9 +67,28 @@ function mountYMap(host, { onGo, title } = {}) {
     for (const L of D.r.links) { const f = L.p.flat(); line(f, 0); }
     // mission markers first, so their names win the space
     hits = [];
-    for (const l of LEVELS) { const p = MIS[l.id]; if (!p) continue; const [x, y] = toS(...ll2i(...p));
-      g.fillStyle = l.on ? '#c8201e' : '#666'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.stroke();
-      label(l.name.split(' –')[0], x, y - 11, 15, '#ffe9b8', boxes, 800); hits.push([x, y, l]); }
+    const mis = [];
+    for (const l of LEVELS) { const p = MIS[l.id]; if (!p) continue; const [x, y] = toS(...ll2i(...p)); mis.push([x, y, l]); boxes.push([x - 9, y - 9, x + 9, y + 9]); }
+    // each mission's name tries the spots round its dot, nearest first; where all are taken it moves further out on a
+    // thin leader line, so crowded places (Sana'a and the towns round it) keep every name readable and none overlap
+    const msz = k < 1 ? 13 : 15, DIRS = [[0, -1], [1, 0], [-1, 0], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]];
+    g.font = `800 ${msz}px Tajawal, sans-serif`;
+    const lab = [];
+    for (const [x, y, l] of mis) {
+      const t = l.name.split(' –')[0], w = g.measureText(t).width + 6, h = msz + 4; let got = null;
+      for (const r of [0, 1, 2, 3]) { for (const [dx, dy] of DIRS) {
+          const gap = 10 + r * 20, cx = x + dx * (gap + (dx ? w / 2 : 0)), cy = y + dy * (gap + (dy ? h / 2 : 0)) + (dy ? 0 : 0);
+          const b = [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2];
+          if (b[0] < 2 || b[1] < 2 || b[2] > W - 2 || b[3] > H - 2) continue;
+          if (boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue;
+          got = [cx, cy, b, r]; break; } if (got) break; }
+      if (!got) continue; boxes.push(got[2]); lab.push([x, y, t, ...got, l]);
+    }
+    for (const [x, y, t, cx, cy, b, r] of lab) if (r) { const ex = Math.max(b[0], Math.min(x, b[2])), ey = Math.max(b[1], Math.min(y, b[3]));
+      for (const [c, lw] of [['rgba(0,0,0,.75)', 3.2], ['#ffe9b8', 1.4]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.stroke(); } }
+    for (const [x, y, l] of mis) { g.fillStyle = l.on ? '#c8201e' : '#666'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.stroke(); hits.push([x, y, l]); }
+    for (const [x, y, t, cx, cy, b, r] of lab) { if (r) { g.fillStyle = 'rgba(20,16,10,.72)'; g.fillRect(b[0], b[1], b[2] - b[0], b[3] - b[1]); }
+      g.font = `800 ${msz}px Tajawal, sans-serif`; g.strokeStyle = 'rgba(0,0,0,.8)'; g.lineWidth = 3; g.strokeText(t, cx, cy + msz * .36); g.fillStyle = '#ffe9b8'; g.fillText(t, cx, cy + msz * .36); }
     g.font = '700 11px Tajawal, sans-serif';
     for (const L of D.r.links) { const m = L.p[L.p.length >> 1], [x, y] = toS(...ll2i(...m)); const t = L.km + ' كم';
       const w = g.measureText(t).width + 8; const b = [x - w / 2, y - 8, x + w / 2, y + 7]; if (boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue; boxes.push(b);
