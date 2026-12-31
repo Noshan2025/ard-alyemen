@@ -48,7 +48,7 @@ function daily() { if (P.daily.d !== today()) P.daily = { d: today(), kills: 0, 
 
 // ---------- loadout: primary / sidearm / attacker / equipment ----------
 const PRIMARY = ['ak', 'm4', 'sn', 'pk', 'pkm', 'sg', 'amr'], ATTACK = ['gren', 'rpg', 'law', 'kon', 'sam'], EQUIP = ['med', 'bino'];
-const IMG = { ak: 'ak', m4: 'm4', sn: 'svd', pk: 'pk', pkm: 'm60', amr: 'amr', rpg: 'rpg', law: 'law', gren: 'rgd' };
+const IMG = { ak: 'ak', m4: 'm4', sn: 'svd', pk: 'pk', pkm: 'm60', amr: 'amr', rpg: 'rpg', law: 'law', gren: 'rgd', kon: 'kon', sam: 'sam', pst: 'pst', sg: 'sg' };
 const EXTRA = { gren: { name: 'قنابل يدوية ×8', note: 'ضعف عدد القنابل' }, med: { name: 'حزمة طبية ×4', note: 'ضعف حزم الإسعاف' }, bino: { name: 'منظار ميداني', note: 'يكشف الأعداء على الخريطة المصغّرة حتى 150م' } };
 const KIT = load('yemen_kit', { p: 'ak', a: 'rpg', e: 'med' });
 if (!PRIMARY.includes(KIT.p)) KIT.p = 'ak'; if (!ATTACK.includes(KIT.a)) KIT.a = 'rpg'; if (!EQUIP.includes(KIT.e)) KIT.e = 'med';
@@ -125,7 +125,7 @@ function renderCards() {
 }
 let slot = null;
 function renderKit() {
-  const showK = slot === 'a' && KIT.a !== 'gren' ? KIT.a : KIT.p, w = WEAPONS[showK];
+  const showK = slot === 's' ? 'pst' : slot === 'a' && KIT.a !== 'gren' ? KIT.a : KIT.p, w = WEAPONS[showK]; // the secondary tab shows the Glock
   $('kitImg').src = IMG[showK] ? `assets/wpn/${IMG[showK]}.webp` : ''; $('kitImg').style.visibility = IMG[showK] ? '' : 'hidden';
   $('kitName').textContent = nameOf(showK);
   $('kitSpec').textContent = w ? `ضرر ${w.dmg}${w.pellets ? '×' + w.pellets : ''} · ${w.rpm} طلقة/د · مخزن ${w.mag} · مدى ${w.range} م` : '';

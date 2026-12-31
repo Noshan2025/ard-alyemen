@@ -65,6 +65,9 @@ function updatePickups(dt) {
 const grenGeo = new THREE.SphereGeometry(.09, 10, 8);
 // hand grenade: "RGD-5" by Навіжена Лярва (sketchfab.com/khalibiorn), CC BY 4.0; textures downsized
 let rgdModel = null;
+// Konkurs, Strela-2 and the Glock built in Blender (tools/atw_blender.py), each in view-model space and laid out as the drawn ones were
+const ATW = {};
+for (const k of ['kon', 'sam', 'pst']) import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().load(`models/${k}.glb`, gl => { gl.scene.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); ATW[k] = gl.scene; }));
 // the pump-action shotgun built in Blender (tools/sg_blender.py), already in view-model space; its forend 'sg_pump' slides
 let sgModel = null;
 import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/sg.glb', gl => {
@@ -246,6 +249,7 @@ function buildViewModel(kind, model) {
   // arms
   mergeByMaterial(g); for (const c of g.children) mergeByMaterial(c);
   g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.depthTest = true; } });
+  if (ATW[kind]) { for (const c of [...g.children]) g.remove(c); g.add(ATW[kind].clone(true)); }
   if (kind === 'sg' && sgModel) { for (const c of [...g.children]) g.remove(c); const m = sgModel.clone(true); g.add(m); mz = -.87;
     const pump = m.getObjectByName('sg_pump'); if (pump) { g.userData.pump = pump; g.userData.pumpZ = pump.position.z; } }
   addArms(g, kind === 'pkm' && model === 'pk' ? 'pk' : kind);
