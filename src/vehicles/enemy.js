@@ -381,6 +381,14 @@ function aiDrive(t, dt) {
     const ax = t.pos.x - P.x, az = t.pos.z - P.z, l = Math.hypot(ax, az) || 1;
     tx = clamp(t.pos.x + ax / l * 60, -PLAY + 20, PLAY - 20); tz = clamp(t.pos.z + az / l * 60, -PLAY + 20, PLAY - 20); want = 14;
     if (!t.fledSaid && d < 150) { t.fledSaid = true; later.feed('سيارة العدو تهرب! طاردها'); }
+  } else if (t.alert > 0 && later.player.vehicle && Math.abs(later.player.vehicle.speed) > 6) { // a real chase: you drive off, it runs you down
+    const pv = later.player.vehicle, sp = Math.abs(pv.speed), fx = Math.sin(pv.yaw) * Math.sign(pv.speed), fz = Math.cos(pv.yaw) * Math.sign(pv.speed);
+    t.side = t.side || (Math.random() < .5 ? 1 : -1);
+    // aim for a point a little behind and off to one side of where you will be in a second, so its gunner has a clear shot
+    const ahead = d > 40 ? sp * 1.4 : -9;
+    tx = clamp(P.x + fx * ahead + fz * t.side * 6, -PLAY + 15, PLAY - 15); tz = clamp(P.z + fz * ahead - fx * t.side * 6, -PLAY + 15, PLAY - 15);
+    want = Math.min(24, d > 30 ? sp + 6 : sp + (d > 14 ? 1 : -2));
+    if (!t.chaseSaid && d < 120) { t.chaseSaid = true; later.feed('طقم للعدو يلاحقك!'); later.say('طقم وراك! ثبّت'); }
   } else if (t.alert > 0) { // chase: circle the player at fighting range
     t.orb = (t.orb || (Math.random() < .5 ? 1 : -1));
     const ang = Math.atan2(t.pos.z - P.z, t.pos.x - P.x) + t.orb * .55, R = later.player.vehicle ? 22 : 30;
@@ -398,7 +406,7 @@ function aiDrive(t, dt) {
     const dy = Math.atan2(Math.sin(Math.atan2(tx - t.pos.x, tz - t.pos.z) - t.yaw), Math.cos(Math.atan2(tx - t.pos.x, tz - t.pos.z) - t.yaw));
     t.yaw += clamp(dy, -1, 1) * 1.5 * dt * clamp(Math.abs(t.speed) / 5, .35, 1);
     const tgt = want * (Math.abs(dy) > 1.2 ? .55 : 1);
-    t.speed += clamp(tgt - t.speed, -12 * dt, 6 * dt);
+    t.speed += clamp(tgt - t.speed, -12 * dt, (tgt > 14 ? 8 : 6) * dt); // pursuit pulls harder
   }
   t.speed -= t.slope * 9.8 * .4 * dt;
   moveVehicle(t, dt);

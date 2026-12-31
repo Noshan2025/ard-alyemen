@@ -58,6 +58,13 @@ function switchSeat() {
   else { player.seat = 'drive'; player._base = null; player.yaw = t.yaw + PI; player.pitch = -.05; later.say('خلف المقود'); }
   player.ads = false; showSeat(t);
 }
+// a parked enemy technical with its crew aboard sets off after you when you drive past it fast; two at most at a time
+function joinChase(t) {
+  const pv = player.vehicle; if (!pv || Math.abs(pv.speed) < 7) return false;
+  if (Math.hypot(pv.pos.x - t.pos.x, pv.pos.z - t.pos.z) > 90) return false;
+  if (trucks.filter(o => o.drive && o.chaser && !o.wrecked).length >= 2) return false;
+  t.drive = t.chaser = true; t.alert = 10; return true;
+}
 function exitVehicle() {
   const t = player.vehicle; if (!t) return;
   player.vehicle = null; vm.visible = true; player.seat = null; $('spd').classList.add('hide'); $('ch').classList.remove('hide');
@@ -102,6 +109,7 @@ function updateTruck(t, dt) {
   } else if (t.boss && !t.wrecked) bossDrive(t, dt);
   else if (t.convoy && !t.wrecked && t.gunner && t.gunner.alive) later.convoyDrive(t, dt);
   else if (t.drive && t.team === 'enemy' && t.gunner && t.gunner.alive) aiDrive(t, dt);
+  else if (t.team === 'enemy' && !t.civ && !t.launcher && !t.wrecked && t.gunner && t.gunner.alive && joinChase(t)) aiDrive(t, dt);
   else if (Math.abs(t.speed) > .05) { t.speed *= 1 - dt * 1.6; moveVehicle(t, dt); }
   t.fireCd -= dt;
   placeTruck(t, dt);
