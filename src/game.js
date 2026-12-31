@@ -109,7 +109,7 @@ function updatePlayer(dt) {
     player.fireCd -= dt;
     if (player.reloading > 0) {
       player.reloading -= dt;
-      if (player.reloading <= 0) { const need = w.def.mag - w.mag; w.mag += need; w.res = Infinity; sfx('click'); }
+      if (player.reloading <= 0) { const need = w.def.mag - w.mag; w.mag += need; w.res = Infinity; if (!player.rlS) sfx('click'); }
     }
     if (player.fireQ > 0) player.fireQ -= dt;
     if (input.fire && w.def.auto) playerFire();

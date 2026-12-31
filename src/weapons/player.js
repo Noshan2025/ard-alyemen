@@ -4,7 +4,7 @@ import { mergeByMaterial, $, PI, camera, canvasTex, rnd, scene, later, WEAPONS }
 import { soft } from '../levels/houses.js';
 import { hAt } from '../levels/terrain.js';
 import { _v } from './rays.js';
-import { sfx, speak } from '../audio.js';
+import { sfx, speak, stopReloadSnd } from '../audio.js';
 import { mat } from '../characters.js';
 import { akModel, amrModel, lawModel, m4Model, m60Model, pkModel, rpgModel, svdModel } from '../vehicles/enemy.js';
 import { addArms, pumpArm, reloadArms } from './arms.js';
@@ -277,7 +277,7 @@ function curW() { return player.weapons[player.w]; }
 function setWeapon(i) {
   if (player.vehicle) { later.say('انزل من السيارة لتبديل السلاح'); return; }
   if (player.weapons[player.w] && !player.weapons[player.w].def.side) player.lastW = player.w;
-  player.w = i; player.reloading = 0; player.ads = false;
+  player.w = i; player.reloading = 0; player.ads = false; stopReloadSnd(); // a reload cut short by a weapon change stops its sounds too
   buildViewModel(curW().def.kind, curW().def.model);
   $('wn').textContent = curW().def.name;
   later.say('🔫 ' + curW().def.name);

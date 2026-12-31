@@ -5,7 +5,7 @@ import { hAt } from '../levels/terrain.js';
 import { heatTree } from '../levels/cities.js';
 import { _v, castRay, blockedShot } from './rays.js';
 import { arcTracer, blood, dust, explode, muzzleSmoke, puff, shake, sup, tracer, __set_shake } from '../fx.js';
-import { battleAmb, crack, cry, duckZamil, sfx, speak, squadReady, whiz } from '../audio.js';
+import { battleAmb, crack, cry, duckZamil, sfx, speak, squadReady, whiz, reloadSnd, playSample } from '../audio.js';
 import { npcs } from '../characters.js';
 import { _q, hurtTruck } from '../vehicles/trucks.js';
 import { blowDrone, shootDrones } from '../vehicles/enemy.js';
@@ -169,7 +169,7 @@ function playerFire() {
     }
     if (anyHit) { player.hits++; crossHitT = .12; sfx('hit'); }
   }
-  if (def.kind === 'sg') later.racked(); vmFlash.visible = true; vmFlash.material.rotation = rnd(0, 6); vmFlash.scale.setScalar(def.kind === 'pst' ? rnd(.3, .4) : def.rocket ? rnd(.9, 1.1) : rnd(.5, .72)); flashT = .06;
+  if (def.kind === 'sg') { later.racked(); playSample('sgk', .5, rnd(.97, 1.03), 18000, .3); } // pump the next shell in vmFlash.visible = true; vmFlash.material.rotation = rnd(0, 6); vmFlash.scale.setScalar(def.kind === 'pst' ? rnd(.3, .4) : def.rocket ? rnd(.9, 1.1) : rnd(.5, .72)); flashT = .06;
   flash.position.copy(camera.position); flash.intensity = 6; flash.distance = 10;
   // kick by weapon: [view-model recoil, muzzle climb, camera shake]; steadier crouched and prone
   const K = KICK[def.kind] || (def.rocket ? [.12, .012, .3] : KICK.ak), st = [1, .8, .55][player.stance || 0];
@@ -216,7 +216,7 @@ function arcPts(a, b, v) {
 function startReload() {
   const w = curW();
   if (player.reloading > 0 || w.mag >= w.def.mag || w.res <= 0) return;
-  player.reloading = w.def.reload; player.ads = false; sfx('click');
+  player.reloading = w.def.reload; player.ads = false; player.rlS = reloadSnd(w.def.kind, w.def.reload); if (!player.rlS) sfx('click');
 }
 
 function heavyFire(t, byPlayer) {

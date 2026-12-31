@@ -54,10 +54,12 @@ function crack(d, heavy) {
 const SR = (n, k) => Array.from({ length: k }, (_, i) => `sounds/${n}${i + 1}.mp3`);
 const SND = { shot: ['voice/shot1.mp3', 'voice/shot2.mp3', 'voice/shot3.mp3', 'voice/shot4.mp3'], whiz: ['sounds/whz1.mp3', 'sounds/zip1.mp3', 'voice/whiz1.mp3'], amb: ['voice/battle_amb.mp3'],
   ak: SR('ak', 5), m4: SR('m4', 2), pk: SR('pk', 4), m60: SR('m60', 2), sg: SR('sg', 1), sn: SR('sn', 3), ps: SR('ps', 4), rpg: SR('rpg', 2), atm: SR('atm', 2),
-  exn: SR('exn', 3), exf: SR('exf', 2), crk: SR('crk', 1), ric: SR('ric', 3), jet: SR('jet', 1), heli: ['sounds/heli.mp3'] }, sndBuf = {};
+  exn: SR('exn', 3), exf: SR('exf', 2), crk: SR('crk', 1), ric: SR('ric', 3), jet: SR('jet', 1), heli: ['sounds/heli.mp3'], h50: SR('h50', 2),
+  rlo: ['sounds/rlo.mp3'], rli: ['sounds/rli.mp3'], rlb: ['sounds/rlb.mp3'], plo: ['sounds/plo.mp3'], pli: ['sounds/pli.mp3'], plb: ['sounds/plb.mp3'],
+  mgr: ['sounds/mgr.mp3'], mgi: ['sounds/mgi.mp3'], sgk: ['sounds/sgk.mp3'], blt: ['sounds/blt.mp3'] }, sndBuf = {};
 // which real recording each weapon fires with, and how far to drop its pitch (a 12.7 is the PK's bang, deeper)
 const GUNSND = { ak: ['ak', 1], m4: ['m4', 1], pk: ['pk', 1], pkm: ['m60', 1], sg: ['sg', 1], sn: ['sn', 1], amr: ['sn', .78], pst: ['ps', 1], rpg: ['rpg', 1], law: ['rpg', 1.12], cg: ['rpg', .9],
-  kon: ['atm', 1], sam: ['atm', .9], stg: ['atm', 1.08], dshk: ['pk', .72], zu: ['m60', .62], mrl: ['rpg', .95], npc: ['ak', 1] };
+  kon: ['atm', 1], sam: ['atm', .9], stg: ['atm', 1.08], dshk: ['h50', 1], zu: ['m60', .62], mrl: ['rpg', .95], npc: ['ak', 1] };
 function loadSnd() {
   if (!AC) return;
   for (const k in SND) for (const u of SND[k]) if (!(u in sndBuf)) { sndBuf[u] = null; fetch(u).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(d => { sndBuf[u] = d; }).catch(() => { delete sndBuf[u]; }); }
@@ -67,6 +69,17 @@ function playSample(kind, vol, rate = 1, lp = 20000, when = 0, dist = -1) {
   const src = AC.createBufferSource(); src.buffer = sndBuf[ready[Math.random() * ready.length | 0]]; src.playbackRate.value = rate;
   const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; const g = AC.createGain(); g.gain.value = vol;
   src.connect(f); f.connect(g); g.connect(master); if (dist >= 0) toVerb(g, dist); src.start(AC.currentTime + when); return src;
+}
+// reloading, from real recordings: [sound, when (share of the reload time), pitch] — magazine out, magazine in, bolt
+const RLS = { ak: [['rlo', 0], ['rli', .5], ['rlb', .8]], sn: [['rlo', 0, .95], ['rli', .5, .95], ['rlb', .8, .92]], amr: [['rlo', 0, .85], ['rli', .5, .85], ['blt', .8, .9]],
+  m4: [['rlo', 0, 1.08], ['mgi', .5], ['rlb', .8, 1.1]], pkm: [['mgr', 0], ['blt', .8]], sg: [['sgk', .82]], pst: [['plo', 0], ['pli', .45], ['plb', .78]] };
+let rlSrc = [];
+function stopReloadSnd() { for (const s of rlSrc) try { s.stop(); } catch (e) {} rlSrc = []; }
+function reloadSnd(kind, R) {
+  const L = RLS[kind]; if (!L || !AC || AC.state !== 'running') return false;
+  stopReloadSnd(); let ok = false;
+  for (const [k, f, r = 1] of L) { const s = playSample(k, .6, r * rnd(.97, 1.03), 18000, f * R); if (s) { rlSrc.push(s); ok = true; } }
+  return ok;
 }
 let ambSrc = null;
 function battleAmb(on) {
@@ -228,7 +241,7 @@ function rotor(on) {
 
 export function __set_subT(v) { return (subT = v); }
 
-export { AC, master, noise, audioInit, SND, GUNSND, sndBuf, loadSnd, playSample, ambSrc, battleAmb, whiz, sfx, cry, LINES, arVoice, voiceT, subT, pickVoice, CLIPS, clipBuf, voiceSrc, loadClips, zamil, zamilBuf, startZamil, duckZamil, stopZamil, playClip, speak, squadReady, mateSay, allyReply, rotorNode, rotor, crack, setVolume };
+export { AC, master, noise, audioInit, SND, GUNSND, RLS, reloadSnd, stopReloadSnd, sndBuf, loadSnd, playSample, ambSrc, battleAmb, whiz, sfx, cry, LINES, arVoice, voiceT, subT, pickVoice, CLIPS, clipBuf, voiceSrc, loadClips, zamil, zamilBuf, startZamil, duckZamil, stopZamil, playClip, speak, squadReady, mateSay, allyReply, rotorNode, rotor, crack, setVolume };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   sfx: { get: () => sfx, enumerable: true },
