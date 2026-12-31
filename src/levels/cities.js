@@ -1,5 +1,6 @@
 // src/levels/cities.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
+import { HOUSE, placePart } from './blend.js';
 import { LV, PI, camera, canvasTex, canvasTexHi, clamp, lerp, mergeByMaterial, rnd, scene, later } from '../core.js';
 import { STY, doorMat, groundMats, relief, roofMat, soft, stoneFill, upperMats, whiteMat } from './houses.js';
 import { PLAY, addSolid, box, castle, crenels, crown, hAt, houses, roadA, roadB, seaY, segDist, solids, texBox, village, vnoise } from './terrain.js';
@@ -118,14 +119,28 @@ function buildHouse(x, z, w, d, floors, st) {
   const dm = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.8), doorMat); dm.receiveShadow = true;
   if (Math.abs(dx) > Math.abs(dz)) { dm.position.set(x + Math.sign(dx) * (w / 2 + .02), y0 + 2, z); dm.rotation.y = Math.sign(dx) * PI / 2; }
   else { dm.position.set(x, y0 + 2, z + Math.sign(dz) * (d / 2 + .02)); dm.rotation.y = dz > 0 ? 0 : PI; }
-  scene.add(dm);
+  // the carved wooden door in its arched surround (Blender model), standing on the ground at the door; the flat picture where it can't load
+  if (!placePart(HOUSE, 'door', H_MATS, dm.position.x, Math.max(y0 + .6, hAt(dm.position.x, dm.position.z) - .06), dm.position.z, dm.rotation.y)) scene.add(dm);
+  // gypsum frames, arch bands and sills round the painted qamariya windows of the upper storeys, lined up with the painting
+  if (UPPER.has(S.u) || UPPER.has(S.u2)) {
+    const wins = (bw, bd, yb, nf, mt) => { if (!UPPER.has(mt) || nf <= 0) return;
+      for (const [nx, nz, W, sx0, sz0, tx, tz] of [[1, 0, bd, x + bw / 2, z + bd / 2, 0, -1], [-1, 0, bd, x - bw / 2, z - bd / 2, 0, 1], [0, 1, bw, x - bw / 2, z + bd / 2, 1, 0], [0, -1, bw, x + bw / 2, z - bd / 2, -1, 0]])
+        for (let u = 1.75; u + .98 <= W; u += 3.5) { if (u < .98) continue;
+          for (let f = 0; f < nf; f++) placePart(HOUSE, 'win', H_MATS, sx0 + tx * u + nx * .005, yb + f * fh, sz0 + tz * u + nz * .005, Math.atan2(nx, nz), 1, fh / 3.1); } };
+    const yU = y0 + gh;
+    if (lower > 0) wins(w, d, yU, lower, S.u);
+    if (setback) wins(tw, td, yU + lower * fh, ups - 2, S.u2); else if (topN > 0) wins(w, d, yU + lower * fh, topN, S.u2);
+  }
   // split air-conditioner outdoor units hung on the side walls of the upper storeys, as on most town houses in Yemen
   if (ups > 0 && Math.min(w, d) > 3.5 && !S.noAC) {
     const doorX = Math.abs(dx) > Math.abs(dz), sides = doorX ? [[0, 1], [0, -1], [-Math.sign(dx), 0]] : [[1, 0], [-1, 0], [0, -Math.sign(dz)]];
     const n = Math.random() < .55 ? 1 + (Math.random() < .35 ? 1 : 0) : 0;
     for (let k = 0; k < n; k++) {
-      const [sx, sz] = sides[(Math.random() * sides.length) | 0], fl = (Math.random() * Math.min(ups, lower || ups)) | 0;
-      const ay = y0 + gh + fl * fh + rnd(.9, 1.5), along = rnd(-.3, .3) * (sx ? d : w);
+      const [sx, sz] = sides[(Math.random() * sides.length) | 0], fl = (Math.random() * Math.min(ups, lower || ups)) | 0, FW = sx ? d : w;
+      // between two windows: the painted windows sit at 1.75 m + 3.5 m steps from the face's start, so the piers are at 3.5 m steps
+      const slots = []; for (let u = 3.5; u <= FW - 1; u += 3.5) slots.push(u); if (!slots.length) continue;
+      const us = slots[(Math.random() * slots.length) | 0], along = (sx ? -sx : sz) * (us - FW / 2);
+      const ay = y0 + gh + fl * fh + rnd(.9, 1.5);
       const ax = sx ? x + sx * (w / 2 + .17) : x + along, az = sz ? z + sz * (d / 2 + .17) : z + along, ry = sx ? PI / 2 : 0;
       const u = new THREE.Mesh(AC_GEO, AC_M); u.position.set(ax, ay, az); u.rotation.y = ry; u.castShadow = true; scene.add(u);
       const f = new THREE.Mesh(AC_FAN, AC_DARK); f.position.set(ax + sx * .155, ay, az + sz * .155); f.rotation.y = sx ? sx * PI / 2 : (sz > 0 ? 0 : PI); scene.add(f);
@@ -141,6 +156,9 @@ let crenIM = null;
 const _cq = new THREE.Quaternion(), _cs = new THREE.Vector3(), _cp = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _cm = new THREE.Matrix4(), _ce = new THREE.Euler();
 const AC_GEO = new THREE.BoxGeometry(.82, .56, .3), AC_FAN = new THREE.CircleGeometry(.19, 14), AC_BR = new THREE.BoxGeometry(.9, .04, .34);
 const AC_M = new THREE.MeshStandardMaterial({ color: 0xdedcd4, roughness: .55 }), AC_DARK = new THREE.MeshStandardMaterial({ color: 0x2c2d2e, roughness: .7, metalness: .3 });
+const UPPER = new Set(upperMats);
+const H_MATS = (() => { const S = (c, r, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  const gyp = S(0xefe9de, .9); return { _: gyp, gypsum: gyp, wood: S(0x5b3a22, .75), wood2: S(0x3e2615, .8), iron: S(0x262422, .5, .6), stone: S(0x9a8a74, .95) }; })();
 function crenMatrix(i, hide) {
   const [x, y, z, rot, corner] = crenels[i], hgt = corner ? .9 : .5;
   _cq.setFromAxisAngle(_up, rot ? PI / 2 : 0);
