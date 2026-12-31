@@ -98,7 +98,21 @@ function makeTruck(color) {
   }
   const kr = Math.random(), kind = kr < .3 ? 'zu' : kr < .55 ? 'rkt' : 'dshk', gm = mat(0x23251f), olive = mat(0x5d6148);
   let turret, gun, mz;
-  if (kind === 'rkt') {
+  const tpart = n => techModel.getObjectByName(n).clone(true), wrap = (par, n, x, y, z) => { const w = new THREE.Group(); w.position.set(x, y, z); w.add(tpart(n)); par.add(w); return w; };
+  if (kind === 'rkt' && techModel) {
+    // 107 mm rocket pod built in Blender: 12 tubes in three rows held by clamping bands, trunnions on a yoke and turntable,
+    // the toothed elevation sector and sight on the left, on a braced stand welded in the bed
+    wrap(g, 'rkt_base', 0, 2.05, -1.35);
+    turret = new THREE.Group(); turret.position.set(0, 2.05, -1.35); g.add(turret); turret.add(tpart('rkt_turret'));
+    gun = new THREE.Group(); turret.add(gun); gun.add(tpart('rkt_gun'));
+    mz = .52;
+  } else if (kind === 'dshk' && techModel) {
+    // DShKM built in Blender to the real gun's proportions, on its pedestal welded in the bed
+    wrap(g, 'dshk_base', 0, 2.3, -1.25);
+    turret = new THREE.Group(); turret.position.set(0, 2.3, -1.25); g.add(turret);
+    gun = new THREE.Group(); turret.add(gun); gun.add(tpart('dshk_gun'));
+    mz = 1.28;
+  } else if (kind === 'rkt') {
     // rocket technical: a 12-tube rocket pod on a pivot frame in the truck bed
     box(.9, .5, .8, olive, 0, 1.35, -1.35, g); box(.16, .5, .16, gm, 0, 1.75, -1.35, g);
     turret = new THREE.Group(); turret.position.set(0, 2.05, -1.35); g.add(turret);
@@ -181,6 +195,14 @@ function makeTruck(color) {
   scene.add(g);
   return { g, turret, gun, muzzle, wheels, kind, hi, low, body: hi ? (useHilux ? 'hilux' : 'shas') : 'drawn' };
 }
+// DShKM and rocket pod, made for this game in Blender (tools/tech_blender.py); where they can't load, the drawn guns stay
+let techModel = null;
+const TECH_MATS = (() => { const S = (c, r, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  return { olive: S(0x4d5336, .75, .15), steel: S(0x1d1e1f, .45, .6), dark: S(0x0b0b0b, .9), gun: S(0x141516, .5, .35), brass: S(0xb08a3e, .35, .85), wood: S(0x5a3a1e, .7), can: S(0x4e5838, .7, .25) }; })();
+const techReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/tech.glb', g => {
+  g.scene.traverse(o => { if (o.isMesh) { o.material = TECH_MATS[o.material.name] || TECH_MATS.olive; o.castShadow = true; } });
+  techModel = g.scene; ok(true);
+}, undefined, () => ok(false)))).catch(() => false);
 // ZU-23-2 model, made for this game in Blender (three parts: base, turret, gun); where it can't load, the trucks keep the drawn gun
 let zuModel = null;
 const ZU_MATS = (() => { const S = (c, r, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
@@ -276,7 +298,7 @@ function gunnerEye(t, out) { // behind the gun, looking through the shield's win
 }
 
 
-export { trucks, makeTruck, SHAS, spawnTruck, _n, _q, _m, placeTruck, hurtTruck, truckMount, gunnerEye, makeCab, driverEye, DRIVER_EYE, CAB_FIT, zuReady };
+export { trucks, makeTruck, SHAS, spawnTruck, _n, _q, _m, placeTruck, hurtTruck, truckMount, gunnerEye, makeCab, driverEye, DRIVER_EYE, CAB_FIT, zuReady, techReady };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   hurtTruck: { get: () => hurtTruck, enumerable: true },

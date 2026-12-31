@@ -12,7 +12,7 @@ import { _v, castRay } from './weapons/rays.js';
 import { explode, shake, sup, tracers, updateDebris, updateFlights, updatePlumes, updateSprites, __set_shake } from './fx.js';
 import { audioInit, battleAmb, loadClips, loadSnd, pickVoice, rotor, sfx, speak, startZamil, stopZamil } from './audio.js';
 import { mercReady, npcs, peopleReady, rifReady } from './characters.js';
-import { gunnerEye, trucks, driverEye, zuReady } from './vehicles/trucks.js';
+import { gunnerEye, trucks, driverEye, zuReady, techReady } from './vehicles/trucks.js';
 import { street, propsReady } from './levels/streets.js';
 import { HOUSE } from './levels/blend.js';
 import { blowDrone, boss, callDrone, callMissile, drones, hiluxReady, iskReady, launchMissile, launchers, missiles, shasReady, spawnBoss, spawnDrone, spawnLaunchers, suvReady, updateDrones, updateLaunchers, updateMissiles } from './vehicles/enemy.js';
@@ -318,7 +318,7 @@ async function boot() {
   const reader = res.body.getReader(); const chunks = []; let got = 0;
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; bar.style.width = (total ? got / total * 100 : Math.min(95, got / 1600)) + '%'; $('lt').textContent = `جاري تحميل ${LV.load}… ${(got / 1024) | 0} ك.ب`; }
   const data = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
-  await Promise.race([Promise.all([shasReady, hiluxReady, suvReady, zuReady, propsReady, HOUSE.ready, rifReady, mercReady, peopleReady, carsReady]), new Promise(r => setTimeout(r, 15000))]);
+  await Promise.race([Promise.all([shasReady, hiluxReady, suvReady, zuReady, techReady, propsReady, HOUSE.ready, rifReady, mercReady, peopleReady, carsReady]), new Promise(r => setTimeout(r, 15000))]);
   if (LV.osm) try { __set_OSM(await (await fetch(LV.osm)).json()); } catch (e) { __set_OSM(null); }
   await geoP; setTerrainData(data);
   prepareTerrain(data);
