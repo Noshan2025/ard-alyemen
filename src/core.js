@@ -20,6 +20,8 @@ const WEAPONS = {
   amr: { name: 'قنّاص عيار 50', dmg: 420, rpm: 35, mag: 5, reserve: 45, spread: .001, auto: false, reload: 3.6, range: 900, kind: 'amr', zoom: 6, truck: 160, snd: [420, .45, 1.6] },
   kon: { name: 'كونكورس حراري', dmg: 650, rpm: 20, mag: 1, reserve: 9, spread: .002, auto: false, reload: 2.2, range: 700, kind: 'kon', rocket: true, guided: true, zoom: 2.4, snd: [380, .55, 1.3] },
   sam: { name: 'ستريلا أرض-جو', dmg: 900, rpm: 15, mag: 1, reserve: 4, spread: .002, auto: false, reload: 3.4, range: 1400, kind: 'sam', rocket: true, guided: true, air: true, zoom: 1.8, snd: [300, .7, 1.5] },
+  cg:  { name: 'كارل غوستاف M4', dmg: 380, rpm: 22, mag: 1, reserve: 8, spread: .003, auto: false, reload: 3.2, range: 700, kind: 'cg', rocket: true, zoom: 2, snd: [420, .55, 1.5] }, // 84 mm recoilless rifle, reloaded through the venturi
+  stg: { name: 'ستينغر أرض-جو', dmg: 900, rpm: 15, mag: 1, reserve: 4, spread: .002, auto: false, reload: 3.4, range: 1500, kind: 'stg', rocket: true, guided: true, air: true, zoom: 1.8, snd: [300, .7, 1.5] }, // FIM-92: same infrared lock as the Strela
   law: { name: 'لاو M72', dmg: 240, rpm: 30, mag: 1, reserve: 10, spread: .004, auto: false, reload: 1.4, range: 400, kind: 'law', rocket: true, snd: [540, .33, 1] },
   pst: { name: 'مسدس غلوك', dmg: 34, rpm: 420, mag: 17, reserve: 170, spread: .013, auto: false, reload: 1.3, range: 70, kind: 'pst', side: true, snd: [2300, .07, .55] }, // sidearm for close quarters inside houses
   rpg: { name: 'آر بي جي', dmg: 280, rpm: 30, mag: 1, reserve: 14, spread: .004, auto: false, reload: 1.6, range: 450, kind: 'rpg', rocket: true, snd: [500, .35, 1] },

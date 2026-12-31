@@ -47,8 +47,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 function daily() { if (P.daily.d !== today()) P.daily = { d: today(), kills: 0, wins: 0, acc: 0, hard: 0 }; return P.daily; }
 
 // ---------- loadout: primary / sidearm / attacker / equipment ----------
-const PRIMARY = ['ak', 'm4', 'sn', 'pk', 'pkm', 'sg', 'amr'], ATTACK = ['gren', 'rpg', 'law', 'kon', 'sam'], EQUIP = ['med', 'bino'];
-const IMG = { ak: 'ak', m4: 'm4', sn: 'svd', pk: 'pk', pkm: 'm60', amr: 'amr', rpg: 'rpg', law: 'law', gren: 'rgd', kon: 'kon', sam: 'sam', pst: 'pst', sg: 'sg' };
+const PRIMARY = ['ak', 'm4', 'sn', 'pk', 'pkm', 'sg', 'amr'], ATTACK = ['gren', 'rpg', 'law', 'cg', 'kon', 'sam', 'stg'], EQUIP = ['med', 'bino'];
+const IMG = { ak: 'ak', m4: 'm4', sn: 'svd', pk: 'pk', pkm: 'm60', amr: 'amr', rpg: 'rpg', law: 'law', gren: 'rgd', kon: 'kon', cg: 'cg', sam: 'sam', stg: 'stg', pst: 'pst', sg: 'sg' };
 const EXTRA = { gren: { name: 'قنابل يدوية ×8', note: 'ضعف عدد القنابل' }, med: { name: 'حزمة طبية ×4', note: 'ضعف حزم الإسعاف' }, bino: { name: 'منظار ميداني', note: 'يكشف الأعداء على الخريطة المصغّرة حتى 150م' } };
 const KIT = load('yemen_kit', { p: 'ak', a: 'rpg', e: 'med' });
 if (!PRIMARY.includes(KIT.p)) KIT.p = 'ak'; if (!ATTACK.includes(KIT.a)) KIT.a = 'rpg'; if (!EQUIP.includes(KIT.e)) KIT.e = 'med';

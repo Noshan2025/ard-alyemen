@@ -67,7 +67,7 @@ const grenGeo = new THREE.SphereGeometry(.09, 10, 8);
 let rgdModel = null;
 // Konkurs, Strela-2 and the Glock built in Blender (tools/atw_blender.py), each in view-model space and laid out as the drawn ones were
 const ATW = {};
-for (const k of ['kon', 'sam', 'pst']) import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().load(`models/${k}.glb`, gl => { gl.scene.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); ATW[k] = gl.scene; }));
+for (const k of ['kon', 'sam', 'pst', 'cg', 'stg']) import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().load(`models/${k}.glb`, gl => { gl.scene.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); ATW[k] = gl.scene; }));
 // the pump-action shotgun built in Blender (tools/sg_blender.py), already in view-model space; its forend 'sg_pump' slides
 let sgModel = null;
 import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().load('models/sg.glb', gl => {
@@ -203,6 +203,13 @@ function buildViewModel(kind, model) {
   } else if (kind === 'kon') { // Konkurs launch tube with the thermal sight block
     C(.075, 1.1, new THREE.MeshStandardMaterial({ color: 0x4a5236, roughness: .7 }), 0, .02, -.25);
     B(.1, .12, .2, dk, -.11, .06, -.05); C(.035, .12, dk, -.11, .07, .1); B(.05, .14, .06, dk, 0, -.12, .02); B(.04, .16, .04, dk, .06, -.18, -.35); mz = -.82;
+  } else if (kind === 'cg') { // Carl Gustaf: olive tube, the flared venturi behind, the optic on top (stands in until models/cg.glb arrives)
+    const ol = new THREE.MeshStandardMaterial({ color: 0x4b5233, roughness: .65 });
+    C(.048, .79, ol, 0, .02, -.025); const v = new THREE.Mesh(new THREE.CylinderGeometry(.048, .075, .18, 14), ol); v.rotation.x = PI / 2; v.position.set(0, .02, .49); g.add(v);
+    C(.026, .13, dk, 0, .12, 0); B(.034, .12, .04, dk, 0, -.12, -.03).rotation.x = -.3; B(.03, .12, .03, dk, 0, -.12, -.28); mz = -.43;
+  } else if (kind === 'stg') { // Stinger: long olive tube, the gripstock and sight up front, the battery under it (until models/stg.glb arrives)
+    C(.036, 1.4, new THREE.MeshStandardMaterial({ color: 0x3c4130, roughness: .65 }), 0, .02, .22); B(.07, .07, .6, dk, 0, -.02, -.18);
+    C(.022, .16, dk, 0, -.12, -.17).rotation.x = 0; B(.034, .13, .05, dk, 0, -.13, -.02); mz = -.55;
   } else if (kind === 'sam') { // Strela-style launch tube: olive tube, the seeker's glass dome, the gripstock, the battery and the open sight
     const ol = new THREE.MeshStandardMaterial({ color: 0x4f5a3c, roughness: .7 }), glass = new THREE.MeshStandardMaterial({ color: 0x1c2a33, roughness: .15, metalness: .6 });
     C(.055, 1.45, ol, 0, .02, -.32);

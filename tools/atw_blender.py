@@ -98,6 +98,85 @@ elif KIND == 'sam':
     box(OLD, .03, .03, .08, -.05, .05, -.3, bevel=.004)                                                     # the IFF lead plate
     for i, z in enumerate((-.2, -.6)): box(CR, .002, .01, .14, .053, y0, z, bevel=0)
     box(OLD, .02, .015, .02, 0, y0 + .055, .1, bevel=.003); box(OLD, .02, .015, .02, 0, y0 + .055, -.7, bevel=.003)  # sling lugs
+elif KIND == 'cg':
+    # Carl Gustaf M4 from the photos: millimetres measured from the muzzle backwards, z = (mm - 420) / 1000
+    z = lambda mm: (mm - 420) / 1000; y0 = .02; RT = .048
+    OG, OGD, BLK, RUB, BRZ = M('cg_olive', 0x4b5233, .62, .15), M('cg_olive_d', 0x3a3f28, .55, .3), M('cg_black', 0x141414, .5, .4), M('cg_rubber', 0x0e0e0e, .9), M('cg_ring', 0x46402c, .45, .6)
+    cyl(OG, RT, RT, .79, 0, y0, z(395), n=32)                                                           # the tube, 0-790 mm
+    cyl(OGD, RT + .003, RT + .003, .02, 0, y0, z(10), n=32); cyl(BLK, RT - .006, RT - .006, .004, 0, y0, z(-1), n=32)   # muzzle ring and the bore
+    for i in range(7): ring(OGD, RT + .001, .0015, 0, y0, z(240 + i * 12))                              # the ribs behind the optic mount
+    box(BLK, .012, .028, .075, -.05, y0 - .005, z(55), bevel=.002)                                       # short rail on the left by the muzzle
+    # front grip: rail mount under the tube, the ribbed vertical grip and its open foot
+    box(BLK, .03, .014, .07, 0, y0 - RT - .004, z(140), bevel=.003)
+    cyl(BLK, .017, .015, .12, 0, y0 - RT - .072, z(140), axis='y', n=16)
+    for i in range(5): cyl(RUB, .0175, .0175, .006, 0, y0 - RT - .03 - i * .018, z(140), axis='y', n=16)
+    cyl(BLK, .019, .019, .012, 0, y0 - RT - .136, z(140), axis='y', n=16)
+    # top rail with its slots, the side mount block and the optic
+    box(BLK, .026, .012, .29, 0, y0 + RT + .004, z(315), bevel=.002)
+    for i in range(15): box(OGD, .028, .004, .006, 0, y0 + RT + .011, z(180 + i * 19), bevel=0)
+    box(BLK, .016, .05, .13, -.052, y0 + .006, z(320), bevel=.004); box(BLK, .022, .016, .03, -.062, y0 + .012, z(300), bevel=.002)   # left mount and lever
+    for i, zz in enumerate((380, 470)): box(BLK, .03, .02, .022, 0, y0 + RT + .02, z(zz), bevel=.003)   # optic rings
+    oy = y0 + RT + .052
+    cyl(BLK, .026, .026, .13, 0, oy, z(420), n=24)                                                      # optic body
+    cyl(BLK, .033, .03, .05, 0, oy, z(345), n=24); cyl(M('cg_glass', 0x16232c, .12, .7), .027, .027, .003, 0, oy, z(320), n=24)  # objective and its lens
+    cyl(BLK, .022, .026, .05, 0, oy, z(505), n=24); cyl(RUB, .024, .024, .02, 0, oy, z(535), n=24)      # eyepiece and the rubber eyecup
+    cyl(BLK, .014, .014, .022, 0, oy + .035, z(430), axis='y', n=16); cyl(BLK, .014, .014, .022, .035, oy, z(430), axis='x', n=16)  # turrets
+    # trigger housing, guard, trigger and the raked pistol grip
+    box(OGD, .034, .03, .15, 0, y0 - RT - .01, z(335), bevel=.004)
+    prism(OG, [(z(260), y0 - RT - .025), (z(260), y0 - RT - .075), (z(330), y0 - RT - .075), (z(330), y0 - RT - .068), (z(267), y0 - RT - .068), (z(267), y0 - RT - .025)], -.004, .004, bevel=0)
+    prism(BLK, [(z(310), y0 - RT - .024), (z(304), y0 - RT - .05), (z(310), y0 - RT - .058), (z(316), y0 - RT - .05), (z(315), y0 - RT - .024)], -.003, .003, bevel=0)
+    prism(BLK, [(z(335), y0 - RT - .022), (z(330), y0 - RT - .06), (z(350), y0 - RT - .125), (z(395), y0 - RT - .128), (z(388), y0 - RT - .06), (z(392), y0 - RT - .022)], -.017, .017, bevel=.006)
+    for i in range(4): prism(RUB, [(z(343 + i * 3), y0 - RT - .055 - i * .016), (z(338 + i * 3), y0 - RT - .066 - i * .016), (z(389 + i * 3), y0 - RT - .066 - i * .016), (z(386 + i * 3), y0 - RT - .055 - i * .016)], -.0175, .0175, bevel=0)
+    # straps, the black shoulder pad, the carry handle
+    for zz in (430, 695): cyl(BLK, RT + .004, RT + .004, .012, 0, y0, z(zz), n=32)
+    cyl(RUB, RT + .003, RT + .003, .25, 0, y0, z(645), n=32)
+    for zz in (495, 650): strut(OG, (0, y0 + RT - .004, z(zz)), (0, y0 + RT + .045, z(zz + (20 if zz < 600 else -20))), r=.009)
+    strut(OG, (0, y0 + RT + .045, z(515)), (0, y0 + RT + .045, z(630)), r=.011)
+    for i in range(6): ring(BLK, .012, .002, 0, y0 + RT + .045, z(530 + i * 18))
+    # rear support leg folded under the shoulder pad
+    box(OGD, .03, .016, .05, 0, y0 - RT - .004, z(565), bevel=.003)
+    cyl(OGD, .011, .011, .1, 0, y0 - RT - .06, z(560), axis='y', n=12)
+    prism(BLK, [(z(570), y0 - RT - .01), (z(585), y0 - RT - .02), (z(620), y0 - RT - .05), (z(612), y0 - RT - .1), (z(600), y0 - RT - .1), (z(605), y0 - RT - .055), (z(575), y0 - RT - .028)], -.006, .006, bevel=.002)
+    # the venturi: hinged locking ring with its handle, then the flared cone
+    cyl(BRZ, RT + .008, RT + .008, .05, 0, y0, z(795), n=32)
+    for zz in (775, 815): ring(BLK, RT + .009, .002, 0, y0, z(zz))
+    box(BRZ, .022, .03, .045, .05, y0 - .02, z(795), bevel=.003); box(BRZ, .022, .03, .045, .05, y0 + .03, z(795), bevel=.003)   # hinge blocks
+    strut(BLK, (0, y0 + RT + .006, z(790)), (0, y0 + RT + .035, z(790)), r=.004); sph(BLK, .009, 0, y0 + RT + .04, z(790))       # latch lever
+    cyl(OG, .072, RT + .002, .18, 0, y0, z(910), n=32)
+    cyl(BLK, .075, .075, .012, 0, y0, z(1000), n=32); cyl(RUB, .064, .064, .004, 0, y0, z(1007), n=32)  # rim and the dark mouth
+elif KIND == 'stg':
+    # FIM-92 Stinger from the photo: millimetres from the front of the tube backwards, z = (mm - 540) / 1000
+    z = lambda mm: (mm - 540) / 1000; y0 = .02; RT = .036
+    OD, ODL, BLK, RUB, GRN, YEL = M('st_od', 0x3c4130, .65, .15), M('st_od_l', 0x4a5039, .6, .2), M('st_black', 0x141414, .55, .3), M('st_rubber', 0x0c0c0c, .9), M('st_green', 0x1f7a3a, .5), M('st_yel', 0xb5a24a, .7)
+    cyl(OD, RT, RT, 1.4, 0, y0, z(760), n=28)                                                            # the launch tube
+    cyl(RUB, .045, .045, .05, 0, y0, z(25), n=28); cyl(GRN, .0455, .0455, .012, 0, y0, z(55), n=28)       # front cover with its green band
+    cyl(RUB, .058, .052, .12, 0, y0, z(1460), n=28); cyl(GRN, RT + .002, RT + .002, .014, 0, y0, z(1385), n=28)   # rear cover and band
+    for zz in (700, 1000): ring(BLK, RT + .001, .0015, 0, y0, z(zz))
+    for i in range(3): box(YEL, .002, .006, .12 - i * .02, .036, y0 + .012 - i * .009, z(720 + i * 10), bevel=0)   # stencilled markings
+    box(YEL, .002, .006, .05, .036, y0 + .005, z(1180), bevel=0)
+    # the gripstock body clamped under and beside the front of the tube
+    box(OD, .07, .055, .6, 0, y0 - .03, z(360), bevel=.006)
+    box(ODL, .072, .016, .55, 0, y0 - .062, z(370), bevel=.004)
+    box(BLK, .074, .016, .09, 0, y0 - .03, z(250), bevel=.002)                                            # dark window on the side
+    for i in range(4): box(BLK, .073, .004, .03, 0, y0 - .045, z(470 + i * 40), bevel=0)
+    # sight assembly on top: the long plate, the sight box and the front frame
+    box(BLK, .05, .008, .58, -.005, y0 + .06, z(350), bevel=.002)
+    for zz in (90, 300, 560): box(OD, .012, .03, .02, -.005, y0 + .045, z(zz), bevel=.002)
+    box(OD, .06, .05, .14, -.01, y0 + .085, z(520), bevel=.005); box(BLK, .03, .02, .03, -.01, y0 + .115, z(520), bevel=.003)
+    cyl(BLK, .012, .012, .03, -.03, y0 + .08, z(600), n=14)                                                # eyepiece
+    box(OD, .04, .03, .05, .0, y0 + .075, z(460), bevel=.004)
+    # battery coolant unit standing under the front of the gripstock
+    cyl(OD, .022, .022, .16, 0, y0 - .14, z(370), axis='y', n=18); cyl(RUB, .03, .03, .03, 0, y0 - .225, z(370), axis='y', n=18)
+    cyl(BLK, .024, .024, .01, 0, y0 - .07, z(370), axis='y', n=18)
+    # trigger, guard and the pistol grip
+    prism(BLK, [(z(470), y0 - .07), (z(468), y0 - .1), (z(476), y0 - .104), (z(480), y0 - .07)], -.003, .003, bevel=0)
+    prism(OD, [(z(440), y0 - .07), (z(440), y0 - .12), (z(500), y0 - .12), (z(500), y0 - .114), (z(446), y0 - .114), (z(446), y0 - .07)], -.004, .004, bevel=0)
+    prism(BLK, [(z(500), y0 - .07), (z(495), y0 - .2), (z(545), y0 - .205), (z(560), y0 - .07)], -.017, .017, bevel=.006)
+    for i in range(4): box(RUB, .0352, .006, .05, 0, y0 - .1 - i * .025, z(525 - i * 2), bevel=0)
+    # the sling from the front of the sight to the tube behind the grip
+    pts = [(-.03, y0 + .07, z(180)), (-.04, y0 + .14, z(360)), (-.04, y0 + .16, z(560)), (-.035, y0 + .12, z(780)), (-.03, y0 + .04, z(900))]
+    for a_, b_ in zip(pts, pts[1:]): strut(BLK, a_, b_, r=.005, n=6)
+    box(ODL, .012, .012, .025, -.04, y0 + .16, z(560), bevel=.002)
 else:
     # Glock 17 Gen 4 from the photos: millimetre profile (x from the back of the slide forwards, y up from the slide's underside)
     k = .00102; Z = lambda x: .015 - x * k; Y = lambda y: .0114 + y * k
