@@ -13,7 +13,7 @@ import { npcs } from '../characters.js';
 function nearestTruck() {
   let best = null, bd = 4.8;
   for (const t of trucks) {
-    if (t.wrecked || t.civ || t.launcher) continue;
+    if (t.wrecked || t.civ || t.launcher || t.tank) continue;
     if (t.team === 'enemy' && (t.gunner && t.gunner.alive || npcs.some(n => n.truck === t && n.alive))) continue; // a technical whose crew are all dead can be taken
     const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
     if (d < bd) { bd = d; best = t; }
@@ -106,7 +106,8 @@ function updateTruck(t, dt) {
     const want = Math.atan2(Math.sin(player.yaw + PI - t.yaw), Math.cos(player.yaw + PI - t.yaw));
     if (player.seat !== 'drive') { t.aimYaw = want; t.aimPitch = -player.pitch; }
     if (player.seat !== 'drive' && later.input.fire && t.fireCd <= 0 && t.heat < 1) { heavyFire(t, true); t.fireCd = 60 / (t.kind === 'zu' ? 330 : t.kind === 'rkt' ? 110 : HEAVY.rpm); t.heat += .028; if (t.heat >= 1) { t.heat = 1.6; later.say('الرشاش حامي! انتظر'); } }
-  } else if (t.boss && !t.wrecked) bossDrive(t, dt);
+  } else if (t.tank) later.tankDrive(t, dt);
+  else if (t.boss && !t.wrecked) bossDrive(t, dt);
   else if (t.convoy && !t.wrecked && t.gunner && t.gunner.alive) later.convoyDrive(t, dt);
   else if (t.escort && !t.wrecked) later.escortDrive(t, dt);
   else if (t.drive && t.team === 'enemy' && t.gunner && t.gunner.alive) aiDrive(t, dt);

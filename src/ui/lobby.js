@@ -142,8 +142,13 @@ function renderKit() {
 function renderAll() { renderTop(); renderProfile(); renderCards(); renderKit(); }
 
 // ---------- windows ----------
-const NEWS_VER = 9;
+const NEWS_VER = 12;
 const NEWS = [
+  'عواصف رملية وأمطار أثناء المعركة تضعف الرؤية عليك وعلى العدو، واختر الجو الذي تريده من أسفل الشاشة الرئيسية',
+  'مظليون للعدو يقفزون من طائرة إنزال: اضربهم في الجو أو أسقط الطائرة بالصاروخ الحراري قبل أن يقفزوا',
+  'زوارق سريعة تهاجم من البحر في عدن والحديدة، وألغام مضادة للدروع تزرعها في الطريق بزر K أو زر «لغم» في الجوال',
+  'دبابات للعدو في شوارع المدن: الرصاص لا يؤثر فيها، دمّرها بالآر بي جي أو الكونكورس أو الدرون، وضربها من الخلف أقوى',
+  'معارك ليلية: اختر «ليل» من أسفل الشاشة الرئيسية، وشغّل المنظار الليلي بزر L أو زر «ليلي» في الجوال',
   'ثلاث محافظات جديدة بتضاريس ومبانٍ وشوارع حقيقية: عمران، صعدة، والحديدة على البحر الأحمر مع الميناء · وتحديث تعز وجبل صبر',
   'صاروخ ستريلا أرض-جو بقفل حراري لإسقاط المروحيات والدرونات، وصاروخ تكتيكي موجّه للأهداف البعيدة',
   'أعداء جدد: المهرّبون (اعترض القوافل قبل هروبها) وقطّاع الطرق (طهّر الكمائن على الطرق الجبلية)',
@@ -195,7 +200,8 @@ const VEH = [
   ['درون FPV', 'تقوده بنفسك وتفجّره على الهدف'],
   ['منصة صواريخ', 'صاروخ بعيد المدى عند السيطرة على المنصة'],
   ['صاروخ تكتيكي موجّه', 'من قائمة الإسناد (أو T): حدّد الهدف بالتصويب، فيصل الصاروخ من الخلف ويضرب من الأعلى · للمدرعات والتحصينات ومقرات العدو'],
-  ['مروحية معادية', 'تظهر في المعارك الطويلة وتقصف بالصواريخ · أسقطها بصاروخ ستريلا أرض-جو (اقفل عليها حتى تسمع النغمة الثابتة)'],
+  ['طائرة حربية معادية', 'تأتي على ارتفاع منخفض وتلقي صفًا من القنابل ثم تعود · ابتعد عن خط سيرها وأسقطها بالصاروخ الحراري · تطلق بالونات حرارية قد تخدع الصاروخ، فاضرب مرة ثانية'],
+  ['مروحية معادية', 'تظهر في المعارك الطويلة وتقصف بالصواريخ · أسقطها بصاروخ ستريلا أرض-جو (وجّهه نحوها واضرب، والصاروخ يلحق حرارتها وحده)'],
 ];
 function drawLogi(tab) {
   const W = Object.entries(WEAPONS).map(([k, w]) => `<div class="li">${IMG[k] ? `<img src="assets/wpn/${IMG[k]}.webp" alt="">` : ico(w.side ? 'pistol' : 'rifle')}<div><b>${w.name}</b><small>ضرر ${w.dmg}${w.pellets ? '×' + w.pellets : ''} · ${w.rpm} طلقة/د · مخزن ${w.mag} · مدى ${w.range} م${w.zoom ? ' · مكبّر ×' + w.zoom : ''}${w.rocket ? ' · مقذوف' : ''}</small></div></div>`).join('');
@@ -218,6 +224,8 @@ function initLobby(d) {
   $('lbMX').onclick = closeModal; $('lbModal').onclick = e => { if (e.target === $('lbModal')) closeModal(); };
   $('kitSave').onclick = () => { applyKit(); slot = null; renderKit(); $('kitSave').classList.add('saved'); setTimeout(() => $('kitSave').classList.remove('saved'), 1200); };
   $('pname').onchange = () => { P.name = $('pname').value.trim().slice(0, 16) || 'صايل'; saveP(); renderProfile(); };
+  $('tod').value = SET.night ? 'n' : 'd'; $('tod').onchange = () => { SET.night = $('tod').value === 'n'; saveSet(); $('load').classList.remove('hide'); $('lt').textContent = SET.night ? 'جاري تجهيز المعركة الليلية…' : 'جاري تجهيز معركة النهار…'; location.reload(); };
+  $('wx').value = SET.wx; $('wx').onchange = () => { SET.wx = $('wx').value; saveSet(); };
   $('mode').value = SET.mode; $('mode').onchange = () => { SET.mode = $('mode').value; saveSet(); };
   const rng = (id, key, fmt) => { const r = $(id); r.value = SET[key]; $(id + 'V').textContent = fmt(SET[key]); r.oninput = () => { SET[key] = +r.value; $(id + 'V').textContent = fmt(SET[key]); saveSet(); setVolume(); }; };
   rng('msens', 'msens', v => v.toFixed(1)); rng('vol', 'vol', v => Math.round(v * 100) + '%'); rng('voice', 'voice', v => Math.round(v / 1.5 * 100) + '%');

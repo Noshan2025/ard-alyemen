@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { LV, PI, clamp, groundNor, groundTex, lerp, scene, later } from '../core.js';
 import { whiteMat } from './houses.js';
+import { look, refine, openness, pieces, ground } from './mountain.js';
+import { seaWater } from './water.js';
 // ================= TERRAIN =================
 let N, SIZE, H;
-const HS = 0.135, PLAY = 300;
+const HS = 0.135, PLAY = LV.play || 300;
 const castle = new THREE.Vector3();
 let seaY = -1e9;
 let village = new THREE.Vector3(), startPos = new THREE.Vector3(), roadA = new THREE.Vector2(), roadB = new THREE.Vector2();
@@ -28,6 +30,27 @@ function vnoise(x, z) {
   return lerp(lerp(hash(i, j), hash(i + 1, j), u), lerp(hash(i, j + 1), hash(i + 1, j + 1), u), v);
 }
 
+// ---- the real shoreline, traced from the satellite photo: the elevation data shows the open sea as flat ground a hair above
+// its own sea level, so on its own it cannot tell water from beach. Signed distance to the shore, + out at sea, - inland ----
+let shore = null;
+function setShore(d) {
+  shore = d; if (!d) return; const n = d.n; // the traced outline follows the photo's pixels: smooth it
+  for (let p = 0; p < 2; p++) { const s = d.d, o = s.slice(); for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { const k = j * n + i; o[k] = (s[k] * 2 + s[k - 1] + s[k + 1] + s[k - n] + s[k + n]) / 6; } d.d = o; }
+}
+function seaDist(x, z) {
+  if (!shore) return -1e3;
+  const n = shore.n, D = shore.d, u = clamp((x / 1280 + .5) * (n - 1), 0, n - 1.001), v = clamp((z / 1280 + .5) * (n - 1), 0, n - 1.001), i = u | 0, j = v | 0, k = j * n + i;
+  return lerp(lerp(D[k], D[k + 1], u - i), lerp(D[k + n], D[k + n + 1], u - i), v - j);
+}
+function carveSea(again) { // a shelving sea bed, and a beach that climbs gently from the water to the real ground behind it
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const k = j * N + i, s = seaDist(gx(i), gx(j));
+    if (s > 0) H[k] = Math.min(again ? H[k] : 1e9, seaY - Math.min(11, s * .07 + Math.max(0, s - 14) * .16));
+    else if (again) { if (s > -24) H[k] = Math.min(H[k], seaY - s * .1 + (s * s) * .0045); } // the town and road never end in a step at the water
+    else { const t = clamp(-s / 34, 0, 1), w = t * t * (3 - 2 * t); H[k] = lerp(seaY - s * .075, Math.max(H[k], seaY + 2.1), w); }
+  }
+}
+
 function prepareTerrain(data) {
   N = data.n; SIZE = 1280;
   H = new Float32Array(data.h.map(v => v * (LV.hs || HS)));
@@ -40,6 +63,7 @@ function prepareTerrain(data) {
     }
   }
   if (LV.sea) seaY = (data.sea || 0) * (LV.hs || HS);
+  if (shore) carveSea();
   const wet = (x, z, m) => hAt(x, z) < seaY + m;
   if (LV.dunes) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { // procedural barchan dunes on the flat desert
     const x = gx(i), z = gx(j), w = vnoise(x * .008 + 7, z * .008), r = Math.abs(Math.sin(x * .03 + z * .011 + vnoise(x * .012, z * .012) * 5));
@@ -71,7 +95,7 @@ function prepareTerrain(data) {
     for (let k = 0; k < 16; k++) { const a = k / 16 * PI * 2; for (const r of [14, 30]) { const d = hAt(x + Math.cos(a) * r, z + Math.sin(a) * r) - c; s += d * d; } }
     if (s < best) { best = s; village.set(x, LV.sea ? Math.max(c, seaY + 1.8) : c, z); }
   }
-  if (LV.at) village.set(LV.at[0], hAt(LV.at[0], LV.at[1]), LV.at[1]); // the town stands where the real one does
+  if (LV.at) village.set(LV.at[0], shore ? Math.max(hAt(LV.at[0], LV.at[1]), seaY + 2.4) : hAt(LV.at[0], LV.at[1]), LV.at[1]); // the town stands where the real one does
   // start point: direction with gentlest path
   let bc = 1e9, bdir = 0;
   for (let k = 0; k < 16; k++) {
@@ -82,6 +106,7 @@ function prepareTerrain(data) {
     if (hAt(ex, ez) < seaY + 2) continue;
     if (m < bc) { bc = m; bdir = a; }
   }
+  if (LV.startA != null) bdir = LV.startA; // the coast road
   roadA.set(village.x + Math.cos(bdir) * (LV.road + 10), village.z + Math.sin(bdir) * (LV.road + 10));
   roadB.set(village.x, village.z);
   later.setupStreet();
@@ -135,6 +160,11 @@ function prepareTerrain(data) {
     }
     castle.y = hAt(castle.x, castle.z);
   }
+  const ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const quiet = [[village.x, village.z, LV.flatR + 10], ...later.sites.map(p => [p.x, p.z, 48])]; if (LV.castle) quiet.push([castle.x, castle.z, 40]);
+  [H, N] = refine(H, N, SIZE, { vnoise, base: village.y, floor: LV.sea ? seaY + 2 : -1e9, edge: PLAY + 14,
+    keep: (x, z) => { let k = ss(20, 38, segDist(x, z, roadA, roadB)[0]); for (const [a, b, r] of quiet) k = Math.min(k, ss(r, r + 24, Math.hypot(x - a, z - b))); return later.inStreet(x, z, 14) ? 0 : k; } });
+  if (shore) carveSea(true);
   startPos.set(roadA.x, hAt(roadA.x, roadA.y), roadA.y);
 }
 
@@ -181,14 +211,14 @@ function buildTerrain() {
     const [rd] = segDist(x, z, roadA, roadB);
     if (rd < 4.5) { if (LV.wallR) t.setRGB(.5, .48, .45, THREE.SRGBColorSpace); else t.setRGB(.74, .62, .47, THREE.SRGBColorSpace); c.lerp(t, clamp((4.5 - rd) / 2, 0, .9)); }
     if (later.hasSat) later.satTint(c, rd < 4.5 ? clamp((4.5 - rd) / 2, 0, .9) : 0); // the satellite photo carries the colour
-    col.set([c.r, c.g, c.b], k * 3);
+    const op = openness(H, N, k % N, k / N | 0); col.set([c.r * op, c.g * op, c.b * op], k * 3); // shade pooled in the gullies
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: groundTex, normalMap: groundNor, normalScale: new THREE.Vector2(.9, .9), roughness: .97 }));
-  if (later.hasSat) later.satMaterial(m.material);
-  m.receiveShadow = true;
-  scene.add(m);
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: groundTex, normalMap: groundNor, normalScale: new THREE.Vector2(.9, .9), roughness: .97 });
+  if (later.hasSat) later.satMaterial(mat);
+  pieces(geo, N, mat, scene);
   if (LV.sea) {
+    if (shore) { ground.uniforms.shoreY.value = seaY; scene.add(seaWater(shore, seaY)); return; }
     const w = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000), new THREE.MeshStandardMaterial({ color: LV.pal === "aden" ? 0x2aa7bd : 0x27c0cf, emissive: 0x0b5a6a, emissiveIntensity: .55, roughness: .22, metalness: 0, transparent: true, opacity: .72, depthWrite: false }));
     w.rotation.x = -PI / 2; w.position.y = seaY; w.receiveShadow = true; scene.add(w);
   }
@@ -216,4 +246,4 @@ function crown(x, z, w, d, y) {
   n(d, (o, corner) => { if (!corner) for (const sx of [-1, 1]) crenels.push([x + sx * w / 2, y + .28, z + o, 1, false]); });
 }
 
-export { N, SIZE, H, HS, PLAY, castle, seaY, village, startPos, roadA, roadB, hRaw, hAt, gx, segDist, hash, vnoise, prepareTerrain, solids, buildTerrain, box, addSolid, houses, crenels, texBox, crown };
+export { N, SIZE, H, HS, PLAY, castle, seaY, village, startPos, roadA, roadB, hRaw, hAt, gx, segDist, hash, vnoise, prepareTerrain, setShore, seaDist, solids, buildTerrain, box, addSolid, houses, crenels, texBox, crown };

@@ -8,6 +8,8 @@ import { sfx, speak, stopReloadSnd } from '../audio.js';
 import { mat } from '../characters.js';
 import { akModel, amrModel, lawModel, m4Model, m60Model, pkModel, rpgModel, svdModel } from '../vehicles/enemy.js';
 import { addArms, pumpArm, reloadArms } from './arms.js';
+import { foregrip, rearHandle } from './foregrip.js';
+import { dressGun, groundModel } from './gunlook.js';
 // ================= PLAYER =================
 const player = {
   pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, hp: 100, alive: true, onGround: true,
@@ -22,6 +24,8 @@ const pickups = [];
 // a weapon lying on the ground: receiver, barrel, magazine and wooden stock, laid flat
 const gunMats = { metal: new THREE.MeshStandardMaterial({ color: 0x1d1b19, roughness: .5, metalness: .6 }), wood: new THREE.MeshStandardMaterial({ color: 0x6b3a1e, roughness: .8 }), tube: new THREE.MeshStandardMaterial({ color: 0x3e4a2a, roughness: .7 }) };
 function groundGun(k) {
+  const real = groundModel(k, { ak: akModel, m4: m4Model, pk: pkModel, pkm: m60Model, rpg: rpgModel, sn: svdModel, amr: amrModel, law: lawModel, sg: sgModel }[k] || ATW[k], LOOSE[k] || /^kon_legs_d/);
+  if (real) { const w = new THREE.Group(); w.add(real); w.rotation.set(0, Math.random() * PI * 2, PI / 2); return w; }
   const g = new THREE.Group(), B = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; g.add(b); };
   if (k === 'rpg') { const t = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, 1.0, 10), gunMats.tube); t.rotation.x = PI / 2; g.add(t);
     const w = new THREE.Mesh(new THREE.ConeGeometry(.08, .3, 10), gunMats.tube); w.rotation.x = PI / 2; w.position.z = .62; g.add(w); B(.04, .12, .05, gunMats.wood, 0, -.08, .1); }
@@ -29,9 +33,17 @@ function groundGun(k) {
     if (k === 'pkm' || k === 'pk') { B(.12, .12, .12, gunMats.tube, .07, -.06, .02); B(.02, .16, .02, gunMats.metal, 0, -.08, .5); } else B(.05, .16, .07, gunMats.metal, 0, -.11, .07); }
   g.rotation.set(0, Math.random() * PI * 2, PI / 2); return g;
 }
+// roads and pavements lie a hand's breadth above the terrain: find the surface a dropped weapon rests on
+let paved = null; const _ray = new THREE.Raycaster(), _dn = new THREE.Vector3(0, -1, 0);
+function restY(x, z, y) {
+  if (!paved) { paved = []; scene.traverse(o => { if (o.isMesh && o.receiveShadow && [].concat(o.material).some(m => m.polygonOffset)) paved.push(o); }); }
+  _ray.set(new THREE.Vector3(x, y + .7, z), _dn); _ray.far = .8; const h = _ray.intersectObjects(paved, false)[0]; return h ? Math.max(y, h.point.y) : y;
+}
+// fold the weapons fighters drop ahead of time, one at a time, so the first one to fall does not make the game stutter
+{ const todo = ['ak', 'pk', 'rpg'], t = setInterval(() => { const k = todo[0], m = { ak: akModel, pk: pkModel, rpg: rpgModel }[k]; if (!m) return; groundModel(k, m); todo.shift(); if (!todo.length) { clearInterval(t); restY(player.pos.x, player.pos.z, player.pos.y); } }, 700); }
 function addPickup(type, x, z, y, k) {
   const m = type === 'wpn' ? groundGun(k) : new THREE.Mesh(new THREE.BoxGeometry(type === 'med' ? .55 : .7, .38, .45), pickMats[type]); m.castShadow = true;
-  const py = y ?? hAt(x, z); m.position.set(x, py + (type === 'wpn' ? .07 : .25), z); scene.add(m);
+  const py = type === 'wpn' ? restY(x, z, y ?? hAt(x, z)) : y ?? hAt(x, z); m.position.set(x, py + (type === 'wpn' ? .045 : .25), z); scene.add(m);
   pickups.push({ type, m, x, z, y: py, k });
   // keep the ground from filling up with dropped weapons: the oldest one goes first
   const ws = pickups.filter(p => p.type === 'wpn'); if (ws.length > 14) { const o = ws[0]; scene.remove(o.m); pickups.splice(pickups.indexOf(o), 1); }
@@ -47,7 +59,7 @@ function takeWeapon(k) {
 }
 function updatePickups(dt) {
   for (let i = pickups.length - 1; i >= 0; i--) {
-    const p = pickups[i]; p.m.rotation.y += dt * 1.5;
+    const p = pickups[i]; if (p.type !== 'wpn') p.m.rotation.y += dt * 1.5; // a dropped weapon lies still
     if (!player.alive || player.vehicle || Math.hypot(player.pos.x - p.x, player.pos.z - p.z) > 1.8 || Math.abs(player.pos.y - p.y) > 2) continue;
     if (p.type === 'wpn') { if (player.downed || !takeWeapon(p.k)) continue; }
     else if (p.type === 'med') { if (player.med >= 4) continue; player.med++; later.feed('أخذت حقيبة إسعاف أولي'); }
@@ -181,11 +193,15 @@ const flameTex = canvasTex(128, 128, (g, w, h) => {
 vmFlash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: 0xffffff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false }));
 vmFlash.renderOrder = 999;
 // replace the drawn rifle in g with a textured model fitted to the same length and position; returns the new muzzle z
-function fitGunModel(g, model, top, grow = 1) {
+// spare rounds the model's author laid beside the rifle, and the part whose middle is the bore (a side-hung box or bipod must not push the barrel off the sight line)
+const LOOSE = { amr: /^(duplicated_34|pCylinder74)_A_misc/ }, BORE = { amr: /^barrel_A/, pkm: /^polySurface320/, ak: /^r_barrel/ };
+function fitGunModel(g, model, top, grow = 1, kind) {
   const bb = new THREE.Box3().setFromObject(g);
   for (const c of [...g.children]) g.remove(c);
-  const m = model.clone(true), mb = new THREE.Box3().setFromObject(m), k = (bb.max.z - bb.min.z) * grow / (mb.max.z - mb.min.z);
-  m.scale.multiplyScalar(k); m.position.set(-(mb.min.x + mb.max.x) / 2 * k, (bb.max.y - top) - mb.max.y * k, bb.max.z - mb.max.z * k);
+  const m = model.clone(true), out = []; if (LOOSE[kind]) m.traverse(o => { if (LOOSE[kind].test(o.name)) out.push(o); }); for (const o of out) o.removeFromParent();
+  const mb = new THREE.Box3().setFromObject(m); let cx = (mb.min.x + mb.max.x) / 2; if (BORE[kind]) m.traverse(o => { if (o.isMesh && BORE[kind].test(o.name)) { const b = new THREE.Box3().setFromObject(o); cx = (b.min.x + b.max.x) / 2; } });
+  const k = (bb.max.z - bb.min.z) * grow / (mb.max.z - mb.min.z);
+  m.scale.multiplyScalar(k); m.position.set(-cx * k, (bb.max.y - top) - mb.max.y * k, bb.max.z - mb.max.z * k);
   g.add(m); return bb.max.z - (mb.max.z - mb.min.z) * k;
 }
 function buildViewModel(kind, model) {
@@ -233,7 +249,7 @@ function buildViewModel(kind, model) {
     mz = -.19;
   } else if (kind === 'ak' || kind === 'm4') {
     mz = kind === 'ak' ? buildAK(g) : buildM4(g);
-    if (kind === 'ak' && akModel) fitGunModel(g, akModel, .015);
+    if (kind === 'ak' && akModel) fitGunModel(g, akModel, .015, 1, 'ak');
     if (kind === 'm4' && m4Model) fitGunModel(g, m4Model, .01);
   } else {
     const long = kind === 'amr' ? .95 : kind === 'sn' ? .75 : kind === 'pkm' ? .6 : kind === 'sg' ? .55 : .45;
@@ -248,9 +264,9 @@ function buildViewModel(kind, model) {
     B(.03, .1, .04, dk, 0, -.08, .05);
     mz = -.3 - long - .02;
     if (kind === 'sn' && svdModel) mz = fitGunModel(g, svdModel, -.03, 1.25);
-    if (kind === 'amr' && amrModel) mz = fitGunModel(g, amrModel, -.04, 1.3);
+    if (kind === 'amr' && amrModel) mz = fitGunModel(g, amrModel, -.04, 1.3, 'amr');
     if (kind === 'pkm' && model === 'pk') { if (pkModel) mz = fitGunModel(g, pkModel, -.01, 1.12); }
-    else if (kind === 'pkm' && m60Model) mz = fitGunModel(g, m60Model, -.02, 1.3);
+    else if (kind === 'pkm' && m60Model) mz = fitGunModel(g, m60Model, -.02, 1.3, 'pkm');
     if (kind === 'law' && lawModel) mz = fitGunModel(g, lawModel, -.07, 1.45);
   }
   // arms
@@ -260,6 +276,8 @@ function buildViewModel(kind, model) {
     if (kind === 'kon') { g.userData.legF = m.getObjectByName('kon_legs_f'); g.userData.legD = m.getObjectByName('kon_legs_d'); if (g.userData.legD) g.userData.legD.visible = false; } }
   if (kind === 'sg' && sgModel) { for (const c of [...g.children]) g.remove(c); const m = sgModel.clone(true); g.add(m); mz = -.87;
     const pump = m.getObjectByName('sg_pump'); if (pump) { g.userData.pump = pump; g.userData.pumpZ = pump.position.z; } }
+  dressGun(g);
+  if (kind === 'ak') g.add(foregrip()); if (kind === 'rpg') g.add(rearHandle());
   addArms(g, kind === 'pkm' && model === 'pk' ? 'pk' : kind);
   vmMuzzle.position.set(0, kind === 'kon' && ATW.kon ? .17 : .02, mz); g.add(vmMuzzle); vmMuzzle.add(vmFlash); vmFlash.scale.setScalar(.28); vmFlash.visible = false;
   vm.add(g); vmGun = g;

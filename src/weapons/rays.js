@@ -62,11 +62,12 @@ const _c = new THREE.Vector3();
 function castRay(o, d, maxT, shooterTeam) {
   let best = { t: Math.min(maxT, rayTerrain(o, d, maxT)), kind: 'ground' };
   for (const s of solids) { const t = rayBox(o, d, s.x0, s.x1, s.y0, s.y1, s.z0, s.z1); if (t < best.t) best = { t, kind: 'wall' }; }
+  if (later.ships?.length && maxT > 20) { const q = later.rayShip(o, d, best.t); if (q.t < best.t) best = { t: q.t, kind: 'ship', obj: q.obj }; }
   for (const n of later.npcs) {
     if (!n.alive || n.team === shooterTeam || n.downed) continue;
     if (Math.abs(n.pos.x - o.x) > maxT + 2 && Math.abs(n.pos.z - o.z) > maxT + 2) continue;
     for (const [hy, r, part] of HITS) {
-      _c.set(n.pos.x, n.pos.y + hy * (n.prone ? .22 : n.crouch ? .62 : 1), n.pos.z); // crouched behind cover: everything sits lower
+      _c.set(n.pos.x, n.pos.y + (n.lf || 0) + hy * (n.prone ? .22 : n.crouch ? .62 : 1), n.pos.z); // crouched behind cover: everything sits lower
       const t = raySphere(o, d, _c, r);
       if (t < best.t) best = { t, kind: 'npc', obj: n, head: part === 'head' };
     }

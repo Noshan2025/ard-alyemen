@@ -43,9 +43,10 @@ const LEVELS = [
   { id: 'taiz', name: 'تعز وجبل صبر', note: 'متاحة', on: true, file: 'taiz.json', osm: 'osm/taiz.json', hs: .12, median: 'tree', street: 140, terr: true, flatR: 82, road: 200, cp: .4, inner: 13, innerR: 66, roofs: 5, castle: true,
     defend: true, title: 'اثبت في الموقع وطهّر تعز', done: 'صمدت في الموقع وتم تطهير تعز', go: 'اذهب إلى الموقع المحصّن واثبت فيه', load: 'تضاريس تعز وجبل صبر', camR: 150, camH: 60,
     sub: 'تعز تحت جبل صبر: ادخل من باب موسى، طهّر السوق والأزقة حول الجامع الأشرفية، واستعد قلعة القاهرة من الغزاة.' },
-  { id: 'aden', name: 'عدن – كريتر', on: true, file: 'aden.json', osm: 'osm/aden.json', hs: .45, jag: 1.3, sea: true, coast: 170, tree: 'palm', clearR: 26, treeN: 110, treeLow: 16, flatR: 92, road: 190, cp: .35, inner: 15, innerR: 74, roofs: 7, castle: true, pal: 'aden', fog: 0xcfc3ae,
-    title: 'طهّر كريتر', done: 'تم تطهير عدن', go: 'تقدّم نحو كريتر داخل فوهة البركان', load: 'تضاريس عدن', camR: 165, camH: 70,
-    sub: 'عدن – كريتر: مدينة داخل فوهة بركان خامد على البحر. طهّر الأسواق والعمارات ذات الشبابيك الخشبية، وحصن صيرة فوق التل، وقوارب المهربين على الساحل.' },
+  { id: 'aden', name: 'عدن – كريتر', on: true, file: 'aden.json', osm: 'osm/aden.json', hs: .45, jag: 1.3, sea: true, coast: 170, shore: 'sea/aden.json', play: 430, at: [215, -124], osmOff: [-39, -12], startA: .97,
+    fogFar: 1050, navy: [['bc', 440, -345, .93], ['ff', 466, 312, .15], ['ff', 592, 205, .55], ['pb', 372, -215, .6], ['pb', 440, 215, 1.2]], tree: 'palm', clearR: 26, treeN: 110, treeLow: 16, flatR: 92, road: 190, cp: .35, inner: 15, innerR: 74, roofs: 7, castle: true, pal: 'aden', fog: 0xcfc3ae,
+    title: 'طهّر كريتر', done: 'تم تطهير عدن', go: 'تقدّم على الساحل نحو كريتر وأغرق البوارج بالصواريخ', load: 'تضاريس عدن', camR: 165, camH: 70,
+    sub: 'عدن – كريتر: مدينة داخل فوهة بركان خامد على البحر. طهّر الأسواق والعمارات ذات الشبابيك الخشبية، وحصن صيرة فوق التل، والشاطئ. بوارج الغزاة في البحر تطلق المروحيات والصواريخ: أغرقها بصواريخك أنت وفرقتك.' },
   { id: 'shibam', name: 'شبام حضرموت', on: true, file: 'shibam.json', osm: 'osm/shibam.json', at: [-27, -11], hs: .25, tree: 'palm', clearR: 110, treeN: 160, treeLow: 6, grove: true, flatR: 125, road: 210, cp: .35, inner: 16, innerR: 56, roofs: 9, rect: [96, 66], pal: 'shibam', fog: 0xd9bc96,
     title: 'طهّر شبام', done: 'تم تطهير شبام', go: 'تقدّم نحو بوابة السور', load: 'تضاريس وادي حضرموت', camR: 150, camH: 80,
     sub: 'شبام حضرموت: مدينة الأبراج الطينية داخل سورها في وادي حضرموت. القناصة فوق الأسطح العالية، فاستخدم القناص 12.7 والإسناد الجوي.' },
@@ -67,9 +68,10 @@ const LEVELS = [
   { id: 'saada', name: 'صعدة', on: true, file: 'saada.json', osm: 'osm/saada.json', at: [0, 0], hs: .22, terr: true, tree: 'acacia', treeN: 60, clearR: 60, flatR: 86, road: 200, cp: .4, inner: 18, innerR: 64, roofs: 10, street: 90, chase: 1, extraTrucks: 1, tough: 1.2, fog: 0xd8c7a8, foe: 'ghuzat',
     depot: true, title: 'فجّر مخزن الذخيرة في صعدة', done: 'تم تفجير المخزن وتطهير صعدة', go: 'تقدّم عبر الشِّعاب نحو مخزن الذخيرة', load: 'تضاريس صعدة', camR: 150, camH: 64,
     sub: 'صعدة: بيوت الطين المبنية بالزّبور طبقة فوق طبقة، وجبال وعرة تحيط بالمدينة. الغزاة في مواقع مشرفة على الشِّعاب والطرق؛ اصعد إليهم وطهّر المرتفعات قبل دخول المدينة.' },
-  { id: 'hodeidah', name: 'الحديدة', on: true, file: 'hodeidah.json', osm: 'osm/hodeidah.json', at: [0, 0], hs: .45, sea: true, coast: 170, tree: 'palm', clearR: 26, treeN: 140, treeLow: 16, flatR: 90, road: 200, cp: .35, inner: 14, innerR: 66, roofs: 7, street: 120, chase: 2, extraTrucks: 2, fog: 0xdcd6c6, foe: 'smug', convoy: true, port: true,
+  { id: 'hodeidah', name: 'الحديدة', on: true, file: 'hodeidah.json', osm: 'osm/hodeidah.json', at: [-178, 125], osmOff: [178, -125], startA: -2.37, hs: .45, sea: true, coast: 170, shore: 'sea/hodeidah.json', play: 430,
+    fogFar: 1050, navy: [['ff', -395, 340, -.9], ['cg', -478, 60, 2.5], ['lhd', -625, 225, .66], ['cg', -610, -75, .8], ['pb', -395, 232, .5], ['pb', -405, 5, .7], ['pb', -360, 400, .5]], tree: 'palm', clearR: 26, treeN: 140, treeLow: 16, flatR: 90, road: 200, cp: .35, inner: 14, innerR: 66, roofs: 7, street: 120, chase: 2, extraTrucks: 2, fog: 0xdcd6c6, foe: 'smug', convoy: true, port: true,
     title: 'اعترض قافلة التهريب في الحديدة', done: 'تم اعتراض القافلة وتطهير الحديدة', go: 'تقدّم نحو الميناء قبل أن تهرب القافلة', load: 'ساحل تهامة', camR: 160, camH: 60,
-    sub: 'الحديدة على البحر الأحمر: نخيل وشاطئ رملي وطريق ساحلي وميناء. المهرّبون يحمّلون قافلة شاحنات وأطقم عند الميناء؛ اعترضها ودمّرها قبل أن تهرب، ثم طهّر المدينة.' },
+    sub: 'الحديدة على البحر الأحمر: نخيل وشاطئ رملي وطريق ساحلي وميناء. المهرّبون يحمّلون قافلة شاحنات وأطقم عند الميناء؛ اعترضها ودمّرها قبل أن تهرب، ثم طهّر الكورنيش والمدينة. بوارج الغزاة في البحر تطلق المروحيات والصواريخ: أغرقها بصواريخك أنت وفرقتك.' },
   { id: 'ghula', name: 'غولة عجيب', on: true, file: 'ghula.json', osm: 'osm/ghula.json', hs: .2, terr: true, tree: 'acacia', treeN: 90, clearR: 60, flatR: 70, road: 200, cp: .4, inner: 16, innerR: 58, roofs: 8, street: 80, chase: 1, extraTrucks: 1, fog: 0xcfc6b4, foe: 'bandit', ambush: true,
     title: 'طهّر غولة عجيب', done: 'تم تطهير غولة عجيب', go: 'تقدّم بين المزارع نحو القرية', load: 'تضاريس غولة عجيب', camR: 150, camH: 60,
     sub: 'غولة عجيب: قرى حجرية وسط المزارع والصوب الزراعية تحت الجبل، ونقيل الغولة يتلوّى صاعداً الجرف. قنّاصة فوق البيوت وسيارات رشاشات. طارد المهربين والغزاة بين البيوت والمزارع.' },
@@ -99,13 +101,15 @@ for (const k in WEAPONS) WEAPONS[k].snd.w = k; HEAVY.snd.w = 'dshk';
 let loadout = ['ak', 'pkm', 'rpg'];
 // player settings: look sensitivity and graphics level (lite = phones that struggle: 1x pixels, no sun shadows, shorter view of distant figures)
 // mode: std (forgiving) / real / hard; vol & voice: master and battle-call volume; msens: mouse sensitivity
-const SET = { sens: 1, msens: 1, lite: false, vol: .8, voice: 1, mute: false, mode: 'real' };
+const SET = { sens: 1, msens: 1, lite: false, vol: .8, voice: 1, mute: false, mode: 'real', night: false, wx: 'auto' };
 try { const o = JSON.parse(localStorage.getItem('yemen_set') || 'null');
-  if (o) { SET.sens = clamp(+o.sens || 1, .4, 2.2); SET.msens = clamp(+o.msens || 1, .4, 2.2); SET.lite = !!o.lite; SET.vol = clamp(o.vol ?? .8, 0, 1); SET.voice = clamp(o.voice ?? 1, 0, 1.5); SET.mute = !!o.mute; SET.mode = ['std', 'real', 'hard'].includes(o.mode) ? o.mode : 'real'; } } catch (e) {}
+  if (o) { SET.sens = clamp(+o.sens || 1, .4, 2.2); SET.msens = clamp(+o.msens || 1, .4, 2.2); SET.lite = !!o.lite; SET.vol = clamp(o.vol ?? .8, 0, 1); SET.voice = clamp(o.voice ?? 1, 0, 1.5); SET.mute = !!o.mute; SET.night = !!o.night; SET.wx = ['auto', 'clear', 'dust', 'rain'].includes(o.wx) ? o.wx : 'auto'; SET.mode = ['std', 'real', 'hard'].includes(o.mode) ? o.mode : 'real'; } } catch (e) {}
 function saveSet() { try { localStorage.setItem('yemen_set', JSON.stringify(SET)); } catch (e) {} }
 try { const s = JSON.parse(localStorage.getItem('yemen_loadout') || 'null'); if (Array.isArray(s) && s.length >= 1 && s.length <= 3 && s.every(k => WEAPONS[k] && !WEAPONS[k].side)) loadout = s; } catch (e) {}
 
+const NIGHT = SET.night; // night battle: chosen in the lobby, fixed until the page loads again
 // ================= RENDERER =================
+if (NIGHT) THREE.ShaderChunk.lights_fragment_end += '\n#ifndef KEEP_LIT\ntotalEmissiveRadiance *= .05;\n#endif\n'; // the soft fill many materials carry for daylight would glow in the dark
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
 renderer.localClippingEnabled = true; // the driver's view through the Hilux cab
@@ -127,7 +131,8 @@ camera.rotation.order = 'YXZ';
 scene.add(camera);
 
 // sun placed where it sits in the Poly Haven sky photo (CC0), so shadows match the sky
-const sunDir = (() => { const el = (.566 - .5) * PI, az = (.5996 - .5) * 2 * PI; /* low evening sun (Poly Haven qwantani_sunset, CC0) */ return new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).normalize(); })();
+const sunDir = NIGHT ? new THREE.Vector3(-.52, .5, .62).normalize() /* the moon */ : (() => { const el = (.566 - .5) * PI, az = (.5996 - .5) * 2 * PI; /* low evening sun (Poly Haven qwantani_sunset, CC0) */ return new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).normalize(); })();
+const SOFT = LV.id === 'sanaa'; // Sana'a's street: open shadows, a softer grade and almost no grain
 const hemi = new THREE.HemisphereLight(0xffe4c4, 0x5b4733, 1.1); scene.add(hemi);
 // real sky light: image-based lighting from an HDR photo of the sky (reflections and soft fill on every model)
 import('../lib/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().setDataType(THREE.FloatType).load('models/env/sky.hdr', t => {
@@ -138,12 +143,16 @@ import('../lib/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader()
     let hr = 0, hg = 0, hb = 0; for (let x = 0; x < W; x++) { const k = ((H / 2 - 2) * W + x) * c; hr += data[k]; hg += data[k + 1]; hb += data[k + 2]; }
     const L = (hr + hg + hb) / 3 / W, sr = L * .95, sg = L * .74, sb = L * .5;
     for (let y = H / 2 - 4; y < H; y++) { const f = Math.min(1, (y - (H / 2 - 4)) / 8); for (let x = 0; x < W; x++) { const k = (y * W + x) * c; data[k] += (sr - data[k]) * f; data[k + 1] += (sg - data[k + 1]) * f; data[k + 2] += (sb - data[k + 2]) * f; } }
+    if (NIGHT) for (let i = 0; i < data.length; i += 4) { const l = Math.min(3, (data[i] + data[i + 1] + data[i + 2]) / 3); data[i] = l * .5; data[i + 1] = l * .72; data[i + 2] = l * 1.15; } // the same sky, drained to moonlight
     t.needsUpdate = true;
   }
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose();
-  scene.environmentIntensity = .5; hemi.intensity = .6; hemi.groundColor.set(0xa8835a); // warm light bounced off the sand
+  scene.environmentIntensity = SOFT ? .62 : .5; hemi.intensity = SOFT ? .72 : .6; hemi.groundColor.set(0xa8835a); // warm light bounced off the sand
+  if (NIGHT) nightFill();
 })).catch(() => {});
 const sun = new THREE.DirectionalLight(0xffb06a, 2.7); // golden late-afternoon light
+function nightFill() { scene.environmentIntensity = .2; hemi.intensity = .55; hemi.color.set(0x8fb0ea); hemi.groundColor.set(0x3a4560); }
+if (NIGHT) { sun.color.set(0xa9c4ff); sun.intensity = .95; nightFill(); }
 sun.castShadow = true;
 sun.shadow.mapSize.set(isTouch ? 1024 : 2048, isTouch ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 500 });
@@ -154,9 +163,9 @@ scene.add(sun, sun.target);
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: isTouch ? 0 : 4 });
 const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), postScene = new THREE.Scene();
 const postMat = new THREE.ShaderMaterial({
-  uniforms: { t: { value: rt.texture }, px: { value: new THREE.Vector2(1, 1) }, time: { value: 0 }, hurt: { value: 0 }, sup: { value: 0 } },
+  uniforms: { t: { value: rt.texture }, px: { value: new THREE.Vector2(1, 1) }, time: { value: 0 }, hurt: { value: 0 }, sup: { value: 0 }, nv: { value: 0 } },
   vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader: `uniform sampler2D t;uniform vec2 px;uniform float time,hurt,sup;varying vec2 vU;
+  fragmentShader: `uniform sampler2D t;uniform vec2 px;uniform float time,hurt,sup,nv;varying vec2 vU;
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main(){
   vec2 d=vU-.5;float r2=dot(d,d);
@@ -166,18 +175,19 @@ void main(){
   vec3 sh=clamp(c*4.-nb,-.25,.25)/(1.+c);c=max(c+sh*.12,0.);
   float se=smoothstep(.03,.4,r2*1.8)*sup;
   if(se>.01){vec3 bl=texture2D(t,vU+d*px*-60.*se).rgb+texture2D(t,vU+vec2(px.x,-px.y)*7.*se).rgb+texture2D(t,vU-vec2(px.x,-px.y)*7.*se).rgb+texture2D(t,vU-px*7.*se).rgb;c=mix(c,bl*.25,min(1.,se*1.3));}
+  ${NIGHT ? 'float dl=dot(c,vec3(.3,.6,.1));c*=1.+.9*(1.-smoothstep(0.,.10,dl));c+=vec3(.0006,.0009,.0016);if(nv>0.){vec3 w=vec3(.35,.5,.3);float a=dot(c,w);a+=.5*max(0.,dot(texture2D(t,vU+px*5.).rgb+texture2D(t,vU-px*5.).rgb+texture2D(t,vU+vec2(px.x,-px.y)*9.).rgb+texture2D(t,vU-vec2(px.x,-px.y)*9.).rgb,w)*.25-.25);c=mix(c,vec3(a*9.5/(1.+a*2.4)),nv);}' : ''}
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   vec3 g=gl_FragColor.rgb;
   float l=dot(g,vec3(.299,.587,.114));
   g=mix(vec3(l),g,.9);
-  g=(g-.5)*1.07+.5;
-  g*=vec3(1.03,1.0,.95);
-  g+=vec3(.012,.008,0.)*(1.-l);
+  g=(g-.5)*${SOFT ? '1.02' : '1.07'}+.5;
+  ${NIGHT ? 'g=mix(vec3(l)*vec3(.78,.95,1.28),g,.45+.55*smoothstep(.04,.4,l));' : 'g*=vec3(1.03,1.0,.95);g+=vec3(.012,.008,0.)*(1.-l);'}
   g*=1.-smoothstep(.15,.8,r2*1.6)*.3;
   g=mix(g,vec3(.55,0.,0.),hurt*smoothstep(.05,.5,r2*2.)*.6);
   float le=dot(g,vec3(.299,.587,.114));g=mix(g,vec3(le)*.5,se*.8);
-  g+=(hash(vU*1000.+fract(time)*61.)-.5)*.016;
+  g+=(hash(vU*1000.+fract(time)*61.)-.5)*${SOFT ? '.005' : '.016'};
+  ${NIGHT ? 'if(nv>0.){float L=dot(g,vec3(.33));L+=(hash(floor(vU/px*.5)+fract(time*7.)*91.)-.5)*.09;L*=1.-smoothstep(.16,.36,r2)*.85;g=mix(g,vec3(.16,1.,.34)*L+vec3(.55)*L*L*L,nv);}' : ''}
   gl_FragColor=vec4(clamp(g,0.,1.),1.);
   #include <colorspace_fragment>
 }`
@@ -195,7 +205,24 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(2400, 48, 24), new THREE.Sha
   // photographed sky (upper half of an equirect image); it fades into the level's haze colour at the horizon
   fragmentShader: 'uniform vec3 top,hor,sun;uniform sampler2D map;varying vec3 vP;void main(){vec3 d=normalize(vP);float h=max(d.y,0.);vec2 uv=vec2(atan(d.z,d.x)*.1591549+.5,asin(h)*.6366198);vec3 ph=texture2D(map,uv).rgb;ph=mix(ph,hor*1.05,.12);vec3 c=mix(hor,ph,smoothstep(.0,.25,h));float s=max(dot(d,normalize(sun)),0.);c+=vec3(1.,.55,.25)*(pow(s,6.)*.35+pow(s,200.)*1.5);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
 }));
-sky.renderOrder = -1;
+if (NIGHT) { // stars, a faint band of the Milky Way and the moon
+  sky.material.uniforms.hor.value.set(0x1a2844);
+  sky.material.fragmentShader = `uniform vec3 hor,sun;varying vec3 vP;
+float h3(vec3 p){uvec3 v=uvec3(ivec3(floor(p))+1000)*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>16u;v.x+=v.y*v.z;return float(v.x>>8u)/16777216.;}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float st(vec3 d,float k,float th){vec3 p=d*k,i=floor(p);float r=h3(i);vec3 o=vec3(h3(i+7.),h3(i+13.),h3(i+29.))*.6+.2;return step(th,r)*smoothstep(.17,.02,length(fract(p)-o))*(.35+1.6*h3(i+3.));}
+void main(){vec3 d=normalize(vP);float h=max(d.y,0.);vec3 c=mix(hor,vec3(.008,.013,.030),smoothstep(0.,.5,h));
+ float band=exp(-pow(dot(d,normalize(vec3(.55,.35,-.75)))*3.4,2.));float cl=n3(d*5.)*.6+n3(d*13.)*.4;
+ c+=vec3(.020,.022,.032)*band*smoothstep(.3,.8,cl);
+ float up=smoothstep(.03,.3,h);c+=vec3(.85,.92,1.)*(st(d,95.,.965-.03*band)*.5+st(d,42.,.975)*1.1)*up;
+ float s=max(dot(d,normalize(sun)),0.);c+=vec3(.30,.38,.55)*(pow(s,14.)*.05+pow(s,260.)*.28);
+ float m=smoothstep(.99970,.99978,s);c=mix(c,vec3(1.5,1.55,1.5)*(.62+.5*n3(d*85.)),m);
+ gl_FragColor=vec4(c,1.);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+}`;
+}
+sky.renderOrder = NIGHT ? 1 : -1; // the starry sky costs more per pixel: drawn last, only where nothing hides it
 scene.add(sky);
 
 // ================= TEXTURES =================
@@ -229,7 +256,7 @@ export function __set_loadout(v) { return (loadout = v); }
 const _mA = new THREE.Matrix4(), _mI = new THREE.Matrix4(), _p3 = new THREE.Vector3(), _n3 = new THREE.Vector3(), _nm = new THREE.Matrix3();
 const FLAT = new Map();
 const matKey = (m, flat) => {
-  if (!m.isMeshStandardMaterial || m.map || m.normalMap || m.transparent || m.vertexColors || m.name === 'body') return m;
+  if (!m.isMeshStandardMaterial || m.map || m.normalMap || m.transparent || m.vertexColors || m.name === 'body' || m.name === 'glass') return m; // paint and glass keep their own material
   if (flat && m.emissive.getHex() === 0) return 'flat|' + Math.round(m.roughness * 5) / 5 + '|' + Math.round(m.metalness * 5) / 5;
   return [m.type, m.color.getHex(), m.emissive.getHex(), m.roughness, m.metalness, m.side].join('|'); // same look = same bucket
 };
@@ -296,4 +323,4 @@ function mergeByMaterial(root, skip = [], flat = false) {
   return root;
 }
 
-export { FOES, SET, saveSet, mergeByMaterial, lowPoly, later, $, isTouch, rnd, clamp, lerp, PI, WEAPONS, SIDE, sideOn, VW, VH, TX, TY, LEVELS, LV, HEAVY, loadout, canvas, renderer, scene, FOGC, camera, sunDir, hemi, sun, rt, postCam, postScene, postMat, flash, skyTex, sky, canvasTex, canvasTexHi, groundTex, groundNor, SQUAD };
+export { NIGHT, FOES, SET, saveSet, mergeByMaterial, lowPoly, later, $, isTouch, rnd, clamp, lerp, PI, WEAPONS, SIDE, sideOn, VW, VH, TX, TY, LEVELS, LV, HEAVY, loadout, canvas, renderer, scene, FOGC, camera, sunDir, hemi, sun, rt, postCam, postScene, postMat, flash, skyTex, sky, canvasTex, canvasTexHi, groundTex, groundNor, SQUAD };

@@ -1,9 +1,10 @@
 // src/ai.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { HEAVY, PI, clamp, lerp, rnd, later } from './core.js';
+import { NIGHT, HEAVY, PI, clamp, lerp, rnd, later } from './core.js';
 import { PLAY, hAt, seaY, solids } from './levels/terrain.js';
 import { _v, los } from './weapons/rays.js';
 import { npcs, stepGait } from './characters.js';
+import { groundLift } from './levels/streets.js';
 import { speak, mateSay } from './audio.js';
 import { truckMount } from './vehicles/trucks.js';
 import { player, ATW } from './weapons/player.js';
@@ -12,7 +13,7 @@ import { _a, _b, alertNear, npcFire, tgtPos, truckRocket } from './weapons/comba
 function findTarget(n) {
   const eye = _a.set(n.pos.x, n.pos.y + 1.55, n.pos.z);
   let best = null, bd = 1e9;
-  const range = n.team === 'ally' ? (n.role === 'sniper' ? 230 : 120) : n.alerted ? 115 : 70;
+  const range = (n.team === 'ally' ? (n.role === 'sniper' ? 230 : 120) : n.alerted ? 115 : 70) * (NIGHT ? n.team === 'ally' ? .8 : n.alerted ? .75 : .55 : 1) * (later.sight ?? 1); // darkness, sand and rain hides both sides, and you can creep closer
   const fwdX = Math.sin(n.yaw), fwdZ = Math.cos(n.yaw);
   const consider = (t) => {
     tgtPos(t, _b);
@@ -127,6 +128,7 @@ function enemyAT(n, dt) {
   return true;
 }
 function updateNpc(n, dt) {
+  if (n.para) return later.paraStep(n, dt); // still under his parachute
   if (n.at === undefined) n.at = n.team === 'enemy' && !n.truck && !n.roof && !n.inside && !n.boss && Math.random() < .1;
   if (player.voiceCd2 > 0 && n === npcs[0]) player.voiceCd2 -= dt;
   if (n.at && n.atGun === undefined && ATW.cg) { const m = ATW.cg.clone(true); m.scale.setScalar(.95); m.rotation.y = PI; m.position.set(-.2, 1.47, .05); n.g.add(m); n.atGun = m; } // the launcher rides on his right shoulder
@@ -134,7 +136,7 @@ function updateNpc(n, dt) {
     n.deadT += dt;
     const k = Math.min(1, n.deadT * 3);
     n.g.rotation.set(-k * PI / 2 * .98, n.yaw, 0);
-    n.g.position.set(n.pos.x, n.pos.y + k * .15, n.pos.z);
+    n.g.position.set(n.pos.x, n.pos.y + (n.lf || 0) + k * .15, n.pos.z);
     if (!n.alive && n.deadT > 25) n.g.visible = false;
     if (n.downed) {
       const d = player.pos.distanceTo(n.pos);
@@ -209,7 +211,8 @@ function updateNpc(n, dt) {
   const inCover = n.cover && Math.hypot(n.pos.x - n.cover.x, n.pos.z - n.cover.z) < 1.1;
   n.crouch = !!(inCover && n.target && n.fireCd > .35 && !n.truck);
   n.ck = lerp(n.ck || 0, n.crouch ? 1 : 0, Math.min(1, dt * 8));
-  n.g.position.copy(n.pos); n.g.position.y -= n.ck * .45;
+  const lf = n.roof || n.truck || n.inside ? 0 : groundLift(n.pos.x, n.pos.z); n.lf = n.lf === undefined ? lf : lerp(n.lf, lf, Math.min(1, dt * 12)); // feet on the paving, not in it
+  n.g.position.copy(n.pos); n.g.position.y += n.lf - n.ck * .45;
   if (n.crawl) { n.g.rotation.set(-PI / 2 * .92, n.yaw, 0); n.g.position.y += .18; } // flat on the belly, dragging towards the wounded
   else n.g.rotation.set(0, n.yaw, 0);
 }

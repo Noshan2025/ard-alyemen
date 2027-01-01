@@ -1,8 +1,10 @@
+import { unbadge } from './unbadge.js';
 import { mergeGeometries } from '../lib/utils/BufferGeometryUtils.js';
 // src/characters.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
 import { mergeByMaterial, LV, PI, canvasTex, rnd, scene, later } from './core.js';
 import { box, hAt } from './levels/terrain.js';
+import { armWith, holdRifle, markHeights, dressPerson, updateFeet } from './folklook.js';
 // ================= CHARACTERS =================
 const matCache = {};
 const mat = c => matCache[c] || (matCache[c] = new THREE.MeshStandardMaterial({ color: c, roughness: .88 }));
@@ -60,7 +62,7 @@ const rifReady = Promise.all([import('../lib/loaders/GLTF.js'), import('../lib/u
   }
   const m = new THREE.Group(); m.add(root); m.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(m); root.scale.multiplyScalar(1.82 / (bb.max.y - bb.min.y));
-  rifModel = root; ok(true);
+  m.updateMatrixWorld(true); markHeights(root); rifModel = root; ok(true);
 }, undefined, () => ok(false)))).catch(() => false);
 const RIF_POSE = [['R_UpperArm', [0, 0, 1], 1.05], ['R_UpperArm', [1, 0, 0], -.35], ['R_UpperArm', [0, 1, 0], .1], ['R_Forearm', [1, 0, 0], -1.45], ['R_Forearm', [0, 1, 0], .15],
   ['L_UpperArm', [0, 0, 1], -.95], ['L_UpperArm', [1, 0, 0], -.95], ['L_UpperArm', [0, 1, 0], -.25], ['L_Forearm', [0, 1, 0], -.55], ['L_Forearm', [1, 0, 0], -.45]];
@@ -127,22 +129,24 @@ const mercReady = Promise.all([import('../lib/loaders/GLTF.js'), import('../lib/
   const bb = new THREE.Box3().setFromObject(m); root.scale.multiplyScalar(1.82 / (bb.max.y - bb.min.y));
   // merging the parts into one atlas mesh broke the skinning after cloning (the body collapsed to a blob): keep the parts
   if (false) try { atlasSkinned(root, [['smug', n => /^(Top|Bottom|Hat)mat/.test(n), new THREE.Color(0x7f8f62)]]); } catch (e) { console.warn('atlas skipped', e); }
-  mercModel = root; ok(true);
+  m.updateMatrixWorld(true); markHeights(root); mercModel = root; ok(true);
 }, undefined, () => ok(false)))).catch(() => false);
 // ---- real people: Microsoft Rocketbox avatars (MIT licence), skin toned darker, textures downsized. A few are loaded
 // per visit (each 200–600 KB): civilians in everyday clothes for the smugglers; the invaders keep their own soldier model. ----
 // Our fighters wear the same avatars' soldier models (m01–m06), recoloured to desert camouflage with the flag patch removed.
 const people = [], soldiers = []; let peopleCount = 0, soldierCount = 0;
+const CIVIL = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16]; // everyday clothes; the business suits, football kits and shorts among the avatars don't belong here
 const pickIds = (n, k) => Array.from({ length: n }, (_, i) => i + 1).sort(() => Math.random() - .5).slice(0, k);
 const peopleReady = Promise.all([import('../lib/loaders/GLTF.js'), import('../lib/utils/SkeletonUtils.js')]).then(([{ GLTFLoader }, su]) => {
-  SU = su; const list = [...pickIds(20, 5).map(i => ['p', i, people]), ...pickIds(6, 3).map(i => ['m', i, soldiers])];
+  SU = su; const list = [...CIVIL.slice().sort(() => Math.random() - .5).slice(0, 5).map(i => ['p', i, people]), ...pickIds(6, 3).map(i => ['m', i, soldiers])];
   return Promise.all(list.map(([pre, i, into]) => new Promise(ok => new GLTFLoader().load('models/people/' + pre + String(i).padStart(2, '0') + '.glb', gl => {
     const root = gl.scene;
     root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; const m = o.material; m.transparent = false; m.depthWrite = true; if (m.map) m.map.anisotropy = 4; } });
     const g = new THREE.Group(); g.add(root); g.updateMatrixWorld(true);
     const bb = new THREE.Box3().setFromObject(g); root.scale.multiplyScalar(1.8 / (bb.max.y - bb.min.y));
     g.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(g); root.position.y -= b2.min.y;
-    into.push(root); ok(true);
+    if (pre === 'm') try { unbadge(root, i); } catch (e) { console.warn('badges', e); }
+    markHeights(root); into.push(root); ok(true);
   }, undefined, () => ok(false)))));
 }).catch(() => false);
 const PEOPLE_POSE = [['R_UpperArm', [0, 0, 1], .7], ['R_UpperArm', [1, 0, 0], -.35], ['R_UpperArm', [0, 1, 0], .1], ['R_Forearm', [1, 0, 0], -1.45], ['R_Forearm', [0, 1, 0], .15],
@@ -239,7 +243,7 @@ function makeRifleman(outfit, kind = 'ally') {
   const bones = {}; m.traverse(o => { if (o.isBone) bones[o.name.replace(/_\d+$/, '').replace(/^Bip0?01_/, '')] = o; if (o.isMesh && o.material.name === 'rifle_man' && rifMats[outfit]) o.material = rifMats[outfit]; });
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ax = new THREE.Vector3();
   const rw = (b, axis, ang) => { b.getWorldQuaternion(qa); b.parent.getWorldQuaternion(qb); b.quaternion.copy(qb.invert().multiply(new THREE.Quaternion().setFromAxisAngle(ax.set(...axis), ang).multiply(qa))); b.updateMatrixWorld(true); };
-  for (const [n, a, v] of R.pose) if (bones[n]) rw(bones[n], a, v);
+  dressPerson(m);
   // legs: swing about the body's side axis, expressed in each bone's own frame
   const leg = n => { const b = bones[n]; if (!b) return null; const q = b.getWorldQuaternion(new THREE.Quaternion()).invert(); return { b, rest: b.quaternion.clone(), axis: new THREE.Vector3(1, 0, 0).applyQuaternion(q) }; };
   const L = R.thigh.map(leg), K = R.calf.map(leg);
@@ -255,14 +259,15 @@ function makeRifleman(outfit, kind = 'ally') {
     gait(p, amp, run) {
       for (let i = 0; i < 2; i++) {
         const q = p + i * PI, th = -amp * Math.sin(q), sw = Math.max(0, Math.cos(q));
-        const knee = amp * (.18 + (1.1 + run * 1.3) * sw * sw) + (amp > .02 ? .04 : 0);
-        if (L[i]) L[i].b.quaternion.copy(L[i].rest).multiply(tq.setFromAxisAngle(L[i].axis, th));
+        const st = (1 - Math.min(1, amp / .15)) * (rig.up || 0); // standing to shoot: left foot forward, right foot back, knees soft
+        const knee = amp * (.18 + (1.1 + run * 1.3) * sw * sw) + (amp > .02 ? .04 : 0) + st * (i ? .12 : .16);
+        if (L[i]) L[i].b.quaternion.copy(L[i].rest).multiply(tq.setFromAxisAngle(L[i].axis, th + st * (i ? .1 : -.27)));
         if (K[i]) K[i].b.quaternion.copy(K[i].rest).multiply(tq.setFromAxisAngle(K[i].axis, knee));
       }
       const k = Math.min(1, amp / .35);
       m.position.y = restY - .9 * (1 - Math.cos(amp * .75)) - k * .025 + k * (.018 + run * .04) * Math.cos(2 * p);
       m.rotation.x = run * .13 * k;
-      if (rig.gun) { rig.gun.position.y = rig.gunY + m.position.y - restY; rig.gun.position.z = rig.gunZ + run * .1 * k; }
+      if (rig.gun && !rig.hold) { rig.gun.position.y = rig.gunY + m.position.y - restY; rig.gun.position.z = rig.gunZ + run * .1 * k; }
     }
   };
   // the code-built Yemeni dress is off at the owner's request (realistic models to come)
@@ -288,11 +293,14 @@ function makeRifleman(outfit, kind = 'ally') {
   mergeByMaterial(gun, [], true);
   // seat the rifle in the hands as posed: the pistol grip in the right palm, the barrel laid along the line to the left
   // palm, so the support hand holds the handguard whatever the model's arm lengths
-  const muzzle = new THREE.Object3D(); muzzle.position.set(0, .005, .7); gun.add(muzzle);
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0, .02, .62); gun.add(muzzle);
+  rig.hold = holdRifle(g, bones, gun); armWith(gun);
+  rig.feet = [bones.L_Foot || bones.mixamorigLeftFoot, bones.R_Foot || bones.mixamorigRightFoot].filter(Boolean);
+  if (!rig.hold) for (const [n, a, v] of R.pose) if (bones[n]) rw(bones[n], a, v);
   g.updateMatrixWorld(true);
   const bn = (...ns) => ns.map(k => bones[k]).find(Boolean), palm = (h, f) => { const p = h.getWorldPosition(new THREE.Vector3()); return f ? p.lerp(f.getWorldPosition(new THREE.Vector3()), .55) : p; };
   const hR = bn('R_Hand', 'mixamorigRightHand'), hL = bn('L_Hand', 'mixamorigLeftHand');
-  if (hR && hL) {
+  if (!rig.hold && hR && hL) {
     const pR = palm(hR, bn('R_Finger2', 'R_Finger1', 'mixamorigRightHandMiddle1')), pL = palm(hL, bn('L_Finger2', 'L_Finger1', 'mixamorigLeftHandMiddle1'));
     g.worldToLocal(pR); g.worldToLocal(pL);
     const z = pL.clone().sub(pR); if (z.z < .05) z.z = .05; z.normalize().lerp(new THREE.Vector3(0, 0, 1), .25).normalize();
@@ -414,10 +422,14 @@ function stepGait(n, sp, dt) {
   n.gA = (n.gA || 0) + (goal - (n.gA || 0)) * Math.min(1, dt * 8);
   if (sp > .05) n.phase = (n.phase || 0) + dt * PI * f;
   else if (n.gA < .02) n.phase = 0;
+  if (n.rig && n.rig.hold) { // rifle at the shoulder in a fight, lowered across the body otherwise
+    n.hk = n.hk ?? 0; const up = n.target || n.puppet || n.truck || (n.alerted && sp < 3) ? 1 : 0; n.hk += (up - n.hk) * Math.min(1, dt * 7); if (Math.abs(up - n.hk) < .004) n.hk = up;
+    n.ht = (n.ht || 0) + dt; n.rig.hold(n.hk, n.ht); n.rig.up = n.hk;
+  }
   if (n.rig && n.rig.gait) n.rig.gait(n.phase || 0, n.gA, run);
   else { const sw = Math.sin(n.phase || 0) * n.gA; n.legs[0].rotation.x = sw; n.legs[1].rotation.x = -sw; }
 }
-export { stepGait, peopleReady, matCache, mat, camoTex, plaidTex, tm, DRESS, SKIN, BEARD, THOBE, JACKET, SPH, HELM, CYL, blob, OUTFITS, rifModel, SU, rifMats, rifReady, RIF_POSE, mercModel, mercReady, MERC_POSE, RIG, rifCount, makeRifleman, makeChar, npcs, spawnNpc };
+export { updateFeet, stepGait, peopleReady, matCache, mat, camoTex, plaidTex, tm, DRESS, SKIN, BEARD, THOBE, JACKET, SPH, HELM, CYL, blob, OUTFITS, rifModel, SU, rifMats, rifReady, RIF_POSE, mercModel, mercReady, MERC_POSE, RIG, rifCount, makeRifleman, makeChar, npcs, spawnNpc };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   mat: { get: () => mat, enumerable: true },

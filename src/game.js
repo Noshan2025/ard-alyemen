@@ -4,14 +4,22 @@ import { initLobby, renderAll, recordBattle, kitToPlayer } from './ui/lobby.js';
 import { startMissions, updateMissions, missionDone } from './levels/missions.js';
 import { placeCover, resetField } from './levels/cover.js';
 import { initNet } from './net/net.js';
+import { resetNavy } from './weapons/navy.js';
 import { resetSam, updateSam, callTactical } from './weapons/sam.js';
-import { $, FOGC, LEVELS, LV, PI, SET, saveSet, SIDE, VH, VW, WEAPONS, camera, canvas, clamp, flash, isTouch, lerp, loadout, postCam, postMat, postScene, renderer, rnd, rt, scene, sideOn, sky, sun, sunDir, __set_loadout, __set_SIDE, later } from './core.js';
-import { PLAY, buildTerrain, castle, hAt, houses, prepareTerrain, roadA, roadB, seaY, solids, village } from './levels/terrain.js';
+import { resetTanks, updateTanks } from './vehicles/tanks.js';
+import { buildNight, updateNight, offNV } from './levels/night.js';
+import { resetWeather, updateWeather } from './levels/weather.js';
+import { resetPara, updatePara } from './vehicles/para.js';
+import { resetMines, updateMines } from './weapons/mines.js';
+import { NIGHT, $, FOGC, LEVELS, LV, PI, SET, saveSet, SIDE, VH, VW, WEAPONS, camera, canvas, clamp, flash, isTouch, lerp, loadout, postCam, postMat, postScene, renderer, rnd, rt, scene, sideOn, sky, sun, sunDir, __set_loadout, __set_SIDE, later } from './core.js';
+import { PLAY, buildTerrain, castle, hAt, houses, prepareTerrain, roadA, roadB, seaY, solids, village, setShore } from './levels/terrain.js';
+import { updateTrees } from './levels/treelook.js';
+import { updateRooms } from './levels/rooms.js';
 import { OSM, buildNature, buildVillage, collapseHouse, posts, sites, trees, updateFires, __set_OSM } from './levels/cities.js';
 import { _v, castRay } from './weapons/rays.js';
 import { explode, shake, sup, tracers, updateDebris, updateFlights, updatePlumes, updateSprites, __set_shake } from './fx.js';
 import { audioInit, battleAmb, loadClips, loadSnd, pickVoice, rotor, sfx, speak, startZamil, stopZamil } from './audio.js';
-import { mercReady, npcs, peopleReady, rifReady } from './characters.js';
+import { mercReady, npcs, peopleReady, rifReady, updateFeet } from './characters.js';
 import { gunnerEye, trucks, driverEye, zuReady, techReady, cabReady } from './vehicles/trucks.js';
 import { street, propsReady } from './levels/streets.js';
 import { HOUSE } from './levels/blend.js';
@@ -20,6 +28,8 @@ import { updateWavers } from './levels/regions.js';
 import { carsReady, updateContact } from './vehicles/realcars.js';
 import { armsReload, curW, pickups, player, setWeapon, throwGrenade, tickPump, updatePickups, useMed, vm, vmFlash, vmGun, vmMuzzle } from './weapons/player.js';
 const _ai = new THREE.Matrix4(), _ap = new THREE.Vector3(), _ad = new THREE.Vector3(), _at = new THREE.Vector3(), _aq = new THREE.Quaternion(), _aq0 = new THREE.Quaternion(), _ae = new THREE.Euler(), _kp = new THREE.Vector3();
+// at the hip the rifles and the pistol are held close, hands and sights large in the view [right, up, back to the eye]; the launchers fill it as they are
+const NEAR = { m4: [0, -.012, .145], ak: [.012, -.018, .145], sg: [.012, -.03, .145], pk: [.012, -.025, .125], pkm: [.012, -.018, .125], sn: [.012, -.056, .075], amr: [.012, -.03, .09], pst: [-.045, .03, .055] };
 import { checkpoint, spawnLevel, startTime, __set_checkpoint } from './levels/spawn.js';
 import { breath, camDir, flashT, hurtPlayer, playerDies, playerFire, recoil, startFlee, startReload, updateCompass, __set_recoil, __set_flashT } from './weapons/combat.js';
 import { projectiles, updateProjectiles } from './weapons/projectiles.js';
@@ -44,15 +54,11 @@ function updatePlayer(dt) {
   if (player.airCd > 0) player.airCd -= dt;
   player.voiceCd -= dt; player.fleeCd -= dt;
   if (player.healT > 0) { player.healT -= dt; player.hp = Math.min(100, player.hp + dt * 22); }
-  if (player.downed) { // bleeding out on the ground: you can look around, nothing more, until a squadmate reaches you
-    player.hp = 1; input.fire = false; player.ads = false;
-    sup.v = Math.max(sup.v, .75); $('hurt').style.opacity = .55 + Math.sin(performance.now() / 260) * .12;
-    player.vel.set(0, 0, 0);
-    camera.position.set(player.pos.x, lerp(camera.position.y, player.pos.y + .38, Math.min(1, dt * 4)), player.pos.z);
-    camera.rotation.set(player.pitch * .5, player.yaw, lerp(camera.rotation.z, .32, Math.min(1, dt * 3)), 'YXZ');
+  if (player.downed) { // bleeding out on the ground: you cannot move, but you lie there and fight on until a squadmate reaches you
+    player.hp = 1;
+    sup.v = Math.max(sup.v, .4); $('hurt').style.opacity = .55 + Math.sin(performance.now() / 260) * .12;
     // no countdown: you stay down until a squadmate reaches you or you use a first-aid kit; only with nobody left and no kit is it over
-    if (player.med <= 0 && !npcs.some(n => n.team === 'ally' && n.alive && !n.downed)) { $('bleed').classList.add('hide'); playerDies(); }
-    return;
+    if (player.med <= 0 && !npcs.some(n => n.team === 'ally' && n.alive && !n.downed)) { $('bleed').classList.add('hide'); playerDies(); return; }
   }
 
   if (player.vehicle) {
@@ -69,9 +75,9 @@ function updatePlayer(dt) {
     gunnerEye(t, camera.position); driverEye(t, _ce); camera.position.lerpVectors(_ce, camera.position, ks);
     player.vel.set(Math.sin(t.yaw) * t.speed, 0, Math.cos(t.yaw) * t.speed);
   } else {
-    const stance = player.stance || 0;
+    const stance = player.downed ? 2 : player.stance || 0;
     const sprint = (input.sprint || k.ShiftLeft) && !player.ads && my < -.3 && stance === 0;
-    const sp = stance === 2 ? 1.1 : stance === 1 ? (player.ads ? 1.8 : 2.6) : player.ads ? 2.6 : sprint ? 7.2 : 4.6;
+    const sp = player.downed ? 0 : stance === 2 ? 1.1 : stance === 1 ? (player.ads ? 1.8 : 2.6) : player.ads ? 2.6 : sprint ? 7.2 : 4.6;
     // Konkurs fires only from its tripod: stand still and the gunner kneels and sets it on the ground; any move picks it up again
     if (curW().def.kind === 'kon') {
       if (Math.hypot(mx, my) > .1 || !player.onGround) { if (player.konDep) { player.konDep = false; say('رفعت القاعدة'); } player.konSet = 0; }
@@ -134,7 +140,7 @@ function updatePlayer(dt) {
   sup.v = Math.max(0, sup.v - dt * .3); postMat.uniforms.sup.value = sup.v;
   if (sup.v > .25) __set_shake(Math.max(shake, sup.v * .45));
   const sw = sup.v * sup.v * .006; breath.sp = lerp(breath.sp || 0, Math.sin(now2 * 7.3) * sw, Math.min(1, dt * 8)); breath.sy = lerp(breath.sy || 0, Math.sin(now2 * 5.1 + 2) * sw, Math.min(1, dt * 8));
-  camera.rotation.set(player.pitch + breath.sp + breath.p + rnd(-1, 1) * sh * .03 + recoil * .3, player.yaw + breath.sy + breath.y + rnd(-1, 1) * sh * .03, 0);
+  camera.rotation.set(player.pitch + breath.sp + breath.p + rnd(-1, 1) * sh * .03 + recoil * .3, player.yaw + breath.sy + breath.y + rnd(-1, 1) * sh * .03, player.downed ? .1 * (1 - player.adsK) : 0);
   if (player.vehicle && player.seatK < .999) { // in the cab the view tilts and rolls with the truck
     const t = player.vehicle, ks = player.seatK * player.seatK * (3 - 2 * player.seatK);
     _cq.copy(t.g.quaternion).multiply(_cq2.setFromEuler(_ceu.set(player.pitch + rnd(-1, 1) * sh * .02, player.yaw - t.yaw + rnd(-1, 1) * sh * .02, 0, 'YXZ')));
@@ -170,6 +176,9 @@ function updatePlayer(dt) {
   // the Konkurs on its tripod sits square in front of the kneeling gunner, the legs spread to the ground
   player.konK = lerp(player.konK || 0, player.konDep && def.kind === 'kon' ? 1 : 0, Math.min(1, dt * 4));
   if (def.kind === 'kon') vm.position.add(_kp.set(.11, -.12, -.16).multiplyScalar((1 - player.konK) * (1 - player.adsK))); // carried low at the side, the tube's back end clear of the face
+  const nr = NEAR[def.kind]; if (nr) vm.position.add(_kp.set(...nr).multiplyScalar((1 - player.adsK) * (1 - rl))); // back out at arm's length for the reload, so the hands stay in view
+  if (def.kind === 'law') vm.position.add(_kp.set(lerp(.02, 0, player.adsK), lerp(-.01, .015, player.adsK), lerp(.26, .14, player.adsK)).multiplyScalar(1 - rl * .85)); // the LAW too; aimed, its two sights line up in the middle; held out for the reload, both hands in view
+  if (def.kind === 'rpg') vm.position.add(_kp.set(lerp(.02, .04, player.adsK), lerp(-.05, -.03, player.adsK), lerp(.28, .24, player.adsK))); // the RPG rests on the right shoulder, its cone behind the eye
   if (player.konK > .005) { vm.position.lerp(_kp.set(.2, -.21, -.62 + recoil * .8), player.konK); vm.quaternion.slerp(_aq0, player.konK); }
   const ku = vmGun && vmGun.userData; if (ku && ku.legD) { ku.legD.visible = player.konK > .5; ku.legF.visible = !ku.legD.visible; }
   if (flashT > 0) { __set_flashT(flashT - (dt)); if (flashT <= 0) vmFlash.visible = false; }
@@ -191,7 +200,7 @@ function endGame(win, why) {
   const gain = recordBattle(player, win);
   $('es').textContent = `${gain} · القتلى: ${player.kills} · الدقة: ${player.shots ? Math.round(player.hits / player.shots * 100) : 0}% · الوقت: ${secs / 60 | 0}:${String(secs % 60).padStart(2, '0')}`;
   $('end').classList.remove('hide'); $('hud').classList.add('hide');
-  rotor(false); canvas.style.filter = '';
+  rotor(false); canvas.style.filter = ''; offNV();
 }
 function startGame() {
   audioInit(); loadClips(); loadSnd(); startZamil(); if (!later.net.on) { suvReady.then(spawnBoss); iskReady.then(spawnLaunchers); }
@@ -203,7 +212,7 @@ function startGame() {
   if (isTouch) { try { document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch (e) {} }
   scene.fog.near = 30; scene.fog.far = LV.fogFar || 620;
   spawnLevel(); kitToPlayer(player); resetField(player); $('bBn').textContent = player.bags;
-  if (later.net.on) later.net.begin(); else { resetSam(); startMissions(); }
+  if (later.net.on) { resetNavy(); later.net.begin(); } else { resetSam(); startMissions(); } resetTanks(); resetPara(); resetMines(); resetWeather();
   state = 'play';
   say(isTouch ? LV.go : 'انقر للتحكم بالفأرة · WASD للحركة');
 }
@@ -240,7 +249,7 @@ function buildMenu() {
   renderAll();
   $('hint').textContent = isTouch
     ? 'اليسار: عصا الحركة · اسحب على اليمين للنظر · زر "مسدس" للاشتباك القريب · "إسناد جوي" ثم صوّب على الهدف · "متراس" يبني ساتر أكياس رمل أمامك (3 في المهمة) · اقترب من سيارة فاضية واضغط "ركوب"'
-    : 'WASD حركة · الفأرة نظر · نقر يسار إطلاق · يمين تصويب · R تلقيم · 1-3 السلاح · B المسدس · G قنبلة · V إسعاف · E ركوب · F إسناد جوي · T صاروخ موجّه · N بناء متراس · C جلوس · Z انبطاح · Q أوامر الفرقة · Shift ركض';
+    : 'WASD حركة · الفأرة نظر · نقر يسار إطلاق · يمين تصويب · R تلقيم · 1-3 السلاح · B المسدس · G قنبلة · V إسعاف · E ركوب · F إسناد جوي · T صاروخ موجّه · N بناء متراس · K زرع لغم · C جلوس · Z انبطاح · Q أوامر الفرقة · Shift ركض';
 }
 
 // ================= LOOP =================
@@ -281,6 +290,7 @@ function frame(now) {
     scene.fog.near = 260; scene.fog.far = 2400;
     vm.visible = false;
   }
+  updateTrees(dt);
   if (state === 'play') {
     if (!touches.has('joy')) { const k = input.keys; input.mx = (k.KeyA || k.ArrowLeft ? -1 : 0) + (k.KeyD || k.ArrowRight ? 1 : 0); input.my = (k.KeyW || k.ArrowUp ? -1 : 0) + (k.KeyS || k.ArrowDown ? 1 : 0); }
     for (const t of trucks) updateTruck(t, dt);
@@ -294,8 +304,8 @@ function frame(now) {
     for (const n of npcs) updateNpc(n, dt);
     updateProjectiles(dt);
     updatePickups(dt);
-    updateFires(dt);
-    updateAir(dt); updateLaunchers(dt); updateMissiles(dt); if (!later.net.on) { updateSam(dt); updateMissions(dt); }
+    updateFires(dt); updateRooms(dt);
+    updateAir(dt); updateLaunchers(dt); updateMissiles(dt); if (!later.net.on) { updateSam(dt); updateTanks(dt); updatePara(dt); updateMines(dt); updateMissions(dt); }
     updateHud(dt); updateGeo(dt); later.net.update(dt);
     if ((mmT += dt) > .1) { mmT = 0; drawMinimap(); }
   }
@@ -304,6 +314,7 @@ function frame(now) {
     for (const o of tracers) if (o.life > 0) { o.life -= dt; if (o.life <= 0) o.m.visible = false; }
     if (state !== 'play') for (const t of trucks) if (t.wrecked) updateTruck(t, dt);
   }
+  updateNight(dt); updateWeather(dt, state);
   flash.intensity = Math.max(0, flash.intensity - dt * 160);
   const fp = state === 'play' ? player.pos : village;
   sun.target.position.set(fp.x, fp.y, fp.z);
@@ -324,6 +335,7 @@ async function boot() {
   scene.fog.far = LV.fogFar || 620;
   if (LV.fog) FOGC.set(LV.fog);
   FOGC.lerp(new THREE.Color(0xe0a888), .45); // evening dust haze: warm pink-orange near the horizon
+  if (NIGHT) FOGC.set(0x1a2844);
   scene.fog.color.copy(FOGC); sky.material.uniforms.hor.value.copy(FOGC);
   const geoP = loadGeo();
   const res = await fetch(LV.file);
@@ -333,13 +345,15 @@ async function boot() {
   const data = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
   await Promise.race([Promise.all([shasReady, hiluxReady, suvReady, zuReady, techReady, cabReady, propsReady, HOUSE.ready, rifReady, mercReady, peopleReady, carsReady]), new Promise(r => setTimeout(r, 15000))]);
   if (LV.osm) try { __set_OSM(await (await fetch(LV.osm)).json()); } catch (e) { __set_OSM(null); }
+  if (LV.osmOff && OSM) { const [a, b] = LV.osmOff, mv = q => { q[0] += a; q[1] += b; }; for (const r of OSM.roads) r.p.forEach(mv); for (const h of OSM.blds) h.forEach(mv); } // the town centre moved towards the sea; the buildings stay where they really are
+  if (LV.shore) try { setShore(await (await fetch(LV.shore)).json()); } catch (e) { setShore(null); }
   await geoP; setTerrainData(data);
   prepareTerrain(data);
   buildTerrain();
   __set_checkpoint(buildVillage());
   placeCover();
   buildGeo();
-  buildNature();
+  buildNature(); buildNight();
   buildMinimap();
   spawnLevel();
   buildMenu();
@@ -365,7 +379,7 @@ const _ce = new THREE.Vector3(), _cq = new THREE.Quaternion(), _cq2 = new THREE.
 function cullDyn() {
   // phones (and the lite setting) switch to the simple vehicles, drop wheels and guns, and stop drawing distant people sooner
   const mob = isTouch || SET.lite, cp = camera.position, z = 70 / camera.fov * (SET.lite ? .72 : 1), sh = isTouch ? 35 : 55;
-  updateContact(trucks, cp);
+  updateContact(trucks, cp); updateFeet(npcs, cp);
   const set = (o, root, far, shR) => {
     if (!o._cm) { o._cm = []; root.traverse(m => { if (m.isMesh || m.isSprite) o._cm.push(m); }); o._cs = o._cm.map(m => m.castShadow); }
     const d = root.position.distanceTo(cp), st = d > far ? 2 : d > shR ? 1 : 0;

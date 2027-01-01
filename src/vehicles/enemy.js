@@ -12,11 +12,12 @@ import { splitWheels } from './realcars.js';
 // ---- the mercenary commander's black SUV: he rides on the roof and runs when you close in ----
 // Land Cruiser 300 model: "2022-toyota-land-cruiser-300-vxr" by 007 (sketchfab.com/tangwang920), CC BY 4.0; interior, engine and badges removed, simplified
 // Land Cruiser 79 pickup: "Toyota Land Cruiser 2016 شاص 76" by DR1KING100K (sketchfab.com/DR1KING100K), CC BY 4.0; rims, badge and textures removed, simplified, repainted
+import { dress, carGlass } from './carlook.js';
 let shasModel = null;
 const shasMats = (() => {
   const S = (c, r = .6, m = .1) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-  const glass = Object.assign(S(0x0b1116, .04, .9), { envMapIntensity: 1.6 }), tyre = S(0x1a1a1a, .95, 0), trim = S(0x2b2b2b, .7, .1), metal = S(0x9a9a95, .35, .7);
-  return { _: trim, window_glass: glass, back_glass: glass, glass, material_10: tyre, vehicle_generic_5tyrewallblack: tyre, vehicle_generic_434tyrewallblack: S(0xe2e2dc, .5, .3),
+  const glass = Object.assign(S(0x0b1116, .04, .9), { name: 'glass' }), tyre = dress(S(0x1a1a1b, .95, 0), 'tyre'), trim = S(0x2b2b2b, .7, .1), metal = S(0x9a9a95, .35, .7);
+  return { _: trim, window_glass: glass, back_glass: glass, glass, material_10: tyre, vehicle_generic_5tyrewallblack: tyre, vehicle_generic_434tyrewallblack: dress(S(0xb4b4ae, .45, .35), 'rim'),
     dinghyblack: S(0x2a2a27, .85, .05), chrome: metal, SILVER: metal, iT_mattmetal__PAINT_4: metal, red_3dad: S(0xa01010, .4, .1), RED_7ZAM: S(0xa01010, .4, .1),
     HEADLIGHT_ORANGE: S(0xe08a20, .4, .1), material: S(0x8a7a5c, .9, 0), carpaint: S(0xc9b48c) };
 })();
@@ -26,7 +27,8 @@ const shasReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => n
   const BODY = new THREE.MeshStandardMaterial({ name: 'body', metalness: .4, roughness: .34, envMapIntensity: 1.2 });
   root.traverse(o => { if (o.isMesh) o.material = o.material.name === 'body' ? BODY : (shasMats[o.material.name] || shasMats._); });
   shasModel = new THREE.Group(); shasModel.add(root);
-  const sw = splitWheels(shasModel, { r: .47, cy: .54, z: [-1.26, 1.84] }); mergeByMaterial(shasModel, sw, true); ok(true);
+  const sw = splitWheels(shasModel, { r: .47, cy: .54, z: [-1.26, 1.84] }); mergeByMaterial(shasModel, sw, true);
+  shasModel.traverse(o => { if (o.isMesh && o.material.name === 'glass') { o.material = carGlass(o); o.castShadow = false; } }); ok(true);
 }, undefined, () => ok(false)))).catch(() => false);
 // old camo Hilux technical: "TOYOTA DO AFEGANISTÃO (LOW POLY)" by lm9241221 (sketchfab.com/lm9241221), CC BY 4.0; its fixed gun and ground disc removed
 // first-person AKM: "AK-47" by Lokeig (sketchfab.com/lokeig), CC BY-NC 4.0 (free, non-commercial use only); normal map dropped
@@ -91,7 +93,9 @@ let hiluxModel = null;
 const hiluxReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new Promise(ok => new GLTFLoader().load('models/hilux.glb', g => {
   const root = g.scene, bb = new THREE.Box3().setFromObject(root), k = 5.0 / (bb.max.z - bb.min.z);
   root.scale.setScalar(k); root.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k);
-  root.traverse(o => { if (o.isMesh && o.material.name === 'FrontColor') o.material = shasMats._; });
+  const seen = new Set(); root.traverse(o => { if (!o.isMesh) return; const m = o.material; if (m.name === 'FrontColor') { o.material = shasMats._; return; }
+    if (seen.has(m)) return; seen.add(m); if (/Mirror/.test(m.name)) return;
+    m.metalnessMap = null; m.metalness = Math.min(m.metalness, .1); if (m.map && !/Glass|Szyby/.test(m.name)) m.color.multiplyScalar(1.5); }); // the file marks every part as bare metal, which left the truck almost black
   hiluxModel = new THREE.Group(); hiluxModel.add(root);
   const hw = splitWheels(hiluxModel, { r: .4, cy: .4, z: [-1.15, 1.65] }); mergeByMaterial(hiluxModel, hw); ok(true);
 }, undefined, () => ok(false)))).catch(() => false);
@@ -187,7 +191,7 @@ function updateLaunchers(dt) {
   for (const L of launchers) {
     if (L.wrecked) continue;
     if (L.reloadT > 0 && (L.reloadT -= dt) <= 0) for (const m of L.mis) m.visible = true;
-    if (L.team !== 'enemy') continue;
+    if (L.team !== 'enemy' || later.ships?.some(s => s.alive && !s.small)) continue; // while the fleet is afloat the missiles come from the sea
     const d = Math.hypot(P.x - L.pos.x, P.z - L.pos.z);
     if (d > 650 || d < 50 || !L.mis.some(m => m.visible)) continue;
     if ((L.misT -= dt) > 0) continue;
@@ -228,11 +232,11 @@ function downDrone(d, byPlayer) {
   explode(d.pos.clone(), 3.2, 60, byPlayer, false);
   for (let i = 0; i < 6; i++) puff(_v.copy(d.pos), { color: 0x2a2622, size: rnd(.3, .6), life: rnd(1, 2), grow: 1.5, op: .8, vel: new THREE.Vector3(rnd(-3, 3), rnd(-4, 1), rnd(-3, 3)) });
 }
-function blowDrone(d) {                                  // reached its target: full warhead
+function blowDrone(d, into) {                                  // reached its target: full warhead
   if (d.dead) return; d.dead = true;
   if (later.player.drone === d) endDrone();
   scene.remove(d.g); drones.splice(drones.indexOf(d), 1);
-  explode(d.pos.clone(), d.team === 'ally' ? 6.5 : 5, d.team === 'ally' ? 320 : 150, d.team === 'ally', true);
+  explode(d.pos.clone(), d.team === 'ally' ? 6.5 : 5, d.team === 'ally' ? 320 : 150, d.team === 'ally', !into); // in through a window the room burns and the house stays up
 }
 // a shot along o + d*t (t < maxT) that passes a drone brings it down
 function shootDrones(o, d, maxT, byPlayer) {
@@ -279,7 +283,7 @@ function updateDrones(dt) {
   }
   for (let i = drones.length - 1; i >= 0; i--) {
     const d = drones[i]; d.life -= dt;
-    const gy = hAt(d.pos.x, d.pos.z);
+    const gy = LV.navy ? Math.max(hAt(d.pos.x, d.pos.z), seaY) : hAt(d.pos.x, d.pos.z), lim = LV.navy && d.team === 'ally' ? 760 : PLAY; // ours may fly out to the fleet
     if (d === later.player.drone) {
       const f = later.camDir(later._d), sp = clamp(24 - later.input.my * 10, 12, 34);
       d.vel.lerp(f.multiplyScalar(sp), Math.min(1, dt * 4));
@@ -297,15 +301,16 @@ function updateDrones(dt) {
       if (d.dead) continue;
     } else {                                              // our drone whose pilot let go: keep flying straight
     }
-    d.pos.addScaledVector(d.vel, dt);
+    const from = LV.navy && d.team === 'ally' ? later._a.copy(d.pos) : null; d.pos.addScaledVector(d.vel, dt);
+    if (from) { const q = later.shipHit(from, d.pos); if (q) { d.pos.copy(q); blowDrone(d); continue; } }
     if (d.vel.lengthSq() > .01) { d.g.rotation.order = 'YXZ'; d.g.rotation.set(-clamp(d.vel.y / 30, -.6, .6) - .25, Math.atan2(d.vel.x, d.vel.z), 0); }
     // impact: ground, buildings, vehicles, people (our drone hits enemies; theirs hits us)
-    let hit = d.pos.y < gy + .35 || d.life <= 0 || Math.abs(d.pos.x) > PLAY || Math.abs(d.pos.z) > PLAY;
-    if (!hit) for (const o of solids) if (d.pos.x > o.x0 && d.pos.x < o.x1 && d.pos.z > o.z0 && d.pos.z < o.z1 && d.pos.y < (o.y1 ?? 99)) { hit = true; break; }
-    if (!hit) for (const t of trucks) if (!t.wrecked && _v.copy(t.pos).setY(t.pos.y + 1.3).distanceTo(d.pos) < (t.launcher ? 4 : 2.6) && (d.team === 'ally' ? t.team === 'enemy' : t.team !== 'enemy')) { hit = true; break; }
+    let into = false, hit = d.pos.y < gy + .35 || d.life <= 0 || Math.abs(d.pos.x) > lim || Math.abs(d.pos.z) > lim;
+    if (!hit) for (const o of solids) if (d.pos.x > o.x0 && d.pos.x < o.x1 && d.pos.z > o.z0 && d.pos.z < o.z1 && d.pos.y < (o.y1 ?? 99)) { hit = true; if (d.vel.lengthSq() > 1) into = later.roomShot(d.pos, _v.copy(d.vel).normalize().clone(), Infinity, 2); break; }
+    if (!hit) for (const t of trucks) if (!t.wrecked && (t.tank ? later.inTank(t, d.pos, .5) : _v.copy(t.pos).setY(t.pos.y + 1.3).distanceTo(d.pos) < (t.launcher ? 4 : 2.6)) && (d.team === 'ally' ? t.team === 'enemy' : t.team !== 'enemy')) { hit = true; if (t.tank) later.hurtTruck(t, 950, d.team === 'ally'); break; } // the charge goes off against the thin roof armour
     if (!hit) for (const n of npcs) if (n.alive && (d.team === 'ally' ? n.team === 'enemy' : n.team === 'ally') && _v.set(n.pos.x, n.pos.y + 1, n.pos.z).distanceTo(d.pos) < 1.8) { hit = true; break; }
     if (!hit && d.team === 'enemy' && _v.set(later.player.pos.x, later.player.pos.y + 1, later.player.pos.z).distanceTo(d.pos) < 1.9) hit = true;
-    if (hit) blowDrone(d);
+    if (hit) blowDrone(d, into);
   }
 }
 function callMissile() {

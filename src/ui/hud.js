@@ -55,6 +55,7 @@ function drawMinimap() {
     mmc.beginPath(); mmc.arc(W(n.pos.x), W(n.pos.z), 2.4, 0, 7); mmc.fill();
   }
   if (markerT > 0) { mmc.strokeStyle = '#ff3b2f'; mmc.lineWidth = 2; const x = W(markerP.x), y = W(markerP.z); mmc.beginPath(); mmc.moveTo(x - 4, y - 4); mmc.lineTo(x + 4, y + 4); mmc.moveTo(x + 4, y - 4); mmc.lineTo(x - 4, y + 4); mmc.stroke(); }
+  later.drawMines?.(mmc, W); later.drawNavy?.(mmc, W, 128);
   const om = later.objMark; // the mission's objective: a yellow diamond
   if (om) { const x = W(om.x), y = W(om.z); mmc.fillStyle = '#ffd23f'; mmc.strokeStyle = '#000'; mmc.lineWidth = 1; mmc.beginPath(); mmc.moveTo(x, y - 6); mmc.lineTo(x + 5, y); mmc.lineTo(x, y + 6); mmc.lineTo(x - 5, y); mmc.closePath(); mmc.fill(); mmc.stroke(); }
   const px = W(player.pos.x), pz = W(player.pos.z);
@@ -82,10 +83,10 @@ function updateHud(dt) {
   $('ch').classList.toggle('hit', crossHitT > 0); __set_crossHitT(crossHitT - (dt));
   const sc = player.ads && curW().def.zoom && !player.vehicle && player.adsK > .9;
   $('scope').classList.toggle('hide', !sc); if (sc) { const kk = curW().def.kind === 'kon'; $('retS').style.display = kk ? 'none' : ''; $('retK').style.display = kk ? '' : 'none'; } $('ch').style.opacity = sc ? 0 : (player.ads ? .5 : 1);
-  vm.visible = !sc && !player.vehicle && player.alive && !player.downed && !player.drone;
+  vm.visible = !sc && !player.vehicle && player.alive && !player.drone;
   const nt = !player.vehicle && nearestTruck();
   $('bE').classList.toggle('hide', !(player.vehicle || nt));
-  $('bE').textContent = player.vehicle ? 'نزول' : 'ركوب'; $('bX').classList.toggle('hide', !player.vehicle); $('bW').classList.toggle('hide', !!player.vehicle); $('bG').classList.toggle('hide', !!player.vehicle || !!player.downed); $('bH').classList.toggle('hide', !!player.vehicle || !!player.downed); $('bM').classList.toggle('hide', !!player.vehicle);
+  $('bE').textContent = player.vehicle ? 'نزول' : 'ركوب'; $('bX').classList.toggle('hide', !player.vehicle); $('bW').classList.toggle('hide', !!player.vehicle); $('bG').classList.toggle('hide', !!player.vehicle || !!player.downed); $('bH').classList.toggle('hide', !!player.vehicle); $('bM').classList.toggle('hide', !!player.vehicle);
   if (!isTouch && nt && msgT <= 0) say('اضغط E لركوب سيارة الرشاش');
   $('bS').style.opacity = player.airCd > 0 ? .45 : 1;
   $('bS').innerHTML = player.airCd > 0 ? Math.ceil(player.airCd) : 'إسناد<br>جوي';

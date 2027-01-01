@@ -1,11 +1,12 @@
 // src/vehicles/trucks.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { lowPoly, mergeByMaterial, PI, scene, later } from '../core.js';
+import { NIGHT, lowPoly, mergeByMaterial, PI, scene, later } from '../core.js';
 import { box, hAt } from '../levels/terrain.js';
 import { _v } from '../weapons/rays.js';
 import { explode } from '../fx.js';
 import { mat, npcs } from '../characters.js';
 import { wheelHands } from '../weapons/arms.js';
+import { dress } from './carlook.js';
 // ================= TRUCKS =================
 const trucks = [];
 const LOWS = new WeakMap();
@@ -13,7 +14,7 @@ function makeTruck(color) {
   // single-cab desert pickup (the classic "shas"): sand body, brown door stripe, black bumper and grille, white steel rims
   const g = new THREE.Group(), body = new THREE.MeshStandardMaterial({ color, roughness: .55, metalness: .15 }), dark = mat(0x161616), trim = mat(0x2b2b2b);
   const glass = new THREE.MeshStandardMaterial({ color: 0x1b2630, roughness: .08, metalness: .6 });
-  const chrome = new THREE.MeshStandardMaterial({ color: 0xe9e9e9, roughness: .3, metalness: .7 }), lamp = new THREE.MeshStandardMaterial({ color: 0xfffbe8, emissive: 0x6b6450, roughness: .2 });
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xe9e9e9, roughness: .3, metalness: .7 }), lamp = new THREE.MeshStandardMaterial({ color: 0xfffbe8, emissive: 0x6b6450, roughness: .2 }); if (NIGHT) { lamp.defines.KEEP_LIT = ''; lamp.emissiveIntensity = 14; }
   const stripe = mat(0x5a2f1e), red = new THREE.MeshStandardMaterial({ color: 0xa31612, emissive: 0x3a0605 }), amber = new THREE.MeshStandardMaterial({ color: 0xe39a2a, emissive: 0x3a2405 });
   // body panels are side profiles extruded across the width with rounded (bevelled) edges, so the silhouette matches the real truck
   const ext = (pts, width, m, bev = .04, x = 0, holes) => {
@@ -88,7 +89,7 @@ function makeTruck(color) {
     wheels.length = 0;
     const m = (useHilux ? later.hiluxModel : later.shasModel).clone(true), M = later.shasMats;
     if (useHilux) m.traverse(o => { if (o.isMesh) { if (o.material.name === 'FrontColor') o.material = M._; o.castShadow = true; } });
-    else m.traverse(o => { if (o.isMesh) { if (o.material.name === 'body') o.material = body; o.castShadow = true; } });
+    else { dress(body, 'paint'); m.traverse(o => { if (o.isMesh) { if (o.material.name === 'body') o.material = body; o.castShadow = o.material.name !== 'glass'; } }); }
     g.add(m); hi = m; m.traverse(o => { if (o.userData.wheel) wheels.push(o); });
     for (const w of wheels) w.traverse(o => { if (o.isMesh) o.castShadow = false; }); // the contact shadow covers them
     // beyond a few dozen metres the textured model swaps for a one-colour-per-part stand-in drawn in one or two calls
@@ -96,7 +97,7 @@ function makeTruck(color) {
     if (!LOWS.has(proto)) LOWS.set(proto, lowPoly(proto));
     low = LOWS.get(proto).clone(true); low.traverse(o => { if (o.isMesh && o.material.name === 'body') o.material = body; }); low.visible = false; g.add(low);
   }
-  const kr = Math.random(), kind = kr < .3 ? 'zu' : kr < .55 ? 'rkt' : 'dshk', gm = mat(0x23251f), olive = mat(0x5d6148);
+  const kr = later.gunKind ?? Math.random(), kind = kr < .3 ? 'zu' : kr < .55 ? 'rkt' : 'dshk', gm = mat(0x23251f), olive = mat(0x5d6148);
   let turret, gun, mz;
   const tpart = n => techModel.getObjectByName(n).clone(true), wrap = (par, n, x, y, z) => { const w = new THREE.Group(); w.position.set(x, y, z); w.add(tpart(n)); par.add(w); return w; };
   if (kind === 'rkt' && techModel) {
@@ -289,18 +290,19 @@ function placeTruck(t, dt) {
   const hl = hAt(t.pos.x + fz * .9, t.pos.z - fx * .9), hr = hAt(t.pos.x - fz * .9, t.pos.z + fx * .9);
   t.pos.y = (hf + hb + hl + hr) / 4;
   const pitch = Math.atan2(hb - hf, 3.2), roll = Math.atan2(hl - hr, 1.8);
-  t.g.position.copy(t.pos);
+  t.g.position.copy(t.pos); t.g.position.y += t.lift || 0;
   t.g.rotation.set(0, 0, 0); t.g.rotation.order = 'YXZ';
-  if (t.tilt) { t.pos.y += t.tilt.y; t.g.position.y = t.pos.y; }
+  if (t.tilt) { t.pos.y += t.tilt.y; t.g.position.y = t.pos.y + (t.lift || 0); }
   t.g.rotation.set(pitch + (t.tilt ? t.tilt.p : 0), t.yaw, roll + (t.tilt ? t.tilt.r : 0));
   t.slope = (hf - hb) / 3.2;
 }
 function hurtTruck(t, dmg, byPlayer) {
   if (t.wrecked) return;
+  if (t.tank && !(dmg = later.tankArmor(t, dmg, byPlayer))) return; // tanks.js: bullets ring off
   t.hp -= dmg; if (byPlayer) t.lastBy = true;
-  if (t.hp < 220 && !t.onFire) { t.onFire = true; if (t.team === 'enemy' || later.player.vehicle === t) later.say(later.player.vehicle === t ? 'السيارة تحترق! انزل بسرعة' : t.launcher ? 'منصة العدو تحترق' : 'سيارة العدو تحترق'); }
+  if (t.hp < 220 && !t.onFire) { t.onFire = true; if (t.team === 'enemy' || later.player.vehicle === t) later.say(later.player.vehicle === t ? 'السيارة تحترق! انزل بسرعة' : t.launcher ? 'منصة العدو تحترق' : t.tank ? 'الدبابة تحترق!' : 'سيارة العدو تحترق'); }
   if (t.hp <= 0) {
-    t.wrecked = true; t.hp = 0;
+    t.wrecked = true; t.hp = 0; if (t.tank) later.tankDead(t);
     later.charWreck(t); placeTruck(t, 0);
     explode(_v.copy(t.pos).setY(t.pos.y + 1.2), t.civ ? 7.5 : 9, t.civ ? 170 : 220, byPlayer);
     for (const n of npcs) if (n.onCar === t && n.alive) later.hurtNpc(n, 999, byPlayer);
@@ -309,7 +311,7 @@ function hurtTruck(t, dmg, byPlayer) {
     if (later.player.vehicle === t) { later.exitVehicle(); later.hurtPlayer(70); }
     if (t.launcher && t.team === 'ally') { later.feed('العدو دمّر منصة صواريخنا!'); later.say('خسرنا منصة الصواريخ'); }
     if (t.team === 'enemy') {
-      later.feed(t.launcher ? (byPlayer ? 'دمّرت منصة صواريخ العدو!' : 'تدمير منصة صواريخ العدو!') : t.boss ? 'تفجّرت سيارة قائد الغزاة!' : byPlayer ? 'دمّرت سيارة رشاش للعدو' : 'تدمير سيارة رشاش للعدو');
+      later.feed(t.launcher ? (byPlayer ? 'دمّرت منصة صواريخ العدو!' : 'تدمير منصة صواريخ العدو!') : t.tank ? (byPlayer ? 'دمّرت دبابة للعدو! 💥' : 'تدمير دبابة للعدو!') : t.boss ? 'تفجّرت سيارة قائد الغزاة!' : byPlayer ? 'دمّرت سيارة رشاش للعدو' : 'تدمير سيارة رشاش للعدو');
       for (const n of npcs) if (n.team === 'enemy' && n.alive && !n.fled && !n.roof && !n.truck && n.pos.distanceTo(t.pos) < 30 && Math.random() < .45) later.startFlee(n);
     }
   }

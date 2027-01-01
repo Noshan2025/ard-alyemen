@@ -5,7 +5,7 @@
 //  The player can also throw up a sandbag wall of their own (up to 3 a mission), as in Squad.
 import * as THREE from 'three';
 import { LV, PI, rnd, clamp, scene, later, canvasTex } from '../core.js';
-import { hAt, PLAY, village, roadA, roadB, segDist, solids, addSolid, startPos, seaY } from './terrain.js';
+import { hAt, PLAY, village, roadA, roadB, segDist, solids, addSolid, startPos, seaY, seaDist } from './terrain.js';
 import { osmClear } from './cities.js';
 import { mergeGeometries } from '../../lib/utils/BufferGeometryUtils.js';
 
@@ -100,6 +100,7 @@ function put(kind, x, z, yaw, s = 1, field = false) {
   pieces.push(c); return c;
 }
 // ---------- spreading them over the level ----------
+const beach = []; // firing positions on the beach [x, z]
 function placeCover() {
   const cx = village.x, cz = village.z, mount = !!LV.terr || /haraz|ghula|anan|saada|taiz|hajjah/.test(LV.id), coast = !!LV.sea;
   const mix = () => { const r = Math.random(); return coast ? (r < .45 ? 'bag' : r < .8 ? 'jersey' : 'stone') : mount ? (r < .55 ? 'stone' : r < .85 ? 'bag' : 'jersey') : (r < .45 ? 'bag' : r < .7 ? 'stone' : 'jersey'); };
@@ -141,6 +142,15 @@ function placeCover() {
     }
     made++;
   }
+  // 5) the beach: sandbag nests and concrete barriers in a loose line above the water, facing the road
+  beach.length = 0;
+  if (LV.navy) for (let i = 0; i < 4000 && beach.length < 11; i++) {
+    const s = rnd(4, L + 40), off = rnd(-130, 130), x = roadA.x + ux * s - uz * off, z = roadA.y + uz * s + ux * off, d = -seaDist(x, z);
+    if (d < 9 || d > 42 || Math.hypot(x - startPos.x, z - startPos.z) < 48 || beach.some(b => Math.hypot(b[0] - x, b[1] - z) < 17)) continue;
+    const c = put(Math.random() < .7 ? 'bag' : 'jersey', x, z, faceYaw(x, z, roadA.x + ux * s, roadA.y + uz * s), rnd(.9, 1.2)); if (!c) continue;
+    const q = Math.hypot(off, 1), sx = uz * Math.sign(off), sz = -ux * Math.sign(off); // behind it, on the seaward side
+    beach.push([x - sx * 1.7, z - sz * 1.7]);
+  }
   writeAll();
   return pieces.length;
 }
@@ -163,7 +173,7 @@ function resetField(player) { // a new attempt: the walls built last time are go
   player.bags = FIELD_MAX; writeAll();
 }
 
-export { KINDS, pieces, placeCover, buildField, resetField, FIELD_MAX };
+export { beach, KINDS, pieces, placeCover, buildField, resetField, FIELD_MAX };
 Object.defineProperties(later, {
   placeCover: { get: () => placeCover, enumerable: true },
   buildField: { get: () => buildField, enumerable: true },

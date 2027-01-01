@@ -368,7 +368,7 @@ function updateMissions(dt) {
   for (const n of npcs) if (n.team === 'enemy' && !n.named) { n.name = n.boss ? FOE().boss : FOE().one; n.named = true; } // late arrivals too
 }
 function missionLine() {
-  let o = '';
+  let o = later.navyLine?.() || '';
   const m = (p) => ` (${Math.round(pd(p))}م)`;
   if (LV.escort && E.trucks.length) { const a = E.trucks.filter(t => !t.wrecked).length; o += E.done ? ' · قافلة الإمداد: وصلت ✓' : ` · قافلة الإمداد: ${a}/3 ${E.hold === 'contact' ? '— تحت النار' : E.hold === 'wait' ? '— تنتظرك' : '— تتحرك'}`; }
   if (LV.hostage && H.men.length) o += H.freed ? ' · الرهائن: تحرّروا ✓' : ` · الرهائن: محتجزون · الحراس ${H.guards.filter(n => n.alive).length}` + m(H.pos);
@@ -378,7 +378,7 @@ function missionLine() {
   if (LV.ambush && M.ambush.length) o += ` · الكمائن: ${M.ambush.filter(a => a.cleared).length}/${M.ambush.length}`;
   return o;
 }
-function missionDone() { return (!LV.convoy || !convoyLeft()) && (!LV.ambush || M.ambush.every(a => a.cleared)) && (!LV.escort || E.done && E.trucks.filter(t => !t.wrecked).length >= 2) && (!LV.hostage || H.freed) && (!LV.defend || D.phase === 'done') && (!LV.depot || P.phase === 'done'); }
+function missionDone() { return (!LV.navy || later.navyDone()) && (!LV.convoy || !convoyLeft()) && (!LV.ambush || M.ambush.every(a => a.cleared)) && (!LV.escort || E.done && E.trucks.filter(t => !t.wrecked).length >= 2) && (!LV.hostage || H.freed) && (!LV.defend || D.phase === 'done') && (!LV.depot || P.phase === 'done'); }
 
 export { M as mission, E as escort, H as hostage, D as defend, P as depot, startMissions, updateMissions, missionLine, missionDone, convoyDrive, escortDrive };
 Object.defineProperties(later, {

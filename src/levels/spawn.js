@@ -1,12 +1,13 @@
 // src/levels/spawn.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
 import { $, LV, PI, WEAPONS, clamp, lerp, loadout, rnd, scene, later, SQUAD } from '../core.js';
-import { PLAY, hAt, houses, roadA, roadB, seaY, solids, startPos, village } from './terrain.js';
+import { PLAY, hAt, houses, roadA, roadB, seaDist, seaY, solids, startPos, village } from './terrain.js';
 import { castleTops, gateTops, posts, restoreHouses, setTree, trees, wallTowers } from './cities.js';
 import { rotor } from '../audio.js';
 import { npcs, spawnNpc } from '../characters.js';
 import { spawnTruck, trucks } from '../vehicles/trucks.js';
 import { boss, drones, endDrone, launchers, missiles, __set_boss } from '../vehicles/enemy.js';
+import { beach } from './cover.js';
 import { spawnStreet } from './regions.js';
 import { addPickup, pickups, player, setWeapon } from '../weapons/player.js';
 // ================= SPAWN WORLD =================
@@ -38,6 +39,13 @@ function spawnLevel() {
   allyNames.forEach((nm, i) => spawnNpc('ally', 'ally', startPos.x - dir.x * (3 + i * 2) + dir.y * (i - 1) * 3, startPos.z - dir.y * (3 + i * 2) - dir.x * (i - 1) * 3, { slot: i, name: nm, role: MATES[i].ai, img: MATES[i].img }));
   // squad truck near start
   spawnTruck(startPos.x + dir.y * 6, startPos.z - dir.x * 6, Math.atan2(dir.x, dir.y), 'ally', 0xc9c2b0);
+  if (LV.navy) { // a heavy machine gun and a twin 23 parked by the beach, pointing out at the fleet
+    let n = 0; for (let i = 0; i < 900 && n < 2; i++) {
+      const a = rnd(0, PI * 2), r = rnd(14, 62), x = startPos.x + Math.cos(a) * r, z = startPos.z + Math.sin(a) * r, d = -seaDist(x, z);
+      if (d < 14 || d > 52 || hAt(x, z) > seaY + 7 || solids.some(o => x > o.x0 - 5 && x < o.x1 + 5 && z > o.z0 - 5 && z < o.z1 + 5) || trucks.some(t => Math.hypot(t.pos.x - x, t.pos.z - z) < 13)) continue;
+      const e = 8; later.gunKind = n ? .1 : .9; spawnTruck(x, z, Math.atan2(seaDist(x + e, z) - seaDist(x - e, z), seaDist(x, z + e) - seaDist(x, z - e)), 'ally', 0xc9c2b0); later.gunKind = undefined; n++;
+    }
+  }
   // checkpoint (smugglers)
   const cp = checkpoint;
   for (let i = 0; i < 5; i++) spawnNpc('enemy', 'smug', cp.x + rnd(-8, 8) + dir.y * rnd(-6, 6), cp.y + rnd(-8, 8) - dir.x * rnd(-6, 6));
@@ -76,7 +84,8 @@ function spawnLevel() {
     for (let k = 0; k < 2; k++) spawnNpc('enemy', 'smug', x + rnd(-6, 6), z + rnd(-6, 6));
   }
   // Aden and Socotra: smugglers working the beach
-  for (let i = 0, g = 0; LV.sea && i < 5 && g < 3000; g++) {
+  for (const [x, z] of beach) { spawnNpc('enemy', Math.random() < .5 ? 'merc' : 'smug', x, z); if (Math.random() < .35) spawnNpc('enemy', 'smug', x + rnd(-4, 4), z + rnd(-4, 4)); } // dug in along the shore
+  for (let i = 0, g = 0; LV.sea && !LV.navy && i < 5 && g < 3000; g++) {
     const x = rnd(-PLAY + 20, PLAY - 20), z = rnd(-PLAY + 20, PLAY - 20), h = hAt(x, z);
     if (h < seaY + .3 || h > seaY + 2 || Math.hypot(x - startPos.x, z - startPos.z) < 90) continue;
     spawnNpc('enemy', 'smug', x, z); i++;

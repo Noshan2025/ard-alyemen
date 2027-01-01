@@ -5,12 +5,12 @@
 // model takes any paint colour from its material alone.
 import * as THREE from 'three';
 import { later, mergeByMaterial, lowPoly, scene, canvasTex, rnd } from '../core.js';
+import { dress, carPaint, carGlass, lampMat, wheelMat, plateSpots, addPlates } from './carlook.js';
 
 // ---------- shared materials ----------
 const GLASS = new THREE.MeshStandardMaterial({ name: 'glass', color: 0x0b1116, roughness: .04, metalness: .9, envMapIntensity: 1.6 });
 // head and tail lamps in one unlit material (front white, back red through vertex colours): one draw call per car
-const LAMPS = new THREE.MeshBasicMaterial({ name: 'lamps', vertexColors: true });
-const WHEEL = new THREE.MeshStandardMaterial({ name: 'wheel', color: 0xffffff, roughness: .82, metalness: .15 });
+const LAMPS = lampMat;
 const TEX = {}, PAINT = new Map();
 function texFor(name) {
   if (!(name in TEX)) { const t = new THREE.TextureLoader().load('models/cars/' + name + '.webp'); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; TEX[name] = t; }
@@ -19,7 +19,7 @@ function texFor(name) {
 // metallic paint with a clear-coat look: low roughness, some metalness and the sky reflected in it
 function paint(color, map) {
   const k = color + '|' + (map || '');
-  if (!PAINT.has(k)) PAINT.set(k, new THREE.MeshStandardMaterial({ name: 'body', color, map: map ? texFor(map) : null, metalness: .45, roughness: .3, envMapIntensity: 1.25 }));
+  if (!PAINT.has(k)) PAINT.set(k, carPaint(color, map ? texFor(map) : null));
   return PAINT.get(k);
 }
 
@@ -108,12 +108,12 @@ const carsReady = import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => P
       const m = new THREE.Mesh(geoFrom(b, [...Array(b.n).keys()], off), o.material);
       if (off) { const w = new THREE.Group(); w.userData.wheel = true; w.userData.r = off.y; w.position.copy(off); w.add(m); flat.add(w); wheels.push(w); } else flat.add(m);
       if (n.startsWith('body')) m.material = paint(0xffffff, c.tex);
-      else if (n.startsWith('glass')) m.material = GLASS;
+      else if (n.startsWith('glass')) m.material = carGlass(m);
       else if (n.startsWith('optics')) lampColours(m);
-      else if (n.startsWith('wheel')) { m.material = WHEEL.map ? WHEEL : (WHEEL.map = texFor('wheel'), WHEEL.needsUpdate = true, WHEEL); }
-      m.castShadow = m.material !== GLASS && m.material !== LAMPS && !off; }
+      else if (n.startsWith('wheel')) m.material = wheelMat(texFor('wheel'), off.y);
+      m.castShadow = m.material.name !== 'glass' && m.material !== LAMPS && !off; }
     mergeByMaterial(flat, wheels);
-    protos[k] = { g: flat, low: lowPoly(flat), tex: c.tex };
+    protos[k] = { g: flat, low: lowPoly(flat), tex: c.tex, plates: plateSpots(flat) };
     ok(true);
   }, undefined, () => ok(false))))).then(r => r.every(Boolean))).catch(() => false);
 
@@ -124,6 +124,7 @@ function realCar(type, color) {
   const recolor = o => { if (o.isMesh && o.material.name === 'body') o.material = paint(color, o.material.map ? p.tex : null); };
   const hi = p.g.clone(true); hi.traverse(recolor);
   const wheels = hi.children.filter(c => c.userData.wheel);
+  addPlates(hi, p.plates, type === 'taxi');
   const low = p.low.clone(true); low.traverse(o => { if (o.isMesh && o.material.name === 'body') o.material = paint(color, null); }); low.visible = false;
   return { hi, low, wheels };
 }
@@ -132,10 +133,11 @@ function realCar(type, color) {
 // (the same licensed models the technicals and the boss use; see the credits in enemy.js)
 const yProtos = {};
 const LOADC = [0xb23a2a, 0x2f5f8f, 0xd8c9a8, 0x6b8f3a, 0x8a5a9a, 0xe0a030, 0xf0ede6];
-const loadMats = LOADC.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .95 }));
+const loadMats = LOADC.map(c => dress(new THREE.MeshStandardMaterial({ color: c, roughness: .95 }), 'cloth'));
 const rugMats = ['#8a1f22', '#5a2a5e', '#b8532a', '#1f4f6e'].map(c => new THREE.MeshStandardMaterial({ roughness: 1, map: canvasTex(64, 64, (g, w, h) => {
   g.fillStyle = c; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,230,180,.55)'; for (let y = 4; y < h; y += 10) g.fillRect(0, y, w, 3);
   g.fillStyle = 'rgba(0,0,0,.25)'; for (let x = 0; x < w; x += 12) g.fillRect(x, 0, 2, h); }) }));
+for (const m of rugMats) dress(m, 'cloth');
 const bundleMat = new THREE.MeshStandardMaterial({ color: 0xece6da, roughness: 1, map: canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#f2ede2'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(90,80,70,.35)'; g.lineWidth = 2; for (let y = 6; y < h; y += 9) { g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w / 3, y + 4, w * 2 / 3, y - 4, w, y); g.stroke(); } }) });
 const ropeMat = new THREE.MeshStandardMaterial({ color: 0x3a3028, roughness: 1 });
 // the swoosh stickers down the flanks of Gulf and Yemeni pickups
@@ -155,7 +157,8 @@ function addLoad(g, type) {
   const B = (w, h, d, m, x, y, z, ry = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.y = ry; b.castShadow = true; g.add(b); };
   const r = Math.random();
   if (type === 'shas' && r >= .6 && r < .85) { // a canvas canopy over the bed on hoops, as on Yemeni Land Cruiser pickups
-    const cv = new THREE.MeshStandardMaterial({ color: [0xc9bc98, 0xb8ab88, 0x9c9a80][Math.random() * 3 | 0], roughness: 1 });
+    const cv = dress(new THREE.MeshStandardMaterial({ color: [0xc9bc98, 0xb8ab88, 0x9c9a80][Math.random() * 3 | 0], roughness: 1 }), 'cloth');
+    for (const z of [-2.3, -1.65, -1.0, -.35]) for (const sx of [-.935, .935]) B(.03, 1.12, .045, ropeMat, sx, 1.64, z); // straps over the hoops
     B(1.86, 1.15, 2.25, cv, 0, 1.05 + .6, -1.32, 0); B(1.6, .05, 2.2, cv, 0, 2.25, -1.32, 0);
     const win = new THREE.MeshStandardMaterial({ color: 0x3a3a32, roughness: .4 }); for (const sx of [-.94, .94]) B(.02, .32, .5, win, sx, 1.95, -1.0, 0);
   }
@@ -170,22 +173,39 @@ function addLoad(g, type) {
     if (Math.random() < .7) for (let i = 0; i < 3; i++) { const h = rnd(.25, .45); B(rnd(.5, .8), h, rnd(.5, .7), loadMats[Math.random() * loadMats.length | 0], rnd(-.35, .35), 2.05 + h / 2, -1.1 + i * .6); }
   }
 }
+// the Land Cruiser with every part brought into car space (its file nests them), and its shiny one-size-fits-all finish sorted by part
+function lcModel(src) {
+  src.updateMatrixWorld(true); const out = new THREE.Group(), inv = new THREE.Matrix4().copy(src.matrixWorld).invert(), M = new THREE.Matrix4(), v = new THREE.Vector3();
+  const full = (a, f) => { const b = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); f(v); b.set([v.x, v.y, v.z], i * 3); } return new THREE.BufferAttribute(b, 3); };
+  src.traverse(o => { if (!o.isMesh) return; M.multiplyMatrices(inv, o.matrixWorld); const nm = new THREE.Matrix3().getNormalMatrix(M), g = new THREE.BufferGeometry(), s = o.geometry;
+    g.setAttribute('position', full(s.attributes.position, p => p.applyMatrix4(M))); g.setAttribute('normal', full(s.attributes.normal, p => p.applyMatrix3(nm).normalize()));
+    if (s.attributes.uv) g.setAttribute('uv', s.attributes.uv); g.setIndex(s.index);
+    const m = new THREE.Mesh(g, o.material), n = o.material.name || ''; m.castShadow = o.castShadow; out.add(m);
+    if (n === 'body') return; if (!n) { m.material = carGlass(m); m.castShadow = false; return; } if (/Light|Mirror/.test(n)) return;
+    m.material = o.material.clone(); m.material.roughness = /Rim/.test(n) ? .32 : .6; m.material.metalness = /Rim/.test(n) ? .7 : .1; m.material.color.multiplyScalar(.8); dress(m.material, 'part'); });
+  return out;
+}
 function yemenCar(type, color) {
-  const src = type === 'shas' ? later.shasModel : later.suvModel; if (!src) return null;
-  if (!yProtos[type]) yProtos[type] = { low: lowPoly(src) };
+  let src = type === 'shas' ? later.shasModel : later.suvModel; if (!src) return null;
+  if (!yProtos[type]) { if (type === 'lc') src = lcModel(src); yProtos[type] = { src, low: lowPoly(src), plates: plateSpots(src, type === 'shas' ? [.74] : undefined) }; }
+  src = yProtos[type].src;
   const hi = src.clone(true);
   hi.traverse(o => { if (o.isMesh && o.material.name === 'body') { o.material = paint(color, null); o.castShadow = true; } });
-  addLoad(hi, type); addDecals(hi, type, src);
+  addLoad(hi, type); addDecals(hi, type, src); addPlates(hi, yProtos[type].plates, false);
   const wheels = []; hi.traverse(o => { if (o.userData.wheel) wheels.push(o); });
   const low = yProtos[type].low.clone(true); low.traverse(o => { if (o.isMesh && o.material.name === 'body') o.material = paint(color, null); }); low.visible = false;
   return { hi, low, wheels };
 }
 
 // ---------- the dark contact shadow under every vehicle: one instanced draw call for all of them ----------
-const shadowTex = canvasTex(128, 128, (g, w, h) => {
-  const r = g.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
-  r.addColorStop(0, 'rgba(0,0,0,.82)'); r.addColorStop(.55, 'rgba(0,0,0,.55)'); r.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = r; g.fillRect(0, 0, w, h);
+// shaped like the car's footprint: nearly black under the floor, fading out past the sills (the light is linear, so it has to be strong to read)
+const shadowTex = canvasTex(64, 128, (g, w, h) => {
+  const I = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = Math.max(0, Math.abs((x + .5) / w * 2 - 1) - .42) / .58, dy = Math.max(0, Math.abs((y + .5) / h * 2 - 1) - .7) / .3, d = Math.min(1, Math.hypot(dx, dy)), k = 1 - d;
+    I.data[(y * w + x) * 4 + 3] = 255 * .96 * k * k * (3 - 2 * k);
+  }
+  g.putImageData(I, 0, 0);
 });
 const CS_MAX = 96;
 const csGeo = new THREE.PlaneGeometry(1, 1); csGeo.rotateX(-Math.PI / 2);
@@ -197,7 +217,7 @@ function updateContact(trucks, cam) {
   for (const t of trucks) {
     if (n >= CS_MAX || !t.g || !t.g.visible || t.air) continue;
     if (cam && t.g.position.distanceToSquared(cam) > 160 * 160) continue;
-    const L = t.civ ? 5.6 : t.launcher ? 9 : 6.1, W = t.civ ? 2.6 : t.launcher ? 3.4 : 2.7;
+    if (t.flat) continue; const L = t.tank ? 9.4 : t.civ ? 5.6 : t.launcher ? 9 : 6.1, W = t.tank ? 4.6 : t.civ ? 2.6 : t.launcher ? 3.4 : 2.7;
     _p.copy(t.g.position); _p.y += .05; _s.set(W, 1, L);
     _m.compose(_p, t.g.quaternion, _s); contact.setMatrixAt(n++, _m);
   }
@@ -208,7 +228,7 @@ function updateContact(trucks, cam) {
 const CHAR = new THREE.MeshStandardMaterial({ name: 'char', color: 0x141210, roughness: 1, metalness: .05 });
 const CHAR2 = new THREE.MeshStandardMaterial({ name: 'char2', color: 0x2a2520, roughness: .95, metalness: .2 });
 function charWreck(t) {
-  t.g.traverse(o => { if (o.isMesh && o !== t.flame) o.material = o.material === GLASS ? CHAR2 : CHAR; });
+  t.g.traverse(o => { if (o.isMesh && o !== t.flame) o.material = o.material.name === 'glass' ? CHAR2 : CHAR; });
   t.tilt = { p: rnd(-.05, .05), r: (Math.random() < .5 ? -1 : 1) * rnd(.07, .14), y: -rnd(.12, .22) };
   for (const w of t.wheels || []) { w.scale.setScalar(.88); }
 }

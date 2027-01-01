@@ -8,6 +8,7 @@ import { PLAY, castle, hAt, roadA, roadB, village } from '../levels/terrain.js';
 import { OSM, posts } from '../levels/cities.js';
 import { mergeGeometries } from '../../lib/utils/BufferGeometryUtils.js';
 import { AC, master } from '../audio.js';
+import { ground } from '../levels/mountain.js';
 import { mountYMap } from './ymap.js';
 
 let G = null, SAT = null, SEA = 0;
@@ -33,37 +34,19 @@ const realAlt = y => y / (LV.hs || .135) - SEA;
 const rockTex = new THREE.TextureLoader().load('models/env/rock.jpg'), rockNor = new THREE.TextureLoader().load('models/env/rock_n.jpg');
 rockTex.colorSpace = THREE.SRGBColorSpace;
 for (const t of [rockTex, rockNor]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = isTouch ? 4 : 8; }
-const ROCK = `
-  vec3 rkW(){ vec3 w = pow(abs(vWN), vec3(4.)); return w / (w.x + w.y + w.z); }
-  float rkAmt(){ float sl = 1. - normalize(vWN).y; float n = texture2D(rockMap, vWP.xz * .011).g; return smoothstep(.05, .2, sl + (n - .45) * .16); }
-  vec3 rkTri(sampler2D m, float k){ vec3 w = rkW(); return texture2D(m, vWP.zy * k).rgb * w.x + texture2D(m, vWP.xz * k).rgb * w.y + texture2D(m, vWP.xy * k).rgb * w.z; }`;
 // ---- satellite imagery draped over the real terrain; the tiled ground photo only adds fine grain close up ----
 function satMaterial(m) {
   if (!SAT) return false;
   let gl = .3; // average brightness of the ground photo (linear), so the grain neither darkens nor lightens the imagery
   try { const im = m.map.image, c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 16, 16); const d = g.getImageData(0, 0, 16, 16).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += Math.pow((d[i] * .299 + d[i + 1] * .587 + d[i + 2] * .114) / 255, 2.2); gl = s / 256; } catch (e) {}
   m.onBeforeCompile = sh => {
-    sh.uniforms.satMap = { value: SAT }; sh.uniforms.satGL = { value: gl }; sh.uniforms.rockMap = { value: rockTex }; sh.uniforms.rockNor = { value: rockNor };
+    Object.assign(sh.uniforms, ground.uniforms); sh.uniforms.satMap = { value: SAT }; sh.uniforms.satGL = { value: gl }; sh.uniforms.rockMap = { value: rockTex }; sh.uniforms.rockNor = { value: rockNor };
     sh.vertexShader = sh.vertexShader.replace('#include <uv_pars_vertex>', '#include <uv_pars_vertex>\nvarying vec2 vSat;\nvarying vec3 vWP, vWN;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvSat = uv;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <uv_pars_fragment>', '#include <uv_pars_fragment>\nvarying vec2 vSat;\nvarying vec3 vWP, vWN;\nuniform sampler2D satMap, rockMap, rockNor;\nuniform float satGL;' + ROCK)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-      { vec3 sat = texture2D(satMap, vSat).rgb;
-        float gr = clamp(mix(1.0, dot(sampledDiffuseColor.rgb, vec3(.299, .587, .114)) / satGL, .55), .6, 1.45);
-        float sl = dot(sat, vec3(.299, .587, .114)); sat = max(mix(vec3(sl), sat, 1.25), 0.0); sat = pow(sat, vec3(1.12)) * 0.82;
-        diffuseColor.rgb = sat * gr * vColor.rgb;
-        float rk = rkAmt();
-        if (rk > .001) { vec3 rc = rkTri(rockMap, .085) * (.75 + .5 * rkTri(rockMap, .021).r); // two scales so the layers do not visibly repeat
-          float rl = dot(rc, vec3(.299, .587, .114)), tl = dot(sat, vec3(.299, .587, .114));
-          rc = mix(rc, rc * sat / max(tl, .03), .35) * clamp(tl / max(rl, .03), .55, 1.6);    // keep the hue and brightness of the real ground
-          diffuseColor.rgb = mix(diffuseColor.rgb, rc * vColor.rgb, rk * .9); } }`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      { float rk = rkAmt();
-        if (rk > .001) { vec3 n = normalize(vWN), w = rkW(), tx = texture2D(rockNor, vWP.zy * .085).xyz * 2. - 1., ty = texture2D(rockNor, vWP.xz * .085).xyz * 2. - 1., tz = texture2D(rockNor, vWP.xy * .085).xyz * 2. - 1.;
-          vec3 wn = normalize(vec3(n.x, tx.y * 1.4 + n.y, tx.x * 1.4 + n.z) * w.x + vec3(ty.x * 1.4 + n.x, n.y, ty.y * 1.4 + n.z) * w.y + vec3(tz.x * 1.4 + n.x, tz.y * 1.4 + n.y, n.z) * w.z);
-          normal = normalize(mix(normal, (viewMatrix * vec4(wn, 0.)).xyz, rk)); } }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <uv_pars_fragment>', '#include <uv_pars_fragment>\nvarying vec2 vSat;\nvarying vec3 vWP, vWN;\nuniform sampler2D satMap, rockMap, rockNor;\nuniform float satGL;' + ground.head)
+      .replace('#include <color_fragment>', ground.color).replace('#include <normal_fragment_maps>', ground.normal);
   };
-  m.customProgramCacheKey = () => 'sat-rock';
+  m.customProgramCacheKey = () => ground.key;
   m.needsUpdate = true;
   return true;
 }

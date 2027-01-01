@@ -6,6 +6,8 @@ import { allyReply, audioInit, speak, squadReady } from '../audio.js';
 import { blowDrone, callDrone, callMissile, launchers } from '../vehicles/enemy.js';
 import { curW, player, setWeapon, throwGrenade, useMed } from '../weapons/player.js';
 import { playerFire, startReload } from '../weapons/combat.js';
+import { toggleNV } from '../levels/night.js';
+import { layMine } from '../weapons/mines.js';
 import { callAir } from '../weapons/air.js';
 import { enterVehicle, exitVehicle, nearestTruck } from '../vehicles/control.js';
 // ================= INPUT =================
@@ -73,16 +75,18 @@ for (let i = 0; i < 4; i++) tbtn('sq' + i, () => setOrder(i));
 tbtn('bP', () => later.pauseGame());
 tbtn('bG', () => throwGrenade());
 tbtn('bM', () => useMed());
+tbtn('bV', () => toggleNV());
+tbtn('bK', () => layMine());
 tbtn('bB', () => { later.buildField(player); $('bBn').textContent = player.bags; });
-function jump() { if (player.stance) { setStance(0); return; } if (player.onGround && !player.vehicle) { player.vel.y = 5.2; player.onGround = false; } }
-function setStance(s) { if (player.vehicle || !player.alive) return; player.stance = player.stance === s ? 0 : s; player.crouch = player.stance > 0; showStance(); }
+function jump() { if (player.downed) return; if (player.stance) { setStance(0); return; } if (player.onGround && !player.vehicle) { player.vel.y = 5.2; player.onGround = false; } }
+function setStance(s) { if (player.vehicle || !player.alive || player.downed) return; player.stance = player.stance === s ? 0 : s; player.crouch = player.stance > 0; showStance(); }
 function showStance() { const s = player.stance || 0; for (let i = 0; i < 3; i++) $('st' + i).style.display = i === s ? '' : 'none'; $('stance').title = ['واقف', 'جالس', 'منبطح'][s]; }
 $('stance').addEventListener('click', () => setStance(((player.stance || 0) + 1) % 3 || 0));
 $('stance').addEventListener('touchend', e => { e.preventDefault(); setStance(((player.stance || 0) + 1) % 3); }, { passive: false });
 function cycleWeapon() { setWeapon((player.w + 1) % player.weapons.length); }
 // pistol in / back to the long gun you had: one tap (mobile) or 4 / B (PC)
 function togglePistol() { const pi = player.weapons.findIndex(w => w.def.side); if (pi < 0) return; setWeapon(player.w === pi ? (player.lastW ?? 0) : pi); }
-function toggleVehicle() { if (player.vehicle) exitVehicle(); else { const t = nearestTruck(); if (t) enterVehicle(t); } }
+function toggleVehicle() { if (player.downed) return; if (player.vehicle) exitVehicle(); else { const t = nearestTruck(); if (t) enterVehicle(t); } }
 // three quick squad orders: Q (or the squad button) opens them, 1 / 2 / 3 or a tap picks one
 const ORDERS = ['لحاق بي', 'غطِّني', 'هجوم', 'تقدّموا هناك'], ORD_BTN = ['الفرقة<br>لحاق', 'الفرقة<br>تغطية', 'الفرقة<br>هجوم', 'الفرقة<br>هناك'];
 // 'go there': the spot you are looking at, up to 90 m off, stopping short of a wall; a flare-orange ring marks it for a while
@@ -126,6 +130,8 @@ addEventListener('mousemove', e => { if (document.pointerLockElement === canvas)
 addEventListener('keydown', e => {
   input.keys[e.code] = true;
   if (later.state !== 'play') return;
+  if (e.code === 'KeyL') toggleNV();
+  if (e.code === 'KeyK' && !e.repeat) layMine();
   if (e.code === 'KeyR') startReload();
   if (e.code === 'Space') jump();
   if (e.code === 'KeyC') setStance(1);

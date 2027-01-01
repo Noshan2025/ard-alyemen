@@ -132,6 +132,8 @@ button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
 #bG{width:52px;height:52px;right:calc(200px + env(safe-area-inset-right));bottom:calc(206px + env(safe-area-inset-bottom));font-size:11px;background:rgba(77,85,54,.6)}
 #bM{width:52px;height:52px;right:calc(268px + env(safe-area-inset-right));bottom:calc(206px + env(safe-area-inset-bottom));font-size:11px;background:rgba(47,107,58,.6)}
 #bB{width:52px;height:52px;right:calc(336px + env(safe-area-inset-right));bottom:calc(206px + env(safe-area-inset-bottom));font-size:11px;line-height:1.1;background:rgba(120,100,60,.6)}#bB small{font-size:10px;opacity:.8}
+#bK{width:52px;height:52px;right:calc(268px + env(safe-area-inset-right));bottom:calc(266px + env(safe-area-inset-bottom));font-size:11px;line-height:1.1;background:rgba(120,60,40,.6)}#bK small{font-size:10px;opacity:.8}
+#bV{width:52px;height:52px;right:calc(336px + env(safe-area-inset-right));bottom:calc(266px + env(safe-area-inset-bottom));font-size:12px;background:rgba(30,90,50,.6)}#bV.on{background:rgba(60,200,95,.75)}
 #rev{position:absolute;top:58%;left:50%;transform:translateX(-50%);width:160px;height:8px;background:rgba(0,0,0,.6);border-radius:4px;overflow:hidden;pointer-events:none}
 #rev i{display:block;height:100%;width:0;background:#7bd35a}
 #bleed{position:absolute;top:60%;left:50%;transform:translateX(-50%);text-align:center;color:#fff;font:700 18px Tajawal,sans-serif;text-shadow:0 1px 4px #000;pointer-events:none}
@@ -363,7 +365,7 @@ window.__bootT=setTimeout(function(){if(!window.__game&&!window.__lobbyOk)window
   </section>
  </main>
  <nav class="lb-nav"><button data-m="set" data-ic="gear">الإعدادات</button><button data-m="logi" data-ic="box">اللوجستيات</button><button data-m="tasks" data-ic="target">المهام</button><button data-m="map" data-ic="map">خريطة اليمن</button><button data-m="online" data-ic="net" id="lbOnline" class="mp-nav">لعب جماعي أونلاين</button></nav>
- <footer class="lb-foot"><label class="lb-mode">الوضع: <select id="mode"><option value="real">واقعي</option><option value="std">قياسي</option><option value="hard">صعب</option></select></label><small>مقبرة الغزاة · لعبة مجانية غير تجارية</small></footer>
+ <footer class="lb-foot"><label class="lb-mode">الوضع: <select id="mode"><option value="real">واقعي</option><option value="std">قياسي</option><option value="hard">صعب</option></select></label><label class="lb-mode">الوقت: <select id="tod"><option value="d">نهار</option><option value="n">ليل</option></select></label><label class="lb-mode">الجو: <select id="wx"><option value="auto">متغيّر</option><option value="clear">صافٍ</option><option value="dust">عاصفة رملية</option><option value="rain">مطر</option></select></label><small>مقبرة الغزاة · لعبة مجانية غير تجارية</small></footer>
  <div id="lbModal" class="lb-modal hide"><div class="pnl lb-win"><div class="lb-wh"><h3 id="lbMT"></h3><button id="lbMX" aria-label="إغلاق">✕</button></div><div class="lb-wb">
   <div class="lb-sec" data-s="online">
    <p class="mhint">العب مع أصدقائك عبر الإنترنت مباشرة من المتصفح أو الجوال، بدون تسجيل. الخريطة هي المرحلة المختارة الآن في «اختيار المهمة».</p>
@@ -439,6 +441,8 @@ window.__bootT=setTimeout(function(){if(!window.__game&&!window.__lobbyOk)window
     <button class="b" id="bQ" aria-label="أمر الفرقة">الفرقة</button>
     <button class="b" id="bG" aria-label="قنبلة يدوية">قنبلة</button>
     <button class="b" id="bM" aria-label="إسعاف أولي">إسعاف</button>
+    <button class="b hide" id="bV" aria-label="منظار ليلي">ليلي</button>
+    <button class="b" id="bK" aria-label="زرع لغم">لغم<br><small id="bKn">5</small></button>
     <button class="b" id="bB" aria-label="بناء متراس">متراس<br><small id="bBn">3</small></button>
     <div id="air" class="hide"><button id="aH">هليكوبتر</button><button id="aJ">طائرة</button><button id="aM">صاروخ</button><button id="aT">موجّه</button><button id="aD">درون</button></div>
   </div>

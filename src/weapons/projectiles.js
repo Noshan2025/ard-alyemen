@@ -17,43 +17,24 @@ function fireRocket(p, d, byPlayer, speed, dmg = 280, radius = 7) {
   const pr = { m, vel: d.clone().multiplyScalar(speed), byPlayer, life: 8, dmg, radius, grav: 1.2, trail: 0 };
   projectiles.push(pr); return pr;
 }
-// thermal lock: the hottest target near the crosshair (burning or running vehicles first, then people)
-let lockTgt = null, lockT = 0;
+// the heat-seekers find their own target (sam.js); the Konkurs sight still shows the thermal picture
 function updateLock(dt) {
-  const def = curW().def, el = $('lock');
-  if (!def.guided || player.vehicle || !player.alive || !player.ads) { lockTgt = null; lockT = 0; el.classList.add('hide'); canvas.style.filter = ''; later.samLock(dt); return; }
-  if (def.air) { lockTgt = null; lockT = 0; canvas.style.filter = ''; return later.samLock(dt); } // the anti-aircraft seeker has its own lock
-  canvas.style.filter = player.adsK > .8 ? 'grayscale(1) contrast(1.5) brightness(1.15)' : '';
-  const o = camera.position, d = camDir(_d); let best = null, bs = .1;
-  const test = (p, w, obj) => { _b.copy(p).sub(o); const L = _b.length(); if (L > 700 || L < 15) return; const ang = Math.acos(clamp(_b.dot(d) / L, -1, 1)) * w; if (ang < bs && los(_a.copy(o), _c.copy(p))) { bs = ang; best = obj; } };
-  for (const t of trucks) if (!t.wrecked && t.team === 'enemy') test(_v.copy(t.pos).setY(t.pos.y + 1.2), .6, t);
-  for (const n of npcs) if (n.alive && n.team === 'enemy') test(_v.set(n.pos.x, n.pos.y + 1.2, n.pos.z), 1, n);
-  if (best && best === lockTgt) lockT = Math.min(1, lockT + dt * .9); else { lockTgt = best; lockT = 0; }
-  if (!lockTgt) { el.classList.add('hide'); return; }
-  const tp = (lockTgt.wheels ? _v.copy(lockTgt.pos).setY(lockTgt.pos.y + 1.2) : _v.set(lockTgt.pos.x, lockTgt.pos.y + 1.2, lockTgt.pos.z)).project(camera);
-  el.classList.remove('hide'); el.classList.toggle('on', lockT > .6);
-  el.style.left = (tp.x * .5 + .5) * VW() + 'px'; el.style.top = (-tp.y * .5 + .5) * VH() + 'px';
-  el.textContent = lockT > .6 ? 'مقفل' : 'تتبّع…';
+  const def = curW().def; canvas.style.filter = def.guided && !def.air && player.ads && player.adsK > .8 && player.alive && !player.vehicle ? 'grayscale(1) contrast(1.5) brightness(1.15)' : '';
+  later.samLock(dt);
 }
-function dropBomb(p, vel) {
+function dropBomb(p, vel, foe) { // foe: an enemy jet's lighter bomb; it shakes the houses but leaves them standing
   const m = new THREE.Mesh(new THREE.CapsuleGeometry(.22, 1.1, 4, 8), mat(0x50544a)); m.position.copy(p); scene.add(m);
-  projectiles.push({ m, vel: vel.clone(), byPlayer: true, life: 15, dmg: 520, radius: 14, grav: 9.8, bomb: true, trail: 0 });
+  projectiles.push({ m, vel: vel.clone(), byPlayer: !foe, life: 15, dmg: foe ? 170 : 520, radius: foe ? 10 : 14, grav: 9.8, bomb: true, foe, trail: 0 });
 }
 function updateProjectiles(dt) {
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
     p.life -= dt; p.vel.y -= p.grav * dt;
-    if (p.guided) { // Konkurs: home on the locked heat source, otherwise ride the line of sight to the crosshair
-      let aim = null;
-      if (p.tgt && (p.tgt.wheels ? !p.tgt.wrecked : p.tgt.alive)) aim = _v.copy(p.tgt.pos).setY(p.tgt.pos.y + 1.1);
-      else if (p.byPlayer && player.alive && curW().def.guided) aim = _v.copy(camera.position).addScaledVector(camDir(_d), camera.position.distanceTo(p.m.position) + 40);
-      if (aim) { const sp = p.vel.length(), want = aim.sub(p.m.position).normalize(); p.vel.normalize().lerp(want, Math.min(1, dt * 2.6)).normalize().multiplyScalar(sp); }
-    }
     if (p.gren) {
       p.fuse -= dt;
       const np = _v.copy(p.m.position).addScaledVector(p.vel, dt), gy = hAt(np.x, np.z);
       let bounce = np.y < gy + .17;
-      for (const s of solids) if (np.x > s.x0 && np.x < s.x1 && np.z > s.z0 && np.z < s.z1 && np.y > s.y0 && np.y < s.y1) { p.vel.x *= -.35; p.vel.z *= -.35; np.copy(p.m.position); break; }
+      for (const s of solids) if (np.x > s.x0 && np.x < s.x1 && np.z > s.z0 && np.z < s.z1 && np.y > s.y0 && np.y < s.y1) { if (later.roomShot(np, _d.copy(p.vel).normalize(), Infinity)) { p.fuse = 0; break; } p.vel.x *= -.35; p.vel.z *= -.35; np.copy(p.m.position); break; }
       if (bounce) { np.y = gy + .17; p.vel.y = Math.abs(p.vel.y) * .3; p.vel.x *= .6; p.vel.z *= .6; if (Math.abs(p.vel.y) > 1) sfx('click', camera.position.distanceTo(np), .5); }
       p.m.position.copy(np); p.m.rotation.x += dt * Math.min(8, Math.hypot(p.vel.x, p.vel.z) * 1.5);
       if (p.fuse <= 0) { explode(p.m.position.clone().setY(p.m.position.y + .2), p.radius, p.dmg, true); scene.remove(p.m); projectiles.splice(i, 1); }
@@ -66,26 +47,25 @@ function updateProjectiles(dt) {
     if (!p.bomb && (p.trail -= dt) <= 0) { p.trail = .02; puff(p.m.position, { color: 0xbdb3a6, size: .5, life: 1.2, grow: 3, op: .6 }); puff(p.m.position, { color: 0xffa040, size: .3, life: .06, add: true }); }
     const pos = p.m.position;
     let hit = pos.y < Math.max(hAt(pos.x, pos.z), seaY) || p.life <= 0;
-    if (!hit) for (const s of solids) if (pos.x > s.x0 && pos.x < s.x1 && pos.z > s.z0 && pos.z < s.z1 && pos.y > s.y0 && pos.y < s.y1) { hit = true; break; }
+    if (p.byPlayer && later.ships.length) { const q = later.shipHit(prev, pos); if (q) { pos.copy(q); prev.copy(q); hit = true; } } // a warship's side
+    if (!hit) for (const s of solids) if (pos.x > s.x0 && pos.x < s.x1 && pos.z > s.z0 && pos.z < s.z1 && pos.y > s.y0 && pos.y < s.y1) { hit = true; if (!p.bomb) later.roomShot(pos, _d.copy(p.vel).normalize(), Infinity, 3); break; }
     if (!hit && !p.bomb) {
-      if (!(p.guided && p.tgt && p.tgt.wheels)) for (const n of npcs) if (n.alive && n.team === (p.byPlayer ? 'enemy' : 'ally') && _v.set(n.pos.x, n.pos.y + 1, n.pos.z).distanceTo(pos) < 1.1) { hit = true; break; }
-      for (const t of trucks) if (!t.wrecked && t !== player.vehicle && t !== p.owner && _v.copy(t.pos).setY(t.pos.y + 1.1).distanceTo(pos) < 2.3) { hit = true; p.direct = t; break; }
+      for (const n of npcs) if (n.alive && n.team === (p.byPlayer ? 'enemy' : 'ally') && _v.set(n.pos.x, n.pos.y + 1, n.pos.z).distanceTo(pos) < 1.1) { hit = true; break; }
+      for (const t of trucks) if (!t.wrecked && t !== player.vehicle && t !== p.owner && (t.tank ? later.inTank(t, pos) : _v.copy(t.pos).setY(t.pos.y + 1.1).distanceTo(pos) < 2.3)) { hit = true; p.direct = t; break; }
     }
     if (hit) {
       if (pos.y < hAt(pos.x, pos.z)) pos.copy(prev);
-      if (p.direct) hurtTruck(p.direct, p.dmg, p.byPlayer); // a direct hit on the vehicle
-      explode(pos.clone(), p.radius, p.dmg, p.byPlayer, p.bomb);
+      if (p.direct) { const back = p.direct.tank && later.rearHit(p.direct, p.vel); hurtTruck(p.direct, p.dmg * (back ? 1.5 : 1), p.byPlayer); if (back && p.byPlayer && !p.mate) later.feed('ضربة من الخلف! درعها أضعف هناك'); } // a direct hit on the vehicle
+      explode(pos.clone(), p.radius, p.dmg, p.byPlayer, p.bomb && !p.foe);
       scene.remove(p.m); projectiles.splice(i, 1);
     }
   }
 }
 
 
-export { projectiles, rocketGeo, fireRocket, lockTgt, lockT, updateLock, dropBomb, updateProjectiles };
+export { projectiles, rocketGeo, fireRocket, updateLock, dropBomb, updateProjectiles };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   fireRocket: { get: () => fireRocket, enumerable: true },
-  lockT: { get: () => lockT, enumerable: true },
-  lockTgt: { get: () => lockTgt, enumerable: true },
   projectiles: { get: () => projectiles, enumerable: true },
 });

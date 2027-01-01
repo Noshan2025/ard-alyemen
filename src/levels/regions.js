@@ -1,21 +1,18 @@
 // src/levels/regions.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
+import { addPalm } from './treelook.js';
 import { LV, PI, canvasTex, canvasTexHi, rnd, scene, later } from '../core.js';
 import { relief, stoneFill } from './houses.js';
-import { PLAY, addSolid, box, castle, hAt, houses, roadA, roadB, segDist, village, seaY } from './terrain.js';
+import { PLAY, addSolid, box, castle, hAt, houses, roadA, roadB, segDist, village, seaY, texBox } from './terrain.js';
+import { stoneWallMat } from './mountain.js';
+import { facadeCanvas, opening } from './photo.js';
+import { glass, pane, pmat } from './houselook.js';
 import { arcadeTex, buildHouse, facadeTex, fmat, hex, plasterFill, regionStyles, tent, whiteMosque, realHouses, osmStreets, seaBoats, makeBoat } from './cities.js';
 import { mat, spawnNpc } from '../characters.js';
 import { spawnTruck } from '../vehicles/trucks.js';
 import { asphaltTex, inStreet, spawnCar, street, streetPt, laneLat } from './streets.js';
 // ---- decorative palms, farm fields and the national flag ----
-const palmTrunk = new THREE.MeshStandardMaterial({ color: 0x7a6248, roughness: 1 }), palmLeaf = new THREE.MeshStandardMaterial({ color: 0x4f7a32, roughness: .9, side: THREE.DoubleSide, flatShading: true });
-function palm(x, z, h) {
-  const y = hAt(x, z), g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
-  const tr = new THREE.Mesh(new THREE.CylinderGeometry(.17, .27, h, 6), palmTrunk); tr.position.y = h / 2; tr.castShadow = true; g.add(tr);
-  const fg = new THREE.PlaneGeometry(.7, 3.2, 1, 3); fg.translate(0, 1.6, 0); const pa = fg.attributes.position; for (let i = 0; i < pa.count; i++) pa.setZ(i, -Math.pow(pa.getY(i) / 3.2, 2) * 1.4); fg.computeVertexNormals();
-  for (let k = 0; k < 9; k++) { const f = new THREE.Mesh(fg, palmLeaf); f.position.y = h; f.rotation.set(0, k / 9 * PI * 2 + rnd(-.2, .2), 0); f.rotateX(-rnd(.7, 1.1)); f.castShadow = true; g.add(f); }
-  g.updateMatrixWorld(true); for (const c of g.children.slice()) scene.attach(c); scene.remove(g);
-}
+const palm = (x, z, h) => addPalm(x, hAt(x, z), z, h); // drawn by treelook.js once the town is built
 const fieldTex = [canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#6f8f3a'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) { g.fillStyle = 'rgba(40,60,20,.45)'; g.fillRect(0, y, w, 3); } for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(${120 + rnd(-30, 30)},${150 + rnd(-30, 30)},60,.5)`; g.fillRect(rnd(0, w), rnd(0, h), 2, 2); } }),
   canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#9a7a55'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) { g.fillStyle = 'rgba(70,45,25,.5)'; g.fillRect(0, y, w, 3); g.fillStyle = 'rgba(200,170,130,.3)'; g.fillRect(0, y + 4, w, 2); } })];
 const fieldMats = fieldTex.map(t => new THREE.MeshStandardMaterial({ map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
@@ -168,22 +165,23 @@ function buildGhula() {
 function jawfStyles() {
   const S = regionStyles();
   if (!S.jawf) {
-    S.jawf = [[222, 208, 182], [206, 202, 194], [232, 226, 212], [214, 196, 160], [200, 212, 204], [222, 214, 228]].map(base => {
+    S.jawf = [[222, 208, 182], [206, 202, 194], [232, 226, 212], [214, 196, 160], [200, 212, 204], [218, 212, 210]].map(base => {
       const u = fmat(facadeTex({ base, streak: true, win: 'small', cols: 2, ww: 22, wh: 26, wy: 44, trim: '#f1ede4' }));
-      return { g: fmat(arcadeTex({ base: [base[0] - 10, base[1] - 10, base[2] - 10] })), u, u2: u, sb: 0, maf: .2, crown: false, pm: mat(hex([base[0] - 18, base[1] - 18, base[2] - 18])), par: .8, col: base, fh: 3.3, gh: 3.8 };
+      return { g: fmat(arcadeTex({ base: [base[0] - 10, base[1] - 10, base[2] - 10] })), u, u2: u, sb: 0, maf: .2, crown: false, pm: pmat(hex([base[0] - 18, base[1] - 18, base[2] - 18])), par: .8, col: base, fh: 3.3, gh: 3.8 };
     });
     // zabur: courses of puddled mud, each course slightly proud, small windows framed in white gypsum
-    const zab = canvasTex(256, 256, (g, w, h) => {
-      plasterFill(g, w, h, [152, 116, 80], true);
-      for (let y = 0; y < h; y += 26) { g.fillStyle = 'rgba(60,35,15,.38)'; g.fillRect(0, y, w, 4); g.fillStyle = 'rgba(255,230,190,.16)'; g.fillRect(0, y + 4, w, 3); }
-      for (let f = 0; f < 2; f++) for (let b = 0; b < 2; b++) { const cx = (b + .5) * w / 2, top = f * 128 + 46; g.fillStyle = '#efe8da'; g.fillRect(cx - 13, top - 6, 26, 38); g.fillStyle = '#1c120b'; g.fillRect(cx - 8, top, 16, 26); }
+    const zab = facadeCanvas(256, 256, (g, w, h) => {
+      plasterFill(g, w, h, [150, 123, 94], true);
+      for (let y = 0; y < h; y += 26) { g.fillStyle = 'rgba(60,35,15,.24)'; g.fillRect(0, y, w, 3); g.fillStyle = 'rgba(255,230,190,.16)'; g.fillRect(0, y + 4, w, 3); }
+      for (let f = 0; f < 2; f++) for (let b = 0; b < 2; b++) { const cx = (b + .5) * w / 2, top = f * 128 + 46; g.fillStyle = '#e6dcc8'; g.fillRect(cx - 15, top - 6, 30, 40); pane(g, cx, top, 20, 29, 'mud', f * 2 + b); }
     });
     S.color = [[236, 190, 196], [176, 206, 226], [238, 214, 140], [244, 242, 236], [180, 220, 196], [240, 196, 160], [214, 214, 230]].map(base => {
       const u = fmat(facadeTex({ base, streak: true, win: 'small', cols: 3, ww: 20, wh: 24, wy: 44, trim: '#ffffff' }));
-      return { g: fmat(arcadeTex({ base: [base[0] - 16, base[1] - 16, base[2] - 16] })), u, u2: u, sb: 0, maf: .15, crown: false, pm: mat(hex(base)), par: .8, col: base, fh: 3.2, gh: 3.8 };
+      return { g: fmat(arcadeTex({ base: [base[0] - 16, base[1] - 16, base[2] - 16] })), u, u2: u, sb: 0, maf: .15, crown: false, pm: pmat(hex(base)), par: .8, col: base, fh: 3.2, gh: 3.8 };
     });
+    zab.userData.win = { cols: 2, w: 20 / 256 * 7, y0: 1 - 75 / 128, y1: 1 - 46 / 128, kind: 'mud' };
     const zu = fmat(zab);
-    S.zabur = { g: zu, u: zu, u2: zu, sb: 0, maf: 0, crown: false, pm: mat(0x9a7450), par: .9, col: [152, 116, 80], fh: 3.0, gh: 3.2 };
+    S.zabur = { old: true, g: zu, u: zu, u2: zu, sb: 0, maf: 0, crown: false, pm: pmat(0x957b5e), par: .9, col: [152, 116, 80], fh: 3.0, gh: 3.2 };
   }
   return S;
 }
@@ -205,28 +203,28 @@ function buildHazm() {
 function harazStyles() {
   const R = regionStyles();
   if (!R.haraz) {
-    const up = (base, mor, seed) => canvasTexHi(256, 256, (g, w, h) => {
-      stoneFill(g, w, h, base, 5.5, mor);
+    const up = (base, mor, seed) => facadeCanvas(256, 256, (g, w, h) => {
+      stoneFill(g, w, h, base, 5.5, mor, 'stone');
       for (let f = 0; f < 2; f++) for (let b = 0; b < 3; b++) {
         if ((seed + f * 3 + b) % 7 === 3) continue; // the odd blank bay
         const cx = (b + .5) * w / 3 + ((seed * 7 + f * 5 + b * 3) % 9 - 4), top = f * 128 + 50, ww = 15, wh = 24;
         g.fillStyle = '#ece6da'; g.fillRect(cx - ww / 2 - 5, top - 5, ww + 10, wh + 9);            // gypsum frame
         g.beginPath(); g.arc(cx, top - 6, ww / 2 + 4, PI, 0); g.fill();                         // round fanlight frame
-        g.fillStyle = '#16100b'; g.fillRect(cx - ww / 2, top, ww, wh);                            // the opening
+        g.fillStyle = '#5d4835'; g.fillRect(cx - ww / 2, top, ww, wh); glass(g, cx - ww / 2 + 1.2, top + 1.2, ww - 2.4, wh - 2.4, seed + f * 3 + b); opening(g, cx - ww / 2, top, ww, wh); // the glazed opening
         g.fillStyle = (seed + b + f) % 3 ? '#e9e3d6' : '#c9a94a'; g.beginPath(); g.arc(cx, top - 6, ww / 2, PI, 0); g.fill(); // alabaster / tinted glass
-        g.fillStyle = '#3b2616'; g.fillRect(cx - .8, top, 1.6, wh); g.fillRect(cx - ww / 2, top + wh / 2, ww, 1.4);        // shutter frame
+        g.fillStyle = '#5d4835'; g.fillRect(cx - .8, top, 1.6, wh); g.fillRect(cx - ww / 2, top + wh / 2, ww, 1.4);        // shutter frame
         g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(cx - ww / 2 - 5, top + wh + 4, ww + 10, 2);    // sill shadow
       }
       g.fillStyle = 'rgba(236,230,218,.55)'; g.fillRect(0, 2, w, 2.5); g.fillRect(0, 130, w, 2.5);  // thin lime course between storeys
     });
-    const gr = (base, mor) => canvasTexHi(256, 128, (g, w, h) => {
+    const gr = (base, mor) => facadeCanvas(256, 128, (g, w, h) => {
       stoneFill(g, w, h, base, 11, mor);
-      for (const cx of [48, 208]) { g.fillStyle = '#ddd5c6'; g.fillRect(cx - 6, 40, 12, 18); g.fillStyle = '#120c08'; g.fillRect(cx - 3, 43, 6, 13); } // slit windows
+      for (const cx of [48, 208]) { g.fillStyle = '#ddd5c6'; g.fillRect(cx - 6, 40, 12, 18); g.fillStyle = '#120c08'; g.fillRect(cx - 3, 43, 6, 13); opening(g, cx - 3, 43, 6, 13); } // slit windows
     });
     const P = [[[178, 148, 108], '#7a6248'], [[164, 136, 100], '#6c5640'], [[188, 160, 120], '#836a4e'], [[154, 130, 100], '#64503c']];
     R.haraz = P.map(([base, mor], i) => {
-      const u = relief(up(base, mor, i * 3)), u2 = relief(up(base.map(v => v + 6), mor, i * 3 + 1));
-      return { g: relief(gr(base.map(v => v - 14), mor), .97), u, u2, sb: .12, maf: .3, crown: false, pm: mat(hex(base.map(v => v - 8))), par: .7, col: base, fh: 3.0, gh: 3.6, topN: 1 };
+      const u = relief(up(base, mor, i * 3)), u2 = relief(up(base.map(v => v + 6), mor, i * 3 + 1)); u.userData.cols = u2.userData.cols = 3;
+      return { old: true, g: relief(gr(base.map(v => v - 14), mor), .97), u, u2, sb: .12, maf: .3, crown: false, pm: pmat(hex(base.map(v => v - 8))), par: .7, col: base, fh: 3.0, gh: 3.6, topN: 1 };
     });
   }
   return R.haraz;
@@ -243,13 +241,14 @@ function buildHaraz() {
     buildHouse(x, z, w, d, fl, S[(Math.random() * S.length) | 0]); n++;
   }
   // dry-stone field terraces stepping down the slopes around the village
-  const tm = new THREE.MeshStandardMaterial({ color: 0xa88a66, roughness: 1 }), green = new THREE.MeshStandardMaterial({ color: 0x6f7f3c, roughness: 1 });
+  const tm = stoneWallMat(), green = new THREE.MeshStandardMaterial({ color: 0x6f7f3c, roughness: 1 });
   for (let ring = 0; ring < 7; ring++) {
     const R0 = LV.flatR + 6 + ring * 9;
     for (let a = 0; a < PI * 2; a += 7 / R0) {
       const x = cx + Math.cos(a) * R0, z = cz + Math.sin(a) * R0;
       if (segDist(x, z, roadA, roadB)[0] < 10 || Math.abs(x) > PLAY - 6 || Math.abs(z) > PLAY - 6) continue;
-      const y = hAt(x, z), wall = box(7.4, 1.1, .7, tm, x, y + .1, z); wall.rotation.y = -a + PI / 2; wall.castShadow = wall.receiveShadow = true;
+      const tx = -Math.sin(a) * 3.6, tz = Math.cos(a) * 3.6, y0 = hAt(x + tx, z + tz), y1 = hAt(x - tx, z - tz); if (Math.abs(y0 - y1) > 1.1) continue; // a wall follows the contour; none across the slope
+      const y = Math.min(hAt(x, z), (y0 + y1) / 2), wall = texBox(7.4, 1.3, .6, tm, tm, x, y + .05, z, 2.2, 1.3); wall.rotation.set(0, -a + PI / 2, Math.atan2(y0 - y1, 7.2)); wall.castShadow = wall.receiveShadow = true;
       if (Math.random() < .35) { const c = box(rnd(1.2, 2.5), .5, rnd(.8, 1.6), green, x + Math.cos(a) * 2, hAt(x + Math.cos(a) * 2, z + Math.sin(a) * 2) + .2, z + Math.sin(a) * 2); c.rotation.y = rnd(0, 3); }
     }
   }
@@ -414,7 +413,7 @@ function buildDhamar() {
   whiteMosque(cx - pp.x * 30 + u.x * 26, cz - pp.y * 30 + u.y * 26, 12, 10, [[0, 0, 2.8]], true);
 }
 
-export { buildHajjah, buildDhamar, buildAmran, buildSaada, buildHodeidah, port, palmTrunk, palmLeaf, palm, fieldTex, fieldMats, fieldPatch, paveYellow, pavedDisc, wavers, flagPole, updateWavers, layPath, buildGhula, jawfStyles, buildHazm, harazStyles, buildHaraz, buildAnan, spawnStreet };
+export { buildHajjah, buildDhamar, buildAmran, buildSaada, buildHodeidah, port, palm, fieldTex, fieldMats, fieldPatch, paveYellow, pavedDisc, wavers, flagPole, updateWavers, layPath, buildGhula, jawfStyles, buildHazm, harazStyles, buildHaraz, buildAnan, spawnStreet };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   buildAnan: { get: () => buildAnan, enumerable: true },

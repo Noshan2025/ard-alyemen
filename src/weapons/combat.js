@@ -13,7 +13,7 @@ import { addPickup, curW, player, vmFlash, vmMuzzle } from './player.js';
 const _ft = new THREE.Vector3();
 // ================= COMBAT =================
 function hurtNpc(n, dmg, byPlayer, head, from) {
-  if (!n.alive || n.downed) return;
+  if (!n.alive || n.downed || n.onCar?.tank && !n.onCar.wrecked) return; // behind the armour
   if (later.net.on && later.net.hurt(n, dmg, byPlayer, head, from)) return; // another player's body, or a co-op enemy run by the host
   n.hp -= dmg;
   n.alerted = true;
@@ -67,7 +67,7 @@ function hurtPlayer(d, from) {
     // like Squad: a fatal hit puts you down bleeding while a squadmate can still reach you; otherwise it is over
     if (!v && !later.net.on && later.npcs.some(n => n.team === 'ally' && n.alive && !n.downed)) {
       player.hp = 1; player.downed = true; player.bleed = 18; player.stance = 0; player.ads = false;
-      later.say(player.med > 0 ? 'أُصبت! اضغط الإسعاف لتنهض أو انتظر المسعف' : 'أُصبت! انتظر المسعف'); speak('down', 'أنت', 1); return;
+      later.say(player.med > 0 ? 'أُصبت! تقدر ترمي وأنت على الأرض — اضغط الإسعاف لتنهض' : 'أُصبت! ارمِ من الأرض حتى يصل المسعف'); speak('down', 'أنت', 1); return;
     }
     playerDies();
   }
@@ -103,7 +103,7 @@ function npcFire(n, heavy) {
   else if (!hit) { end.add(new THREE.Vector3(rnd(-1, 1), rnd(-.6, 1), rnd(-1, 1)).multiplyScalar(1 + d * .03));
     // the round reaches you before its report does: crack + whine and the suppression land together, at the bullet's arrival
     if (t === player && d > 6 && (Math.random() < .75 || heavy)) setTimeout(() => { crack(d, heavy); sup.v = Math.min(1, sup.v + (heavy ? .3 : .14)); }, Math.min(450, d * 1.1)); }
-  if (heavy) arcTracer(arcPts(mp, end, BAL.heavy[0]), BAL.heavy[0] * .6, .07); else tracer(mp, end, .03, 0xffd27a);
+  if (heavy) arcTracer(arcPts(mp, end, BAL.heavy[0]), BAL.heavy[0] * .6, .07); else tracer(mp, end, .04, 0xff8a34);
   if (heavy) muzzleSmoke(mp, _v.subVectors(end, mp).normalize().clone(), true);
   if (heavy && n.truck.kind === 'zu' && !hit) explode(end.clone().setY(Math.max(end.y, hAt(end.x, end.z))), 2, 0, false, false);
   puff(mp, { color: 0xffb050, size: heavy ? .7 : .35, life: .05, add: true });
@@ -111,7 +111,7 @@ function npcFire(n, heavy) {
   if (hit) {
     const dmg = heavy ? 12 : n.dmg;
     if (t === player) hurtPlayer(dmg, mp);
-    else { hurtNpc(t, dmg * (n.team === 'ally' ? 1 : 1.2), false, false, n.pos); blood(end); if (n.role === 'heavy' && t.truck) hurtTruck(t.truck, 16); } // رعد cripples the technicals
+    else { hurtNpc(t, dmg * (n.team === 'ally' ? 1 : 1.2), false, false, n.pos); if (t.onCar?.tank) puff(end, { color: 0xffe0a0, size: .35, life: .08, add: true }); else blood(end); if (n.role === 'heavy' && t.truck) hurtTruck(t.truck, 16); } // رعد cripples the technicals
   } else if (Math.random() < .5) dust(end.setY(Math.max(end.y, hAt(end.x, end.z))));
   if (n.team === 'enemy') alertNear(n.pos, 30);
   if (later.net.on) later.net.efire(n, mp, end, heavy);
@@ -123,27 +123,21 @@ function camDir(out) { return camera.getWorldDirection(out); }
 const breath = { p: 0, y: 0, air: 1, hold: false, tired: 0, rt: 0 };
 let crossHitT = 0;
 function playerFire() {
-  if (player.downed) return;
   if (player.drone) { const d = player.drone; blowDrone(d); return; }
   duckZamil(); battleAmb(true);
   const w = curW(), def = w.def;
   if (player.reloading > 0 || player.fireCd > 0) return;
   if (w.mag <= 0) { sfx('click'); if (w.res > 0) startReload(); player.fireCd = .25; return; }
-  if (def.kind === 'kon' && !player.konDep) { later.say('ثبّت قاعدة الكونكورس: توقّف ثانيتين'); player.fireCd = .6; return; }
   w.mag--; player.fireCd = 60 / def.rpm; player.shots++;
   const o = eyePos(_a.clone()), base = camDir(new THREE.Vector3());
   const moving = Math.hypot(player.vel.x, player.vel.z) > 1;
-  const sp = def.spread * (player.ads ? (def.zoom > 3 ? .05 : .45) : 1) * (moving ? 1.6 : 1) * (player.onGround ? 1 : 2) * [1, .75, .55][player.stance || 0] * (1 + sup.v * .8);
+  const sp = def.spread * (player.ads ? (def.zoom > 3 ? .05 : .45) : 1) * (moving ? 1.6 : 1) * (player.onGround ? 1 : 2) * (player.downed ? .8 : [1, .75, .55][player.stance || 0]) * (1 + sup.v * .8);
   const mzw = vmMuzzle.getWorldPosition(new THREE.Vector3());
   const now = performance.now() / 1000;
   if (now - player.lastShot > 14 && player.voiceCd <= 0 && npcs.some(n => n.team === 'enemy' && n.alive && n.pos.distanceTo(player.pos) < 160)) { speak('attack'); squadReady(); player.voiceCd = 8; }
   player.lastShot = now;
-  if (def.air) {
-    later.samFire(o.clone().addScaledVector(base, .9), base.clone());
-  } else if (def.guided) {
-    const p = later.fireRocket(o.clone().addScaledVector(base, .8), base.clone(), true, 62, def.dmg, 8);
-    p.guided = true; p.tgt = later.lockT > .6 ? later.lockTgt : null; p.grav = 0; p.life = 14;
-    if (p.tgt) later.feed('الصاروخ مقفل على الهدف الحراري');
+  if (def.guided) {
+    later.samFire(o.clone().addScaledVector(base, .9), base.clone(), !def.air);
   } else if (def.rocket) {
     later.fireRocket(o.clone().addScaledVector(base, .8), base.clone(), true, 75, def.kind === 'cg' ? def.dmg : undefined);
     if (def.kind === 'cg') backBlast(o, base);
@@ -156,20 +150,22 @@ function playerFire() {
       // every third rifle round is a tracer, every sniper round; the tracer flies the real curved path from the muzzle
       const tr = def.kind !== 'sg'; // every round a burning tracer
       if (p === 0 && later.net.on) later.net.fire(mzw, hp, def.snd);
-      if (tr && p === 0) { pts[0] = mzw.clone(); arcTracer(pts, (BAL[def.kind] || BAL.ak)[0] * .5, def.kind === 'amr' ? .12 : .09); }
+      if (tr && p === 0) { pts[0] = mzw.clone(); arcTracer(pts, (BAL[def.kind] || BAL.ak)[0] * .34, def.kind === 'amr' ? .13 : .1); }
       else if (p < 2) tracer(mzw, hp, .02);
       if (shootDrones(o, d, Math.min(h.t, def.range), true)) { anyHit = true; continue; }
       if (later.shootAir(o, d, Math.min(h.t, def.range), def.dmg)) { anyHit = true; continue; }
       if (h.kind === 'npc') { hurtNpc(h.obj, def.dmg * (h.head ? 2.6 : 1) * (h.obj.kind === 'merc' && !h.head ? .9 : 1), true, h.head, player.pos); blood(hp); anyHit = true; }
       else if (h.kind === 'truck') { // the fuel tank, low under the rear of the body, catches fire far sooner than the sheet metal around it
         const lp = h.obj.g.worldToLocal(_ft.copy(hp)), tank = lp.z < -.5 && lp.z > -2.2 && lp.y < 1.05 && lp.y > .2, k = tank ? 3.5 : 1;
-        hurtTruck(h.obj, (def.truck || def.dmg * (def.kind === 'pkm' ? .45 : .3)) * k, true); puff(hp, { color: tank ? 0xff9a3a : 0xffe0a0, size: tank ? .5 : .3, life: tank ? .2 : .08, add: true }); }
+        if (h.obj.tank) sfx('hit', h.t, .4); hurtTruck(h.obj, h.obj.tank ? def.truck ? 112 : 12 : (def.truck || def.dmg * (def.kind === 'pkm' ? .45 : .3)) * k, true); puff(hp, { color: tank ? 0xff9a3a : 0xffe0a0, size: tank ? .5 : .3, life: tank ? .2 : .08, add: true }); }
       else if (h.kind === 'tree') { heatTree(h.obj, def.dmg); puff(hp, { color: 0x5c6a32, size: .4, life: .4, grow: 1.5, op: .9, vel: new THREE.Vector3(0, -1, 0) }); }
-      else if (h.kind !== 'none') dust(hp, def.zoom > 3);
+      else if (h.kind === 'ship') { later.shipShot(h.obj, hp, def.kind); anyHit = true; }
+      else if (h.kind !== 'none') { if (!(h.kind === 'wall' && later.roomShot(hp, d, def.dmg))) dust(hp, def.zoom > 3); }
     }
     if (anyHit) { player.hits++; crossHitT = .12; sfx('hit'); }
   }
-  if (def.kind === 'sg') { later.racked(); playSample('sgk', .5, rnd(.97, 1.03), 18000, .3); } // pump the next shell in vmFlash.visible = true; vmFlash.material.rotation = rnd(0, 6); vmFlash.scale.setScalar(def.kind === 'pst' ? rnd(.3, .4) : def.rocket ? rnd(.9, 1.1) : rnd(.5, .72)); flashT = .06;
+  if (def.kind === 'sg') { later.racked(); playSample('sgk', .5, rnd(.97, 1.03), 18000, .3); } // pump the next shell in
+  // no flame at the muzzle: only the burning round is seen leaving
   flash.position.copy(camera.position); flash.intensity = 6; flash.distance = 10;
   // kick by weapon: [view-model recoil, muzzle climb, camera shake]; steadier crouched and prone
   const K = KICK[def.kind] || (def.rocket ? [.12, .012, .3] : KICK.ak), st = [1, .8, .55][player.stance || 0];
@@ -226,18 +222,20 @@ function heavyFire(t, byPlayer) {
   if (t.kind === 'rkt') return truckRocket(t, mp, d, byPlayer);
   d.add(new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(HEAVY.spread)).normalize();
   const o = byPlayer ? camera.position.clone() : mp.clone(), pts = [];
-  const h = ballistic(o, d, 'heavy', HEAVY.range, byPlayer ? 'ally' : 'enemy', pts);
+  const far = LV.navy && byPlayer ? 720 : HEAVY.range; // the heavy guns reach the ships
+  const h = ballistic(o, d, 'heavy', far, byPlayer ? 'ally' : 'enemy', pts);
   const hp = h.p;
-  if (byPlayer) { shootDrones(o, d, Math.min(h.t, HEAVY.range), true); later.shootAir(o, d, Math.min(h.t, HEAVY.range), HEAVY.dmg * 2.2); }
+  if (byPlayer) { shootDrones(o, d, Math.min(h.dist, far), true); later.shootAir(o, d, Math.min(h.dist, far), HEAVY.dmg * 2.2); if (h.kind === 'ship') { later.shipShot(h.obj, hp, t.kind === 'zu' ? 'zu' : 'heavy'); crossHitT = .12; player.hits++; } }
   const zu = t.kind === 'zu';
   // glowing red tracer; the 23 mm leaves a thick burning streak and a second faint glow around it
   pts[0] = mp.clone(); arcTracer(pts, BAL.heavy[0] * .6, zu ? .14 : .08);
-  puff(mp, { color: 0xff6a20, size: zu ? 1.8 : 1.0, life: .06, add: true });
+  if (!byPlayer) puff(mp, { color: 0xff6a20, size: zu ? 1.8 : 1.0, life: .06, add: true });
   muzzleSmoke(mp, d, true);
+  const into = h.kind === 'wall' && later.roomShot(hp, d, zu ? Infinity : HEAVY.dmg);
   if (zu) {
     // high-explosive round: bursts on impact, blows up vehicles in a few hits (not right next to the firing truck)
     if (hp.distanceTo(t.pos) > 6) explode(hp, 2.6, 55, byPlayer, false);
-    if (h.kind === 'truck') hurtTruck(h.obj, 150, byPlayer);
+    if (h.kind === 'truck') hurtTruck(h.obj, h.obj.tank ? 104 : 150, byPlayer);
     puff(hp, { color: 0xff7a20, size: 2.2, life: .18, grow: 1.5, add: true });
     sfx('gun', byPlayer ? 0 : camera.position.distanceTo(mp), 1.3, ZU_SND);
     if (byPlayer) { __set_shake(Math.max(shake, .55)); player.pitch += .006; alertNear(t.pos, 200); player.shots++; }
@@ -246,7 +244,7 @@ function heavyFire(t, byPlayer) {
   if (h.kind === 'npc') { hurtNpc(h.obj, HEAVY.dmg * (h.head ? 2 : 1), byPlayer, h.head, t.pos); blood(hp); if (byPlayer) { crossHitT = .12; player.hits++; } }
   else if (h.kind === 'truck') { hurtTruck(h.obj, 48, byPlayer); puff(hp, { color: 0xffe0a0, size: .5, life: .08, add: true }); }
   else if (h.kind === 'tree') { heatTree(h.obj, HEAVY.dmg); puff(hp, { color: 0x5c6a32, size: .6, life: .4, grow: 1.5, op: .9 }); }
-  else if (h.kind !== 'none') dust(hp, true);
+  else if (h.kind !== 'none' && !into) dust(hp, true);
   sfx('gun', byPlayer ? 0 : camera.position.distanceTo(mp), 1, HEAVY.snd);
   if (byPlayer) { __set_shake(Math.max(shake, .42)); player.pitch += .0035; player.yaw += rnd(-.002, .002); alertNear(t.pos, 140); player.shots++; }
 }

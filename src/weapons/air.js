@@ -1,8 +1,8 @@
 // src/weapons/air.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { $, PI, camera, canvasTex, clamp, lerp, rnd, scene, later } from '../core.js';
+import { $, LV, PI, camera, canvasTex, clamp, lerp, rnd, scene, later } from '../core.js';
 import { soft } from '../levels/houses.js';
-import { box } from '../levels/terrain.js';
+import { box, seaY } from '../levels/terrain.js';
 import { _up } from '../levels/cities.js';
 import { _v, castRay, rayTerrain } from './rays.js';
 import { puff, explode } from '../fx.js';
@@ -29,7 +29,7 @@ import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().lo
     const c = new THREE.Box3().setFromObject(n).getCenter(new THREE.Vector3());
     const p = new THREE.Group(); p.name = piv; p.position.copy(m.worldToLocal(c)); m.add(p); p.updateMatrixWorld(true); p.attach(n);
   }
-  heliModel = m;
+  heliModel = m; later.heliReady = true;
 })).catch(() => {});
 function makeHeli() {
   if (heliModel) {
@@ -53,11 +53,12 @@ function makeHeli() {
 }
 // ground-attack jet in the style of the Su-25: slim fuselage, bubble canopy, engine pods under straight shoulder wings,
 // tall fin, bombs and rocket pods on pylons, desert camouflage
-let jetCamo = null;
-function makeJet() {
-  if (!jetCamo) jetCamo = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#b59a6c'; g.fillRect(0, 0, w, h);
-    for (const [c, n, r] of [['#7a6142', 14, 34], ['#5f6a48', 12, 28], ['#cdb88e', 10, 20]]) for (let i = 0; i < n; i++) {
+let jetCamo = null, foeCamo = null;
+function makeJet(foe) { // foe: the enemy's, in two-tone grey
+  let skin = foe ? foeCamo : jetCamo;
+  if (!skin) skin = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = foe ? '#767d82' : '#b59a6c'; g.fillRect(0, 0, w, h);
+    for (const [c, n, r] of foe ? [['#4d545a', 13, 36], ['#8d9498', 9, 24]] : [['#7a6142', 14, 34], ['#5f6a48', 12, 28], ['#cdb88e', 10, 20]]) for (let i = 0; i < n; i++) {
       g.fillStyle = c; g.beginPath(); const x = rnd(0, w), y = rnd(0, h);
       for (let k = 0; k < 9; k++) { const a = k / 9 * PI * 2, rr = r * rnd(.5, 1.1); g.lineTo(x + Math.cos(a) * rr * 1.6, y + Math.sin(a) * rr * .8); }
       g.fill();
@@ -65,7 +66,8 @@ function makeJet() {
     g.strokeStyle = 'rgba(40,35,25,.25)'; g.lineWidth = 1; for (let x = 0; x < w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
     for (let y = 0; y < h; y += 48) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
   });
-  const g = new THREE.Group(), camo = new THREE.MeshStandardMaterial({ map: jetCamo, roughness: .7, metalness: .2 });
+  if (foe) foeCamo = skin; else jetCamo = skin;
+  const g = new THREE.Group(), camo = new THREE.MeshStandardMaterial({ map: skin, roughness: .7, metalness: .2 });
   const belly = new THREE.MeshStandardMaterial({ color: 0x8fa3b0, roughness: .6, metalness: .25 }), dk = mat(0x2a2d30), metal = new THREE.MeshStandardMaterial({ color: 0x55585b, roughness: .35, metalness: .8 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x24333d, roughness: .05, metalness: .7, transparent: true, opacity: .85 });
   // fuselage: lathe profile along z (nose at +z)
@@ -115,8 +117,9 @@ function makeJet() {
 let markerT = 0, markerP = new THREE.Vector3();
 function aimGround() {
   const o = camera.position, d = camDir(new THREE.Vector3());
-  const t = Math.min(rayTerrain(o, d, 380), castRay(o, d, 380, 'ally').t);
-  if (!isFinite(t) || t >= 380) return null;
+  const far = LV.navy ? 720 : 380; let t = Math.min(rayTerrain(o, d, far), castRay(o, d, far, 'ally').t);
+  if (LV.navy && d.y < 0) t = Math.min(t, (seaY - o.y) / d.y); // the surface of the sea
+  if (!isFinite(t) || t >= far) return null;
   return o.clone().addScaledVector(d, t);
 }
 function callAir(type) {
