@@ -2,3 +2,8 @@ Photo textures by Poly Haven (https://polyhaven.com), CC0 public domain, resized
 brick = brick_wall_006, stone = medieval_blocks_03, plaster = plastered_wall_04,
 asphalt = asphalt_02, gravel = gravelly_sand, pave = concrete_pavement
 (_d = colour, _n = normal map)
+
+scree = rocks_ground_05, soil = dry_ground_rocks
+(_nh = surface slope in red/green, height in blue)
+crag = marble_cliff_02
+(crag and every _m = surface slope in red/green, brightness in blue; _m = small phone version)
