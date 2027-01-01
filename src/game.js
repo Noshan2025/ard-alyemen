@@ -26,6 +26,7 @@ import { street, propsReady } from './levels/streets.js';
 import { HOUSE } from './levels/blend.js';
 import { blowDrone, boss, callDrone, callMissile, drones, hiluxReady, iskReady, launchMissile, launchers, missiles, shasReady, spawnBoss, spawnDrone, spawnLaunchers, suvReady, updateDrones, updateLaunchers, updateMissiles } from './vehicles/enemy.js';
 import { updateWavers } from './levels/regions.js';
+import { loadReal, real } from './levels/real.js';
 import { carsReady, updateContact } from './vehicles/realcars.js';
 import { armsReload, curW, pickups, player, setWeapon, throwGrenade, tickPump, updatePickups, useMed, vm, vmFlash, vmGun, vmMuzzle } from './weapons/player.js';
 const _ai = new THREE.Matrix4(), _ap = new THREE.Vector3(), _ad = new THREE.Vector3(), _at = new THREE.Vector3(), _aq = new THREE.Quaternion(), _aq0 = new THREE.Quaternion(), _ae = new THREE.Euler(), _kp = new THREE.Vector3();
@@ -212,7 +213,7 @@ function startGame() {
   $('tb').classList.toggle('hide', !isTouch);
   $('rot').classList.toggle('need', true); resize();
   if (isTouch) { try { document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch (e) {} }
-  scene.fog.near = 30; scene.fog.far = LV.fogFar || 620;
+  scene.fog.near = 40; scene.fog.far = LV.fogFar || 950;
   spawnLevel(); kitToPlayer(player); resetField(player); $('bBn').textContent = player.bags;
   if (later.net.on) { resetNavy(); later.net.begin(); } else { resetSam(); startMissions(); } resetTanks(); resetPara(); resetMines(); resetWeather();
   state = 'play'; restPerf();
@@ -329,23 +330,24 @@ async function boot() {
   resize();
   const bar = $('bar').firstElementChild;
   $('obj').textContent = LV.title;
-  scene.fog.far = LV.fogFar || 620;
+  scene.fog.far = LV.fogFar || 950; // the real mountains round the town have to show through the haze
   if (LV.fog) FOGC.set(LV.fog);
   FOGC.lerp(new THREE.Color(0xe0a888), .45); // evening dust haze: warm pink-orange near the horizon
   if (NIGHT) FOGC.set(0x1a2844);
   scene.fog.color.copy(FOGC); sky.material.uniforms.hor.value.copy(FOGC);
-  const geoP = loadGeo();
+  const geoP = loadGeo(), realP = loadReal();
   const res = await fetch(LV.file);
   const total = +res.headers.get('content-length') || 0;
   const reader = res.body.getReader(); const chunks = []; let got = 0;
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; bar.style.width = (total ? got / total * 100 : Math.min(95, got / 1600)) + '%'; $('lt').textContent = `جاري تحميل ${LV.load}… ${(got / 1024) | 0} ك.ب`; }
   const data = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
-  await Promise.race([Promise.all([shasReady, hiluxReady, suvReady, zuReady, techReady, cabReady, propsReady, HOUSE.ready, rifReady, mercReady, peopleReady, carsReady]), new Promise(r => setTimeout(r, 15000))]);
+  await Promise.race([Promise.all([shasReady, hiluxReady, suvReady, zuReady, techReady, cabReady, propsReady, HOUSE.ready, rifReady, mercReady, peopleReady, carsReady]), new Promise(r => { $('lt').textContent = 'جاري تحميل السيارات والأشخاص…'; setTimeout(r, 90000); })]); // never start with the simple stand-in shapes just because the connection is slow
   if (LV.osm) try { __set_OSM(await (await fetch(LV.osm)).json()); } catch (e) { __set_OSM(null); }
   if (LV.osmOff && OSM) { const [a, b] = LV.osmOff, mv = q => { q[0] += a; q[1] += b; }; for (const r of OSM.roads) r.p.forEach(mv); for (const h of OSM.blds) h.forEach(mv); } // the town centre moved towards the sea; the buildings stay where they really are
   if (LV.shore) try { setShore(await (await fetch(LV.shore)).json()); } catch (e) { setShore(null); }
-  await geoP; setTerrainData(data);
+  await geoP; await realP; setTerrainData(data);
   prepareTerrain(data);
+  if (real()?.roads?.length) { const rs = real().roads.map(r => ({ ...r, p: r.p.map(([x, z]) => [x - village.x, z - village.z]) })); if (OSM) { if (!OSM.roads?.length) OSM.roads = rs; } else __set_OSM({ roads: rs, blds: [] }); }
   buildTerrain();
   __set_checkpoint(buildVillage());
   placeCover();

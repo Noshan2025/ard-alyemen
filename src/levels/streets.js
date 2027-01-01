@@ -1,4 +1,7 @@
 // src/levels/streets.js — part of game.js, split into modules (same order, same behaviour)
+import { garment, sackGeo, heapGeo, pillow } from './shapes.js';
+import { shopNames } from './real.js';
+import { dressHall, crescent } from './mosque.js';
 import * as THREE from 'three';
 import { mergeGeometries } from '../../lib/utils/BufferGeometryUtils.js';
 import { NIGHT, mergeByMaterial, LV, PI, canvasTex, canvasTexHi, lerp, rnd, scene, later } from '../core.js';
@@ -89,7 +92,7 @@ function placeProp(name, x, y, z, ry, sx = 1, sy = 1, over = null) {
 let shopSignN = 0, signMats = null, shutterMats = null, awnMats = null, shopWall = null;
 function streetMats() {
   if (signMats) return;
-  signMats = SHOPS.map((t, i) => {
+  const names = shopNames(); signMats = (names.length > 5 ? [...names, ...SHOPS.slice(0, Math.max(0, 16 - names.length))] : [...names, ...SHOPS]).map((t, i) => { // the town's own shops first, by the names on the map
     const [bg, fg] = SIGNC[i % SIGNC.length];
     return new THREE.MeshStandardMaterial({ roughness: .6, map: canvasTex(512, 128, (g, w, h) => {
       g.fillStyle = bg; g.fillRect(0, 0, w, h);
@@ -259,16 +262,16 @@ function soukGoods(s0, s1, cps, flyS, X) {
     if (Math.abs(s - cps) < 12 || (flyS !== null && Math.abs(s - flyS) < 9) || Math.random() < .3) continue;
     const r = Math.random(), L = sd * (5.75 + X);
     if (r < .42) { // a garment rack: two poles, a bar, a row of hanging clothes facing the street
-      for (const o of [-1.1, 1.1]) put(new THREE.BoxGeometry(.05, 2.2, .05), pole, s + o, L, 1.1);
-      put(new THREE.BoxGeometry(.05, .05, 2.3), pole, s, L, 2.18);
-      for (let k = 0; k < 5; k++) { const h = rnd(.8, 1.3); put(new THREE.BoxGeometry(.04, h, .42), pick(cloth), s - .9 + k * .45, L - sd * .05, 2.12 - h / 2, rnd(-.12, .12)); }
+      for (const o of [-1.1, 1.1]) put(new THREE.CylinderGeometry(.025, .03, 2.2, 6).toNonIndexed(), pole, s + o, L, 1.1);
+      put(new THREE.BoxGeometry(.04, .04, 2.3).toNonIndexed(), pole, s, L, 2.18);
+      for (let k = 0; k < 6; k++) { const t = Math.random() * 3 | 0; put(garment(t, t ? rnd(1, 1.45) : rnd(.62, .8)).toNonIndexed().rotateY(PI / 2), pick(cloth), s - .95 + k * .38, L - sd * .05, 2.14, rnd(-.5, .5)); }
     } else if (r < .72) { // sacks of spices, grain and raisins
       for (let k = 0; k < 4; k++) { const ds = -.9 + k * .6, dl = sd * rnd(-.15, .15);
-        put(new THREE.CylinderGeometry(.26, .23, .55, 8), sack, s + ds, L + dl - sd * .1, .27);
-        put(new THREE.CylinderGeometry(.24, .24, .06, 8), pick(spice), s + ds, L + dl - sd * .1, .56); }
+        put(sackGeo().toNonIndexed(), sack, s + ds, L + dl - sd * .1, 0);
+        put(heapGeo().toNonIndexed(), pick(spice), s + ds, L + dl - sd * .1, .53); }
     } else { // goods spread on a cloth on the pavement
-      put(new THREE.BoxGeometry(1.4, .02, 2), pick(cloth), s, sd * (4.6 + X), .01);
-      for (let k = 0; k < 9; k++) put(new THREE.BoxGeometry(rnd(.12, .3), rnd(.05, .18), rnd(.12, .3)), pick(cloth.concat(spice)), s + rnd(-.85, .85), sd * (4.6 + X) + rnd(-.55, .55), .06, rnd(0, 3));
+      put(new THREE.BoxGeometry(1.4, .02, 2).toNonIndexed(), pick(cloth), s, sd * (4.6 + X), .01);
+      for (let k = 0; k < 9; k++) put(pillow(rnd(.14, .32), rnd(.07, .2), rnd(.14, .32), Math.random() < .5 ? .9 : .5, 8, 5).toNonIndexed(), pick(cloth.concat(spice)), s + rnd(-.85, .85), sd * (4.6 + X) + rnd(-.55, .55), .06, rnd(0, 3));
     }
   }
   if (!geos.length) return;
@@ -314,7 +317,7 @@ function bunting(s0, s1, cps, X) {
 }
 // the great white mosque on Sana'a's southern skyline: six tall minarets, a big central dome and smaller domes, seen above the city
 function bigMosque() {
-  const C = streetPt(street.s0 - 40, -(150 + street.wx)), y = hAt(C.x, C.y) - 1, geos = [], white = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: .7 });
+  const C = streetPt(street.s0 - 40, -(150 + street.wx)), y = hAt(C.x, C.y) - 1, geos = [], white = new THREE.MeshStandardMaterial({ color: 0xded6c6, roughness: .85 });
   const add = (g, x, yy, z) => { g.translate(C.x + x, y + yy, C.y + z); geos.push(g.toNonIndexed ? g.index ? g.toNonIndexed() : g : g); };
   add(new THREE.BoxGeometry(70, 12, 60), 0, 6, 0);
   add(new THREE.CylinderGeometry(12, 12, 6, 24), 0, 15, 0); add(new THREE.SphereGeometry(12, 24, 12, 0, PI * 2, 0, PI / 2), 0, 18, 0);
@@ -324,6 +327,7 @@ function bigMosque() {
     for (const f of [.55, .8]) add(new THREE.CylinderGeometry(2.7, 2.2, 1.4, 10), x, h * f, z);
     add(new THREE.ConeGeometry(1.6, 6, 10), x, h + 3, z);
   }
+  dressHall(C.x, C.y, 70, 60, y, 12, '', 2.1); for (const [x, yy, z, s] of [[0, 30, 0, 3], [-22, 20, -18, 1.4], [22, 20, -18, 1.4], [-22, 20, 18, 1.4], [22, 20, 18, 1.4]]) crescent(C.x + x, y + yy - .2, C.y + z, s);
   const m = new THREE.Mesh(mergeGeometries(geos.map(g => { g.deleteAttribute('uv'); return g; })), white); m.castShadow = true; scene.add(m);
 }
 // ---- old Sana'a: the souk alleys and the Saila ----
@@ -616,7 +620,7 @@ function laySurface(sa, sb, hw, tex, lift, rep, off = 0) {
 }
 let bareT = null; const roadM = new Map();
 const bareTex = () => bareT || (bareT = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#77736d'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(170,142,104,${rnd(.03, .12)})`; g.beginPath(); g.arc(rnd(0, w), rnd(0, h), rnd(4, 14), 0, 7); g.fill(); } }));
-const roadMat = tex => roadM.get(tex) || roadM.set(tex, photoMat(new THREE.MeshStandardMaterial({ map: tex, roughness: .92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'asphalt', { ang: -street.ang, ns: 1.2 })).get(tex);
+const roadMat = tex => roadM.get(tex) || roadM.set(tex, photoMat(new THREE.MeshStandardMaterial({ map: tex, color: new THREE.Color(1.3, 1.27, 1.22), roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'asphalt', { ang: -street.ang, ns: 1.2 })).get(tex);
 // ---- city blocks like today's Sana'a, Taiz and Aden: every building its own style ----
 // one texture tile = two storeys (7 m) by two bays (7 m)
 function cityFacade(st) {
@@ -854,6 +858,7 @@ export { groundLift, propsReady, placeProp, street, streetPt, streetS, laneLat, 
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   buildStreet: { get: () => buildStreet, enumerable: true },
+  placeProp: { get: () => placeProp, enumerable: true },
   inStreet: { get: () => inStreet, enumerable: true },
   rotBox: { get: () => rotBox, enumerable: true },
   setupStreet: { get: () => setupStreet, enumerable: true },

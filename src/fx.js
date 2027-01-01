@@ -159,7 +159,7 @@ function updateFlights(dt) {
   }
 }
 // ---- flying debris: dark chunks thrown out by a blast, some still burning ----
-const debrisMat = new THREE.MeshStandardMaterial({ color: 0x2b2520, roughness: .9 }), debrisGeo = new THREE.BoxGeometry(1, 1, 1), debrisList = [];
+const debrisMat = new THREE.MeshStandardMaterial({ color: 0x2b2520, roughness: .9 }), debrisGeo = (() => { const g = new THREE.IcosahedronGeometry(.62, 1), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = .62 + .38 * Math.abs(Math.sin(x * 7.3 + z * 11.1) * Math.cos(y * 9.7 + x * 3.1)); P.setXYZ(i, x * k + y * .3, y * k, z * k); } g.computeVertexNormals(); return g; })(), debrisList = [];
 for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(debrisGeo, debrisMat); m.visible = false; m.castShadow = true; scene.add(m); debrisList.push({ m, t: 0 }); }
 let dbI = 0;
 function debris(p, n, radius) {

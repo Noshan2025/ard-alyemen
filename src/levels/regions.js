@@ -18,6 +18,7 @@ const fieldTex = [canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#6f8f3a'; g.
 const fieldMats = fieldTex.map(t => new THREE.MeshStandardMaterial({ map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
 function fieldPatch(x, z, w, d, ang, kind) {
   if (Math.abs(x) > PLAY + 40 || Math.abs(z) > PLAY + 40) return;
+  if (LV.id === 'ghula') { (later.farmWish ||= []).push([x, z, w, d, ang, kind, x, z, 1]); return; } // ploughed once every house stands
   const g = new THREE.PlaneGeometry(w, d, Math.ceil(w / 3), Math.ceil(d / 3)); g.rotateX(-PI / 2); g.rotateY(ang);
   const pa = g.attributes.position; for (let i = 0; i < pa.count; i++) pa.setY(i, hAt(x + pa.getX(i), z + pa.getZ(i)) + .08);
   g.computeVertexNormals(); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 8, uv.getY(i) * d / 8);

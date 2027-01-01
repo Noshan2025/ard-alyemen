@@ -33,13 +33,15 @@ function refine(H, N, SIZE, o) {
     if (k <= 0) { F[j * M + i] = lin; continue; }
     const row = q => u ? mid(at(a - 1, q), at(a, q), at(a + 1, q), at(a + 2, q)) : at(a, q);
     let h = lin + ((v ? mid(row(b - 1), row(b), row(b + 1), row(b + 2)) : row(b)) - lin) * k;
-    const q = Math.max(Math.abs(x), Math.abs(z)), far = look.sky ? sm(edge, edge + 105, q) : 0;
+    const q = Math.max(Math.abs(x), Math.abs(z)), far = LV.id === 'aden' ? 0 : sm(edge, edge + 70, q) * (floor > -1e8 ? sm(floor, floor + 5, lin) : 1);
     let s = Math.hypot(at(a + 1, b) - at(a - 1, b), at(a, b + 1) - at(a, b - 1)) / (4 * cell);
     if (far > 0) { // the far range: long ridges broken by valleys, standing on the real relief
       const r = rid(x * .0052 + 3, z * .0052 + 8), r2 = rid(x * .017 + 1, z * .017), w = .4 + .6 * vnoise(x * .0032 + 11, z * .0032);
-      let up = look.sky * w * (.35 + .8 * r * r + .3 * r2);
+      const tan = o.sky && o.sky(x, z, edge);
+      if (tan != null) { const dist = Math.hypot(x, z), up = Math.max(0, tan); h = h + (Math.max(floor + 1, base + dist * tan * 1.3) - h) * far; h += (r2 - .5) * (1.5 + up * 26) * far; s = Math.max(s, far * Math.min(.8, up * 7)); } // the real mountains, at their real bearing and height over the horizon
+      else if (look.sky) { let up = look.sky * w * (.35 + .8 * r * r + .3 * r2);
       if (look.mesa) up = look.sky * (.25 * sm(.2, .5, r + r2 * .25) + .75 * sm(.52, .66, r + r2 * .25 + w * .1));
-      h += up * far + (r2 - .5) * 9 * far; s = Math.max(s, far * .7);
+      h += up * far + (r2 - .5) * 9 * far; s = Math.max(s, far * .7); }
     }
     const w = sm(.14, .5, s) * k * (h > floor ? 1 : 0);
     if (w > 0) {

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { LV, PI, camera, isTouch, scene, SET, sun } from '../core.js';
 import { mergeGeometries } from '../../lib/utils/BufferGeometryUtils.js';
-const LITE = isTouch || SET.lite, SOFT = LV.id === 'sanaa', V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
+const LITE = isTouch || SET.lite, SOFT = true, V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 // its own random numbers, so the shapes are the same every time and the layout of the map is not disturbed
 let _s = 1; const R = () => { _s = (_s + 0x6D2B79F5) | 0; let t = Math.imul(_s ^ _s >>> 15, 1 | _s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const rr = (a, b) => a + R() * (b - a), seed = n => { _s = n; };

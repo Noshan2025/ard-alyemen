@@ -15,6 +15,7 @@ const _ft = new THREE.Vector3();
 function hurtNpc(n, dmg, byPlayer, head, from) {
   if (!n.alive || n.downed || n.onCar?.tank && !n.onCar.wrecked) return; // behind the armour
   if (later.net.on && later.net.hurt(n, dmg, byPlayer, head, from)) return; // another player's body, or a co-op enemy run by the host
+  if (n.team === 'ally' && n.vest && !head) dmg *= .6; // the plates stop much of it
   n.hp -= dmg;
   n.alerted = true;
   if (from) n.last = from.clone ? from.clone() : from;

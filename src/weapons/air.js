@@ -117,7 +117,7 @@ function makeJet(foe) { // foe: the enemy's, in two-tone grey
 let markerT = 0, markerP = new THREE.Vector3();
 function aimGround() {
   const o = camera.position, d = camDir(new THREE.Vector3());
-  const far = LV.navy ? 720 : 380; let t = Math.min(rayTerrain(o, d, far), castRay(o, d, far, 'ally').t);
+  const far = LV.navy ? 720 : 380; const gr = rayTerrain(o, d, far), ob = castRay(o, d, far, 'ally').t; let t = ob < 26 ? gr : Math.min(gr, ob); // a lorry or wall right in front does not hide the ground behind it
   if (LV.navy && d.y < 0) t = Math.min(t, (seaY - o.y) / d.y); // the surface of the sea
   if (!isFinite(t) || t >= far) return null;
   return o.clone().addScaledVector(d, t);

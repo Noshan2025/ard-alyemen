@@ -49,7 +49,7 @@ const fields = [], clash = (x, z, w, d, ang) => {
   return houses.some(h => hit(h.x - h.w / 2, h.x + h.w / 2, h.z - h.d / 2, h.z + h.d / 2)) || solids.some(o => hit(o.x0, o.x1, o.z0, o.z1));
 };
 // ask for a field near (x, z), within reach of the point (cx, cz): it moves to free ground if a house, road or another field is there
-function addField(x, z, w, d, ang, kind, cx, cz) { for (let t = 0; t < 60; t++) { if (!clash(x, z, w, d, ang)) { fields.push({ x, z, w, d, ang, kind }); return true; } const a = rr(0, PI * 2), r = rr(48, 96); x = cx + Math.cos(a) * r; z = cz + Math.sin(a) * r; if (t === 30) { w *= .75; d *= .75; } } return false; }
+function addField(x, z, w, d, ang, kind, cx, cz, once) { for (let t = 0; t < (once ? 1 : 60); t++) { if (!clash(x, z, w, d, ang)) { fields.push({ x, z, w, d, ang, kind }); return true; } const a = rr(0, PI * 2), r = rr(48, 96); x = cx + Math.cos(a) * r; z = cz + Math.sin(a) * r; if (t === 30) { w *= .75; d *= .75; } } return false; }
 // sorghum: upright blades along a strip that repeats
 const cropTex = () => leafCanvas(512, 256, (g, w) => { g.lineWidth = 3; for (let l = 0; l < 3; l++) for (let k = 0; k < 44; k++) { const x = (k + R()) / 44 * w, n = 4 + R() * 3 | 0, top = rr(60, 130), c = `hsl(${rr(74, 96) | 0},${rr(24, 38) | 0}%,${18 + l * 7 + rr(-2, 7) | 0}%)`;
   for (const o of [-w, 0, w]) { if (x + o < -90 || x + o > w + 90) continue; g.strokeStyle = c; g.beginPath(); g.moveTo(x + o, 256); g.lineTo(x + o, top + 30); g.stroke(); }

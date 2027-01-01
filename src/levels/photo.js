@@ -3,7 +3,7 @@
 // at real-world scale, and the windows are set back into the wall with a parallax step (no extra geometry or draw calls).
 import * as THREE from 'three';
 import { NIGHT, LV, SET, isTouch, canvasTexHi, scene, sunDir } from '../core.js';
-const PH = LV.id === 'sanaa';                 // the whole street scene of Sana'a is photographed; elsewhere the houses are (o.data or o.house)
+const PH = true;                 // the whole street scene of Sana'a is photographed; elsewhere the houses are (o.data or o.house)
 const LIGHT = isTouch || SET.lite;            // phones and light mode: no window parallax, fewer texture reads
 const TILE = { brick: 3, stone: 2, plaster: 3.2, asphalt: 3, gravel: 2.48, pave: 1.8 }; // metres covered by one photo
 const flat = (r, g, b) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; };

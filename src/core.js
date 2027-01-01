@@ -50,7 +50,7 @@ const LEVELS = [
   { id: 'shibam', name: 'شبام حضرموت', on: true, file: 'shibam.json', osm: 'osm/shibam.json', at: [-27, -11], hs: .25, tree: 'palm', clearR: 110, treeN: 160, treeLow: 6, grove: true, flatR: 125, road: 210, cp: .35, inner: 16, innerR: 56, roofs: 9, rect: [96, 66], pal: 'shibam', fog: 0xd9bc96,
     title: 'طهّر شبام', done: 'تم تطهير شبام', go: 'تقدّم نحو بوابة السور', load: 'تضاريس وادي حضرموت', camR: 150, camH: 80,
     sub: 'شبام حضرموت: مدينة الأبراج الطينية داخل سورها في وادي حضرموت. القناصة فوق الأسطح العالية، فاستخدم القناص 12.7 والإسناد الجوي.' },
-  { id: 'marib', name: 'مأرب', on: true, file: 'marib.json', osm: 'osm/marib.json', hs: .14, dunes: 4, mound: 0, street: 150, chase: 2, median: 'palm', tree: 'acacia', treeN: 45, clearR: 60, flatR: 62, road: 230, cp: .4, inner: 10, innerR: 48, roofs: 5, sites: true, pal: 'marib', fog: 0xe3c491, extraTrucks: 3, foe: 'smug', convoy: true,
+  { id: 'marib', name: 'مأرب', on: true, file: 'marib.json', osm: 'osm/marib.json', hs: .14, dunes: 1.8, mound: 0, street: 150, chase: 2, median: 'palm', tree: 'acacia', treeN: 45, clearR: 60, flatR: 62, road: 230, cp: .4, inner: 10, innerR: 48, roofs: 5, sites: true, pal: 'marib', fog: 0xe3c491, extraTrucks: 3, foe: 'smug', convoy: true,
     escort: true, title: 'رافق قافلة الإمداد إلى مأرب', done: 'وصلت قافلة الإمداد وتم تطهير مأرب', go: 'رافق شاحنات الإمداد على الطريق نحو المدينة', load: 'تضاريس مأرب', camR: 140, camH: 55,
     sub: 'مأرب: مدينة حديثة بشوارعها المزروعة بالنخيل وميدان العلم، وحولها المزارع وعرش بلقيس ومحرم بلقيس. سيارات رشاشات تطاردك في الشارع؛ استخدم الكونكورس الحراري ضدها.' },
   { id: 'socotra', name: 'سقطرى', on: true, file: 'socotra.json', osm: 'osm/socotra.json', hs: .2, sea: true, coast: 150, tree: 'dragon', treeN: 1300, forest: true, fogFar: 900, clearR: 40, flatR: 72, road: 180, cp: .4, inner: 11, innerR: 52, roofs: 4, pal: 'socotra', fog: 0xcfe2ea,
@@ -132,7 +132,7 @@ scene.add(camera);
 
 // sun placed where it sits in the Poly Haven sky photo (CC0), so shadows match the sky
 const sunDir = NIGHT ? new THREE.Vector3(-.52, .5, .62).normalize() /* the moon */ : (() => { const el = (.566 - .5) * PI, az = (.5996 - .5) * 2 * PI; /* low evening sun (Poly Haven qwantani_sunset, CC0) */ return new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).normalize(); })();
-const SOFT = LV.id === 'sanaa'; // Sana'a's street: open shadows, a softer grade and almost no grain
+const SOFT = true; // Sana'a's street: open shadows, a softer grade and almost no grain
 const hemi = new THREE.HemisphereLight(0xffe4c4, 0x5b4733, 1.1); scene.add(hemi);
 // real sky light: image-based lighting from an HDR photo of the sky (reflections and soft fill on every model)
 import('../lib/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().setDataType(THREE.FloatType).load('models/env/sky.hdr', t => {

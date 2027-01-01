@@ -101,7 +101,7 @@ function addSign(x, z, faceYaw, kind, lines, big) {
   for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) ? uv[2] : uv[0], a.getY(i) ? uv[3] : uv[1]);
   const M = new THREE.Matrix4().makeRotationY(faceYaw).setPosition(x, top - h / 2, z);
   f.applyMatrix4(M); faces.push(f);
-  const bk = new THREE.PlaneGeometry(w, h); bk.rotateY(PI); bk.translate(0, 0, -.03); bk.applyMatrix4(M); backs.push(bk);
+  const bk = new THREE.PlaneGeometry(w, h); bk.rotateY(PI); bk.translate(0, 0, -.03); bk.applyMatrix4(M); bk.attributes.uv.array.set(a.array); faces.push(bk); // the other side reads the same for those driving out, never a blank board
   for (const s of big ? [-1, 1] : [0]) { const p = new THREE.CylinderGeometry(.06, .06, top - y, 6); p.translate(s * w * .4, (top - y) / 2, -.05); p.applyMatrix4(new THREE.Matrix4().makeRotationY(faceYaw).setPosition(x, y, z)); poles.push(p); }
 }
 // a sign beside a road at p, read by someone travelling along d (unit vector)

@@ -9,6 +9,9 @@ import { PH, contactShade, facadeCanvas, opening, photoMat, wall } from './photo
 import { NIGHT, isTouch, LV, PI, camera, canvasTex, canvasTexHi, clamp, lerp, mergeByMaterial, rnd, scene, later } from '../core.js';
 import { STY, doorMat, groundMats, relief, roofMat, soft, stoneFill, upperMats, whiteMat } from './houses.js';
 import { PLAY, addSolid, box, castle, crenels, crown, hAt, houses, roadA, roadB, seaY, segDist, solids, texBox, village, vnoise, seaDist } from './terrain.js';
+import { realMosques, dressHall, dome, crescent, nameNear, put as putM, glass as mGlass, archGeo } from './mosque.js';
+import { bagWall, bulge, pillow, sackGeo, heapGeo } from './shapes.js';
+import { real, wadiAt } from './real.js';
 import { mergeGeometries } from '../../lib/utils/BufferGeometryUtils.js';
 // ---- facades for Aden, Shibam, Marib, Socotra ----
 function plasterFill(g, w, h, base, streak) {
@@ -197,7 +200,7 @@ function buildCrenels() {
 let rubbleIM = null;
 function rubbleAdd(x, y, z, k, col) {
   if (!rubbleIM) {
-    rubbleIM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }), 3000);
+    rubbleIM = new THREE.InstancedMesh(blockGeo(5, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }), 3000);
     rubbleIM.count = 0; rubbleIM.castShadow = rubbleIM.receiveShadow = true; rubbleIM.frustumCulled = false; scene.add(rubbleIM);
   }
   if (rubbleIM.count >= 3000) return;
@@ -278,7 +281,8 @@ function buildFort(qx, qz, qy, W, D) {
 function whiteMosque(ax, az, w, d, domes, minH) {
   const ay = hAt(ax, az) - .4;
   box(w, 6, d, domeMat, ax, ay + 3, az); addSolid(ax, az, w / 2, d / 2, ay, ay + 6); crown(ax, az, w, d, ay + 6);
-  for (const [ox, oz, r] of domes) { const dm = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 10, 0, PI * 2, 0, PI / 2), domeMat); dm.position.set(ax + ox, ay + 6.1, az + oz); dm.castShadow = true; scene.add(dm); }
+  for (const [ox, oz, r] of domes) dome(ax + ox, ay + 6, az + oz, r, domeMat);
+  dressHall(ax, az, w, d, ay, 6, LV.id === 'aden' ? 'جامع العيدروس' : LV.id === 'saada' ? 'جامع الهادي' : nameNear(ax, az));
   if (minH) minaret(ax + w / 2 + 1.6, az - d / 2 + 1.6, true);
 }
 function souq(cx, cz, ga, avoid) {
@@ -516,7 +520,7 @@ function buildVillage() {
   // low stone walls + sandbags
   const stone = new THREE.MeshStandardMaterial({ color: 0x8a7155, roughness: 1 });
   const bag = new THREE.MeshStandardMaterial({ color: 0xb59a6e, roughness: 1 });
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 0; i++) { // the loose walls round the town are real dry-stone pieces now (cover.js)
     const a = rnd(0, PI * 2), r = rnd(46, 70) + (LV.rect ? 30 : 0), x = village.x + Math.cos(a) * r, z = village.z + Math.sin(a) * r;
     if (segDist(x, z, roadA, roadB)[0] < 8 || later.inStreet(x, z)) continue;
     const l = rnd(6, 14), rot = Math.random() < .5;
@@ -527,7 +531,7 @@ function buildVillage() {
   // HESCO barriers (wire-mesh baskets filled with sand) at the checkpoint and along the town's edge
   const hesco = (x, z, ang, n) => { const ca = Math.cos(ang), sa = Math.sin(ang);
     for (let k = 0; k < n; k++) { const px = x + ca * (k - (n - 1) / 2) * 1.36, pz = z - sa * (k - (n - 1) / 2) * 1.36, y = hAt(px, pz);
-      const m = box(1.32, 1.5, 1.32, hescoMat, px, y + .65, pz); m.rotation.y = ang; addSolid(px, pz, .7, .7, y - .2, y + 1.4); } };
+      const m = new THREE.Mesh(bulge(1.36, 1.5, 1.36, .05, .05), hescoMat); m.position.set(px, y + .65, pz); m.castShadow = m.receiveShadow = true; scene.add(m); m.rotation.y = ang; addSolid(px, pz, .7, .7, y - .2, y + 1.4); } };
   for (let i = 0; i < 8; i++) {
     const a = rnd(0, PI * 2), r = rnd(LV.flatR * .7, LV.flatR + 20), x = village.x + Math.cos(a) * r, z = village.z + Math.sin(a) * r;
     if (segDist(x, z, roadA, roadB)[0] < 9 || later.inStreet(x, z, 3) || houses.some(o => Math.abs(o.x - x) < o.w / 2 + 6 && Math.abs(o.z - z) < o.d / 2 + 6)) continue;
@@ -539,7 +543,7 @@ function buildVillage() {
   const dir = new THREE.Vector2().subVectors(roadB, roadA).normalize();
   for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
     const px = cp.x - dir.y * s * (6 + k * 1.2) + dir.x * k * .8, pz = cp.y + dir.x * s * (6 + k * 1.2) + dir.y * k * .8;
-    const m = box(2.4, .8, .8, bag, px, hAt(px, pz) + .35, pz); m.rotation.y = Math.atan2(dir.x, dir.y) + PI / 2;
+    const m = new THREE.Mesh(bagWall(2.4, .8, .7, 3 + k), bag); m.position.set(px, hAt(px, pz) - .05, pz); m.castShadow = true; scene.add(m); m.rotation.y = Math.atan2(dir.x, dir.y) + PI / 2;
   }
   for (const sd of [-1, 1]) { const hx = cp.x - dir.y * sd * 10.5 - dir.x * 3, hz = cp.y + dir.x * sd * 10.5 - dir.y * 3; hesco(hx, hz, Math.atan2(dir.x, dir.y) + PI / 2, 4); }
   // fighting positions on the high ground over the road and the valley: a U of HESCO baskets with sandbags on the front
@@ -557,6 +561,8 @@ function buildVillage() {
     for (const s of [-1, 1]) { const bx = x + fx * 2.8 + rx * s * 1.25, bz = z + fz * 2.8 + rz * s * 1.25, m = box(2.4, .55, .8, bag, bx, hAt(bx, bz) + .25, bz); m.rotation.y = a + PI / 2; }
     posts.push([x, z, a]);
   }
+  realMosques(domeMat, minaret); if (['ghula', 'haraz', 'hazm', 'marib', 'socotra', 'anan'].includes(LV.id)) osmStreets(330);
+  if (later.farmWish) { for (const f of later.farmWish) addField(...f); plantFields(); }
   mergeStatic(scene.children.filter(c => !before.has(c) && c.isMesh && !c.isInstancedMesh && !c.userData.dyn));
   for (const h of houses) if (h.ruin) { collapseHouse(h, h.ruin === 2, true); h.perm = true; h.permTop = h.top; h.permDead = !!h.dead; } // old Marib: already in ruins
   rubbleBase = rubbleIM ? rubbleIM.count : 0;
@@ -592,9 +598,9 @@ function mergeStatic(list) {
     g.setAttribute('normal', new THREE.BufferAttribute(cat(b.n), 3));
     g.setAttribute('uv', new THREE.BufferAttribute(cat(b.u), 2));
     g.computeBoundingSphere();
-    if (mt.userData.house) { const a = new Float32Array(b.vc * 3); for (const [hid, s, c] of b.parts) { const h = houses[hid], k = (hid * .618034 + .13) % 1; for (let i = s; i < s + c; i++) { a[i * 3] = h.y0 + .6; a[i * 3 + 1] = h.top0; a[i * 3 + 2] = k; } } g.setAttribute('aHouse', new THREE.BufferAttribute(a, 3)); }
+    if (mt.userData.house) { const a = new Float32Array(b.vc * 3); for (const [hid, s, c] of b.parts) { const h = houses[hid] || hid, k = ((hid.n ?? hid) * .618034 + .13) % 1; for (let i = s; i < s + c; i++) { a[i * 3] = h.y0 + .6; a[i * 3 + 1] = h.top0; a[i * 3 + 2] = k; } } g.setAttribute('aHouse', new THREE.BufferAttribute(a, 3)); }
     if (mt.map?.userData?.open?.length) g.userData.open = mt.map.userData.open;
-    for (const [hid, s, c] of b.parts) houses[hid].parts.push({ geo: g, s, c });
+    for (const [hid, s, c] of b.parts) (houses[hid] || hid).parts.push({ geo: g, s, c });
     const m = new THREE.Mesh(g, mt); m.castShadow = m.receiveShadow = true; scene.add(m);
     if (b.vc < 30000) { m.castShadow = false; small.push(b); } // its shadow goes into the shared caster below
   }
@@ -602,7 +608,7 @@ function mergeStatic(list) {
   // It is invisible in the main pass (no colour, no depth) and only renders into the shadow map.
   if (small.length > 1) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(cat(small.flatMap(b => b.p)), 3)); g.computeBoundingSphere();
-    let base = 0; for (const b of small) { for (const [hid, s, c] of b.parts) houses[hid].parts.push({ geo: g, s: base + s, c }); base += b.vc; } // collapses follow into the shadow
+    let base = 0; for (const b of small) { for (const [hid, s, c] of b.parts) (houses[hid] || hid).parts.push({ geo: g, s: base + s, c }); base += b.vc; } // collapses follow into the shadow
     const m = new THREE.Mesh(g, SHADOW_ONLY); m.castShadow = true; m.receiveShadow = false; m.userData.shadowOnly = true; scene.add(m);
   }
 }
@@ -617,8 +623,9 @@ function buildTaiz() {
   box(22, 6.5, 15, domeMat, ax, ay + 3.25, az); addSolid(ax, az, 11, 7.5, ay, ay + 6.5);
   crown(ax, az, 22, 15, ay + 6.5);
   for (const [ox, oz, r] of [[0, 0, 4], [-6.5, 0, 2.6], [6.5, 0, 2.6], [0, 4.6, 2.2], [0, -4.6, 2.2]]) {
-    const d = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 10, 0, PI * 2, 0, PI / 2), domeMat); d.position.set(ax + ox, ay + 6.6, az + oz); d.castShadow = true; scene.add(d);
+    dome(ax + ox, ay + 6.5, az + oz, r, domeMat);
   }
+  dressHall(ax, az, 22, 15, ay, 6.5, 'جامع الأشرفية');
   minaret(ax - 9, az - 9.5, true); minaret(ax + 9, az - 9.5, true);
   // souq square
   for (let i = 0; i < 10; i++) {
@@ -689,7 +696,7 @@ const hescoMat = new THREE.MeshStandardMaterial({ map: hescoTex, roughness: .95 
 const domeMat = photoMat(new THREE.MeshStandardMaterial({ color: 0xebe5d9, roughness: .85 }), 'plaster', { house: true, ns: .7 });
 function minaret(x, z, white) {
   const y0 = hAt(x, z) - .5;
-  texBox(4.2, 6, 4.2, groundMats[1], roofMat, x, y0 + 3, z, 7, 3.4);
+  texBox(4.2, 6, 4.2, white && ['aden', 'hodeidah', 'socotra', 'shibam', 'marib', 'hazm', 'anan', 'saada'].includes(LV.id) ? domeMat : groundMats[1], roofMat, x, y0 + 3, z, 7, 3.4);
   const shaftMat = white ? domeMat : upperMats[2];
   const geo = new THREE.CylinderGeometry(1.35, 1.75, 20, 16, 1, true);
   if (!white) { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, uv.getY(i) * 3); }
@@ -699,15 +706,24 @@ function minaret(x, z, white) {
   }
   const top = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.1, 3.4, 12), white ? domeMat : upperMats[2]); top.position.set(x, y0 + 27.9, z); scene.add(top);
   const dm = new THREE.Mesh(new THREE.SphereGeometry(1.15, 14, 8, 0, PI * 2, 0, PI / 2), domeMat); dm.position.set(x, y0 + 29.6, z); dm.castShadow = true; scene.add(dm);
+  for (const [yy, r] of [[y0 + 21, 2.15], [y0 + 11.3, 1.78]]) { // the muezzin's gallery: a railing of little posts
+    const rl = new THREE.Mesh(new THREE.TorusGeometry(r, .06, 5, 20), whiteMat); rl.rotation.x = PI / 2; rl.position.set(x, yy + .75, z); scene.add(rl);
+    for (let k = 0; k < 12; k++) putM(new THREE.CylinderGeometry(.05, .05, .75, 5), whiteMat, x + Math.cos(k * PI / 6) * r, yy + .38, z + Math.sin(k * PI / 6) * r); }
+  for (let k = 0; k < 4; k++) { const A = archGeo(.55, 1.5), a = k * PI / 2; putM(A.pane, mGlass, x + Math.sin(a) * 1.12, y0 + 27, z + Math.cos(a) * 1.12, a); putM(A.pane, mGlass, x + Math.sin(a) * 1.66, y0 + 15, z + Math.cos(a) * 1.66, a); }
+  crescent(x, y0 + 30.6, z, .8);
   addSolid(x, z, 2.1, 2.1, y0, y0 + 30);
 }
 function stall(x, z, rot) {
   const g = new THREE.Group(); g.position.set(x, hAt(x, z), z); g.rotation.y = rot; scene.add(g);
   const wood = later.mat(0x6b4a2c), cloth = later.mat([0xb8452e, 0x2f6aa3, 0xd9a032, 0x497a3a, 0xe8e0cf][Math.random() * 5 | 0]);
   for (const [px, pz] of [[-1.3, -.9], [1.3, -.9], [-1.3, .9], [1.3, .9]]) box(.1, 2.5, .1, wood, px, 1.25, pz, g);
-  const aw = box(3, .06, 2.3, cloth, 0, 2.5, -.1, g); aw.rotation.x = .12;
-  box(2.6, .9, .9, wood, 0, .45, .5, g);
-  for (let i = 0; i < 4; i++) box(.45, .45, .45, later.mat([0xc9a46a, 0x8a5a2b, 0xd8c7a0][i % 3]), -1 + i * .65, 1.12, .5, g);
+  const add = (geo, m, px, py, pz) => { const q = new THREE.Mesh(geo, m); q.position.set(px, py, pz); q.castShadow = true; g.add(q); return q; };
+  const sheet = new THREE.PlaneGeometry(3, 2.3, 8, 6); { const P = sheet.attributes.position; for (let i = 0; i < P.count; i++) { const a = P.getX(i) / 1.5, b = P.getY(i) / 1.15; P.setZ(i, -.22 * (1 - a * a) * (1 - b * b) - .05 * Math.abs(Math.sin(a * 9)) * Math.abs(b)); } sheet.rotateX(-PI / 2); sheet.computeVertexNormals(); } // the awning sags between its poles
+  cloth.side = THREE.DoubleSide; add(sheet, cloth, 0, 2.52, -.1).rotation.x = .12;
+  add(bulge(2.6, .82, .9, .03), cloth, 0, .41, .5); box(2.7, .05, 1, wood, 0, .84, .5, g); // a table under its cloth
+  const rim = later.mat(0xa5804a), goods = [0xd8452b, 0xf0a51c, 0x6aa63a, 0xc9a46a, 0x8a5a2b];
+  for (let i = 0; i < 4; i++) { add(new THREE.LatheGeometry([[0, 0], [.2, 0], [.29, .16], [.27, .17]].map(([a, b]) => new THREE.Vector2(a, b)), 12), rim, -1 + i * .66, .87, .5); add(heapGeo(.26, .2), later.mat(goods[(i + (Math.random() * 5 | 0)) % 5]), -1 + i * .66, 1, .5); }
+  add(sackGeo(), later.mat(0xc9b48c), 1.65, 0, .3); add(heapGeo(), later.mat(0xd9c27a), 1.65, .54, .3);
   addSolid(x, z, 1.4, 1.4, g.position.y, g.position.y + .95);
   mergeByMaterial(g, [], true);
 }
@@ -724,6 +740,7 @@ function realHouses(pick, o = {}) {
   // houses standing where the real buildings are (footprints from OpenStreetMap / Microsoft / Google via Overture Maps).
   // The terrain is squeezed about 3.7x into the map, so a real footprint is smaller than a game house: the position is
   // real, the size is game-sized, and where real houses stand closer than that only some of them are built.
+  realMosques(domeMat, minaret);
   if (!OSM || !OSM.blds || !OSM.blds.length) return 0;
   const cx = village.x, cz = village.z, r0 = o.r0 ?? 0, R = o.R ?? LV.flatR + 60, max = o.max ?? 120, gap = o.gap ?? 1.2;
   const list = OSM.blds.map((b, i) => {
@@ -741,7 +758,50 @@ function realHouses(pick, o = {}) {
     if (solids.some(q => x > q.x0 - s / 2 - 1 && x < q.x1 + s / 2 + 1 && z > q.z0 - s / 2 - 1 && z < q.z1 + s / 2 + 1)) continue;
     buildHouse(x, z, w, d, b.f > 0 ? clamp(b.f, 1, 9) : o.floors(b.r), pick(b.r)); n++;
   }
+  if (!o.r0) moreHouses(pick, o, list.length ? Math.min(R, n >= max ? Math.max(...houses.map(h => Math.hypot(h.x - cx, h.z - cz))) : R) : 0);
   return n;
+}
+// the rest of the town: plain versions of the same houses on the real footprints further out, along the streets that used to run empty.
+// They share the town's own materials, so the static merge folds them in without a single extra draw call.
+const farH = [];
+function moreHouses(pick, o, r0) {
+  const cx = village.x, cz = village.z, max = isTouch ? 90 : 240, lim = PLAY - 12, cell = new Map(), key = (a, b) => (a / 14 | 0) + ':' + (b / 14 | 0); let n = 0;
+  const L = OSM.blds.map((b, i) => { let A = 0, mx = 0, mz = 0; for (let k = 0; k < b.length; k++) { const [x1, z1] = b[k], [x2, z2] = b[(k + 1) % b.length]; A += x1 * z2 - x2 * z1; mx += x1; mz += z1; } const x = cx + mx / b.length, z = cz + mz / b.length; return [x, z, Math.abs(A) / 2, Math.hypot(x - cx, z - cz), OSM.fl ? OSM.fl[i] : 0]; }).filter(b => b[3] > 30 && Math.abs(b[0]) < lim && Math.abs(b[1]) < lim);
+  const step = Math.max(1, L.length / (max * 5)); // thinned evenly, so the whole town keeps its real outline
+  for (let q = 0; q < L.length && n < max; q += step) {
+    const [x, z, A, r, fl] = L[q | 0], s = clamp(Math.sqrt(A) * (o.k ?? 1.6), 6, 11), w = s * rnd(.9, 1.15), d = s * rnd(.9, 1.15), y = hAt(x, z);
+    if (Math.hypot(x - roadA.x, z - roadA.y) < 30 || segDist(x, z, roadA, roadB)[0] < 7 + s / 2 || (LV.sea && y < seaY + 1.6) || later.inStreet(x, z, 6 + s / 2) || seaDist(x, z) > -52 || (o.skip && o.skip(x, z, s))) continue;
+    if (Math.abs(hAt(x + s / 2, z) - hAt(x - s / 2, z)) + Math.abs(hAt(x, z + s / 2) - hAt(x, z - s / 2)) > s * .8 || osmClear(x, z) < s * .3) continue;
+    if (houses.some(h => Math.abs(h.x - x) < (h.w + w) / 2 + 1.6 && Math.abs(h.z - z) < (h.d + d) / 2 + 1.6) || farH.some(h => Math.abs(h.x - x) < (h.w + w) / 2 + 1.6 && Math.abs(h.z - z) < (h.d + d) / 2 + 1.6) || solids.some(h => x > h.x0 - s / 2 - 2 && x < h.x1 + s / 2 + 2 && z > h.z0 - s / 2 - 2 && z < h.z1 + s / 2 + 2)) continue;
+    plainHouse(x, z, w, d, fl > 0 ? clamp(fl, 1, 6) : Math.min(4, o.floors(r)), pick(r)); n++;
+  }
+  // quarters whose buildings nobody has drawn on the map yet: houses stand in rows along their real streets
+  const far = Math.max(...OSM.blds.map(b => Math.hypot(b[0][0], b[0][1]))), SG = osmSegments().filter(s => /residential|unclassified|living/.test(s[5].k)), free = (x, z, w, d) => !(houses.some(h => Math.abs(h.x - x) < (h.w + w) / 2 + 1.6 && Math.abs(h.z - z) < (h.d + d) / 2 + 1.6) || farH.some(h => Math.abs(h.x - x) < (h.w + w) / 2 + 1.6 && Math.abs(h.z - z) < (h.d + d) / 2 + 1.6) || solids.some(h => x > h.x0 - w / 2 - 2 && x < h.x1 + w / 2 + 2 && z > h.z0 - d / 2 - 2 && z < h.z1 + d / 2 + 2));
+  const more = isTouch ? 50 : 130; for (let g = 0, k = 0; g < 2600 && k < more && SG.length > 60; g++) {
+    const [ax, az, bx, bz, h] = SG[Math.random() * SG.length | 0], t = Math.random(), L = Math.hypot(bx - ax, bz - az) || 1, sd = Math.random() < .5 ? -1 : 1, w = rnd(6.5, 9.5), d = rnd(6.5, 9.5), of = h + Math.max(w, d) / 2 + rnd(1, 2.5), x = ax + (bx - ax) * t - (bz - az) / L * sd * of, z = az + (bz - az) * t + (bx - ax) / L * sd * of, r = Math.hypot(x - cx, z - cz);
+    if (r < Math.min(far * .8, 150) && Math.hypot(x - cx, z - cz) < LV.flatR + 20 || Math.abs(x) > lim || Math.abs(z) > lim || Math.hypot(x - roadA.x, z - roadA.y) < 34 || segDist(x, z, roadA, roadB)[0] < 12 || (LV.sea && hAt(x, z) < seaY + 1.8) || seaDist(x, z) > -56 || later.inStreet(x, z, 12) || (o.skip && o.skip(x, z, 9))) continue;
+    if (Math.abs(hAt(x + 4, z) - hAt(x - 4, z)) + Math.abs(hAt(x, z + 4) - hAt(x, z - 4)) > 5 || !free(x, z, w, d) || osmClear(x, z) < w * .4) continue;
+    plainHouse(x, z, w, d, 1 + (Math.random() * 2.6 | 0), pick(r)); k++; }
+}
+// a roof water tank for the houses further off: the ribbed drum with its neck and lid in a few dozen triangles
+let tankG = null, tankM = null;
+function farTank(x, y, z) {
+  tankG ||= new THREE.LatheGeometry([[.5, 0], [.52, .1], [.52, .95], [.36, 1.14], [.17, 1.2], [.17, 1.3], [.001, 1.32]].map(([a, b]) => new THREE.Vector2(a, b)), 10);
+  tankM ||= [new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: .6 }), new THREE.MeshStandardMaterial({ color: 0x2f5f8a, roughness: .6 })];
+  const m = new THREE.Mesh(tankG.clone(), tankM[Math.random() < .75 ? 0 : 1]); m.position.set(x, y, z); m.castShadow = true; scene.add(m);
+}
+function plainHouse(x, z, w, d, floors, st) {
+  const S = typeof st === 'number' ? { g: groundMats[st], u: upperMats[st] } : st, c0 = scene.children.length, gh = S.gh || 4, fh = S.fh || 3.1, rm = S.rm || roofMat;
+  let y0 = 1e9; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) y0 = Math.min(y0, hAt(x + a * w / 2, z + b * d / 2)); y0 -= .6;
+  wallBox(w, gh, d, S.g, rm, x, y0 + gh / 2, z, 2, S.g === S.u ? gh * 2 : gh); let y = y0 + gh; const up = floors - 1;
+  if (up > 0) { wallBox(w, up * fh, d, S.u, rm, x, y + up * fh / 2, z, colsOf(S.u), fh * 2); y += up * fh; }
+  roofEdge({ ...S, crown: false, par: .7 }, x, z, w, d, y);
+  if (Math.random() < .6) { const mx = x + (w / 2 - 1.5) * (Math.random() < .5 ? 1 : -1), mz = z + d / 2 - 1.5; texBox(2.4, 2.5, 2.4, S.u, rm, mx, y + 1.25, mz, 7, 6.2); }
+  if (Math.random() < .5) farTank(x - w / 4, y, z - d / 4);
+  const dx = village.x - x, dz = village.z - z, dm = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.6), doorMat);
+  if (Math.abs(dx) > Math.abs(dz)) { dm.position.set(x + Math.sign(dx) * (w / 2 + .02), y0 + 1.9, z); dm.rotation.y = Math.sign(dx) * PI / 2; } else { dm.position.set(x, y0 + 1.9, z + Math.sign(dz) * (d / 2 + .02)); dm.rotation.y = dz > 0 ? 0 : PI; } scene.add(dm);
+  const h = { n: 1000 + farH.length, x, z, w, d, y0, top0: y, parts: [] }; for (let i = c0; i < scene.children.length; i++) scene.children[i].userData.hid = h;
+  farH.push(h); addSolid(x, z, w / 2, d / 2, y0, y + .5);
 }
 function osmClear(x, z) { // distance from (x,z) to the edge of the nearest real street (negative = on the street)
   let best = 1e9;
@@ -752,24 +812,37 @@ function osmClear(x, z) { // distance from (x,z) to the edge of the nearest real
   return best;
 }
 function osmStreets(maxR, asphalt) { // cobbled (or asphalt) ribbons along the real streets, draped over the ground
-  const P = [], N = [], U = [], cx = village.x, cz = village.z;
-  for (const [ax, az, bx, bz, h] of osmSegments()) {
+  const old = LV.id === 'sanaa', B = { dirt: { P: [], N: [], U: [] }, tar: { P: [], N: [], U: [] } }, cx = village.x, cz = village.z; // Old Sana'a is paved in stone; elsewhere the main roads are worn asphalt and the side streets packed earth
+  for (const [ax, az, bx, bz, h, r] of osmSegments()) {
+    const { P, N, U } = old || (LV.id === 'aden') || /trunk|primary|secondary|tertiary/.test(r.k) ? B.tar : B.dirt;
+    if (!old && LV.id !== 'aden') maxR = 330;
     if (Math.hypot(ax - cx, az - cz) > maxR && Math.hypot(bx - cx, bz - cz) > maxR) continue;
     if (LV.navy && Math.max(seaDist(ax, az), seaDist(bx, bz)) > -40) continue; // the beach itself stays sand
     if (LV.cones && Math.max(hAt(ax, az), hAt(bx, bz)) > village.y + 2.5) continue; // no street climbs the volcanic cones
     let dx = bx - ax, dz = bz - az; const L = Math.hypot(dx, dz); if (L < .01) continue; dx /= L; dz /= L;
     const sx = ax - dx * h * .6, sz = az - dz * h * .6, len = L + h * 1.2, n = Math.max(1, Math.ceil(len / 3)), px = -dz * h, pz = dx * h;
+    const grade = Math.abs(hAt(bx, bz) - hAt(ax, az)) / L, cross = Math.abs(hAt((ax + bx) / 2 + px, (az + bz) / 2 + pz) - hAt((ax + bx) / 2 - px, (az + bz) / 2 - pz)) / (2 * h); if (grade > .55 || cross > .5) continue; // no band of road up a cliff
     for (let i = 0; i < n; i++) {
-      const t0 = i / n * len, t1 = (i + 1) / n * len, q = [];
-      for (const [t, sd] of [[t0, -1], [t0, 1], [t1, 1], [t1, -1]]) { const x = sx + dx * t + px * sd, z = sz + dz * t + pz * sd; q.push([x, hAt(x, z) + .1, z, t / 3.2, (sd + 1) * h / 3.2]); }
+      const t0 = i / n * len, t1 = (i + 1) / n * len, q = []; { const tm = (t0 + t1) / 2, mx = sx + dx * tm, mz = sz + dz * tm; if (!old && (segDist(mx, mz, roadA, roadB)[0] < 4.4 + h * .6 || later.inStreet(mx, mz, 1))) continue; } // the avenue itself is already paved
+      for (const [t, sd] of [[t0, -1], [t0, 1], [t1, 1], [t1, -1]]) { const x = sx + dx * t + px * sd, z = sz + dz * t + pz * sd; q.push(old ? [x, hAt(x, z) + .1, z, t / 3.2, (sd + 1) * h / 3.2] : [x, hAt(x, z) + .1, z, t / 9, (sd + 1) / 2]); }
       for (const k of [0, 1, 2, 0, 2, 3]) { const v = q[k]; P.push(v[0], v[1], v[2]); N.push(0, 1, 0); U.push(v[3], v[4]); }
     }
   }
-  if (!P.length) return;
+  for (const k of ['dirt', 'tar']) { const { P, N, U } = B[k]; if (!P.length) continue;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-  const m = new THREE.Mesh(g, photoMat(new THREE.MeshStandardMaterial({ map: later.paveYellow, color: PH ? 0xf2e4cc : asphalt ? LV.navy ? 0xd8d0c2 : 0x7a7672 : 0xb2a38c, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 'gravel', { ns: 1.4 }));
-  m.receiveShadow = true; m.userData.dyn = true; scene.add(m);
+  const m = new THREE.Mesh(g, !old ? photoMat(new THREE.MeshStandardMaterial({ map: trackTex(k), transparent: true, depthWrite: false, roughness: .97, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), k === 'tar' ? 'asphalt' : 'gravel', { ns: .8, amt: .6 }) : photoMat(new THREE.MeshStandardMaterial({ map: later.paveYellow, color: PH ? 0xf2e4cc : asphalt ? LV.navy ? 0xd8d0c2 : 0x7a7672 : 0xb2a38c, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 'gravel', { ns: 1.4 }));
+  m.receiveShadow = true; m.userData.dyn = true; if (!old) m.renderOrder = k === 'tar' ? -1 : -2; scene.add(m); }
+}
+// a street as seen from above, u along it and v across: packed earth with two wheel tracks, or sun-bleached asphalt under blown sand; the edges fade into the ground
+function trackTex(k) {
+  const t = canvasTex(512, 128, (g, w, h) => {
+    const tar = k === 'tar', b = tar ? [132, 126, 118] : [186, 160, 126]; g.clearRect(0, 0, w, h); g.fillStyle = `rgb(${b})`; g.fillRect(0, 0, w, h);
+    for (const y of [h * .32, h * .68]) { const q = g.createLinearGradient(0, y - 13, 0, y + 13), c = tar ? '96,92,88' : '160,134,102'; q.addColorStop(0, `rgba(${c},0)`); q.addColorStop(.5, `rgba(${c},.55)`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(0, y - 13, w, 26); }
+    for (let i = 0; i < 1100; i++) { const v = rnd(-26, 26) | 0; g.fillStyle = `rgba(${b[0] + v},${b[1] + v},${b[2] + v},.4)`; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 4), rnd(1, 3)); }
+    g.globalCompositeOperation = 'destination-out'; for (let x = 0; x < w; x += 4) for (const s of [0, 1]) { const e = 12 + 9 * Math.sin(x / w * PI * 6 + s * 2) + rnd(0, 7), q = g.createLinearGradient(0, s ? h : 0, 0, s ? h - e : e); q.addColorStop(0, 'rgba(0,0,0,1)'); q.addColorStop(.35, 'rgba(0,0,0,.75)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x, s ? h - e : 0, 4, e); }
+    g.globalCompositeOperation = 'source-over';
+  }); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 4; return t;
 }
 function buildSanaa() {
   const R = LV.wallR, cx = village.x, cz = village.z;
@@ -921,7 +994,7 @@ function wallGeo() {
 }
 function buildNature() {
   const ROCKS = isTouch ? 420 : 900;
-  const rocks = new THREE.InstancedMesh(blockGeo(3), stoneMat(_envTex('rock.jpg', true), _envTex('rock_n.jpg')), ROCKS);
+  const rocks = new THREE.InstancedMesh(blockGeo(3), stoneMat(_envTex('rock.jpg', true), _envTex('rock_n.jpg')), ROCKS); later.rockMat = rocks.material;
   const MT = later.street ? later.street.medTrees : [], TN = LV.treeN || 170;
   MAIN = makeTrees(LV.tree || 'acacia', TN); MAIN.T = TT; MAIN.put = setTree; trunkIM = MAIN.trunk; crownIM = MAIN.crown;
   trees.length = 0;
@@ -929,7 +1002,7 @@ function buildNature() {
   makeSpecies('ficus', MT.length + 40); makeSpecies('cypress', 30);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
   let ri = 0;
-  const clear = (x, z) => Math.hypot(x - village.x, z - village.z) > (LV.clearR || (LV.wallR ? LV.wallR + 9 : 50)) && hAt(x, z) > seaY + .8 && (!LV.treeLow || hAt(x, z) < village.y + LV.treeLow) && (!LV.grove || vnoise(x * .03 + 9, z * .03) > .42) && (!LV.forest || (hAt(x, z) > seaY + 5 && vnoise(x * .025 + 4, z * .025) > .38)) && segDist(x, z, roadA, roadB)[0] > 7 && !later.inStreet(x, z, 4) && !houses.some(o => Math.abs(o.x - x) < o.w / 2 + 2 && Math.abs(o.z - z) < o.d / 2 + 2);
+  const clear = (x, z) => Math.hypot(x - village.x, z - village.z) > (LV.clearR || (LV.wallR ? LV.wallR + 9 : 50)) && hAt(x, z) > seaY + .8 && (!LV.treeLow || hAt(x, z) < village.y + LV.treeLow) && (!LV.grove || vnoise(x * .03 + 9, z * .03) > .42) && (!LV.forest || (hAt(x, z) > seaY + 5 && vnoise(x * .025 + 4, z * .025) > .38)) && segDist(x, z, roadA, roadB)[0] > 7 && !later.inStreet(x, z, 4) && !farH.some(o => Math.abs(o.x - x) < o.w / 2 + 1.5 && Math.abs(o.z - z) < o.d / 2 + 1.5) && !houses.some(o => Math.abs(o.x - x) < o.w / 2 + 2 && Math.abs(o.z - z) < o.d / 2 + 2);
   for (const [gx3, gz3] of gardens) for (let k = 0; k < 2 && trees.length < Math.min(60, TN); k++) { // garden trees: ficus, cypress or the local tree
     const x = gx3 + rnd(-3, 3), z = gz3 + rnd(-3, 3), r = Math.random();
     if (r < .35 && plantTree(x, z, rnd(.8, 1.05), 'ficus')) continue;
@@ -953,6 +1026,11 @@ function buildNature() {
       plantTree(x, z, rnd(.8, 1.4), null);
     }
   }
+  { // stones of every size strewn on the slopes and thick along the wadi beds
+    const PB = isTouch ? 500 : 1500, pb = new THREE.InstancedMesh(blockGeo(7, 1), rocks.material, PB); let k = 0;
+    for (let i = 0; i < 14000 && k < PB; i++) { const x = rnd(-PLAY - 20, PLAY + 20), z = rnd(-PLAY - 20, PLAY + 20), wd = wadiAt(x, z); if (wd < .25 && Math.random() > .07) continue; if (!clear(x, z)) continue;
+      const c = wd > .25 ? rnd(.12, Math.random() < .12 ? .75 : .36) : rnd(.12, .4); e.set(rnd(0, 3), rnd(0, 3), rnd(0, 3)); q.setFromEuler(e); s.set(c * rnd(.9, 1.5), c * rnd(.5, .9), c); p.set(x, hAt(x, z) + c * .12, z); m4.compose(p, q, s); pb.setMatrixAt(k++, m4); }
+    pb.count = k; pb.receiveShadow = true; pb.castShadow = false; scene.add(pb); }
   rocks.count = ri; trunkIM.count = crownIM.count = trees.filter(o => !o.sp).length;
   rocks.castShadow = rocks.receiveShadow = true; scene.add(rocks); plantPalms();
   // Haraz terraces: dry-stone retaining walls on the contours, crops just uphill of them

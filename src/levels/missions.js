@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { $, LV, PI, rnd, clamp, scene, later, FOES } from '../core.js';
 import { hAt, PLAY, village, roadA, roadB, seaY, solids, box, houses, addSolid } from './terrain.js';
 import { explode, tracer, puff } from '../fx.js';
+import { blockGeo } from './mountain.js';
 import { npcs, spawnNpc, mat } from '../characters.js';
 import { trucks, spawnTruck, hurtTruck, placeTruck } from '../vehicles/trucks.js';
 import { moveVehicle } from '../vehicles/enemy.js';
@@ -99,6 +100,7 @@ function updateConvoy(dt) {
 function convoyLeft() { return M.convoy.filter(t => !t.wrecked && t.gunner && t.gunner.alive).length; } // a lorry whose driver is dead is stopped for good
 
 // ---------- bandit ambushes on the road ----------
+const boulders = [11, 12, 13, 14, 15].map(s => blockGeo(s, 3));
 function spawnAmbushes() {
   M.ambush.length = 0;
   const L = roadA.distanceTo(roadB), u = new THREE.Vector2(roadB.x - roadA.x, roadB.y - roadA.y).normalize(), v = new THREE.Vector2(-u.y, u.x);
@@ -106,7 +108,7 @@ function spawnAmbushes() {
     const s = L * f, side = k % 2 ? -1 : 1, cx = roadA.x + u.x * s, cz = roadA.y + u.y * s, grp = [];
     // the road block: boulders rolled across the road and a burnt-out car
     if (k === 0) {
-      for (let i = -2; i <= 2; i++) { const x = cx + v.x * i * 2.4, z = cz + v.y * i * 2.4, r = new THREE.Mesh(new THREE.DodecahedronGeometry(rnd(.8, 1.2), 0), mat(0x7d6e5c)); r.position.set(x, hAt(x, z) + .5, z); r.rotation.set(rnd(0, 3), rnd(0, 3), 0); scene.add(r); r.userData.dyn = true; M.ambushProps = (M.ambushProps || []).concat(r); }
+      for (let i = -2; i <= 2; i++) { const x = cx + v.x * i * 2.4, z = cz + v.y * i * 2.4, r = new THREE.InstancedMesh(boulders[i + 2], later.rockMat || mat(0x7d6e5c), 1); r.setMatrixAt(0, new THREE.Matrix4()); r.frustumCulled = false; r.castShadow = r.receiveShadow = true; r.scale.setScalar(rnd(.9, 1.35)); r.position.set(x, hAt(x, z) + .5, z); r.rotation.set(rnd(0, 3), rnd(0, 3), 0); scene.add(r); r.userData.dyn = true; M.ambushProps = (M.ambushProps || []).concat(r); }
     }
     for (let i = 0; i < 4; i++) {
       const x = cx + v.x * side * rnd(16, 30) + u.x * rnd(-14, 14), z = cz + v.y * side * rnd(16, 30) + u.y * rnd(-14, 14);

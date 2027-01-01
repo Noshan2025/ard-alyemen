@@ -5,6 +5,7 @@
 // model takes any paint colour from its material alone.
 import * as THREE from 'three';
 import { later, mergeByMaterial, lowPoly, scene, canvasTex, rnd } from '../core.js';
+import { pillow, rope, canopy } from '../levels/shapes.js';
 import { dress, carPaint, carGlass, lampMat, wheelMat, plateSpots, addPlates } from './carlook.js';
 
 // ---------- shared materials ----------
@@ -155,22 +156,22 @@ function addDecals(g, type, src) {
 const rackMat = new THREE.MeshStandardMaterial({ color: 0xb8bcbf, roughness: .4, metalness: .7 });
 function addLoad(g, type) {
   const B = (w, h, d, m, x, y, z, ry = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.y = ry; b.castShadow = true; g.add(b); };
+  const O = (geo, m, x, y, z, ry = 0) => { const b = new THREE.Mesh(geo, m); b.position.set(x, y, z); b.rotation.y = ry; b.castShadow = true; g.add(b); };
   const r = Math.random();
   if (type === 'shas' && r >= .6 && r < .85) { // a canvas canopy over the bed on hoops, as on Yemeni Land Cruiser pickups
     const cv = dress(new THREE.MeshStandardMaterial({ color: [0xc9bc98, 0xb8ab88, 0x9c9a80][Math.random() * 3 | 0], roughness: 1 }), 'cloth');
-    for (const z of [-2.3, -1.65, -1.0, -.35]) for (const sx of [-.935, .935]) B(.03, 1.12, .045, ropeMat, sx, 1.64, z); // straps over the hoops
-    B(1.86, 1.15, 2.25, cv, 0, 1.05 + .6, -1.32, 0); B(1.6, .05, 2.2, cv, 0, 2.25, -1.32, 0);
+    O(canopy(1.86, 1.2, 2.25), cv, 0, 1.05, -1.32); for (const z of [-2.3, -1.65, -1.0, -.35]) O(canopy(1.9, 1.225, .1), cv, 0, 1.05, z); // the hoops show through the cloth
     const win = new THREE.MeshStandardMaterial({ color: 0x3a3a32, roughness: .4 }); for (const sx of [-.94, .94]) B(.02, .32, .5, win, sx, 1.95, -1.0, 0);
   }
   if (type === 'shas' && r < .6) { // mattresses, rugs and bundles piled high over the bed and the cab, tied down, as families travel
     let y = 1.05; const n = 5 + (Math.random() * 4 | 0);
     for (let i = 0; i < n; i++) { const h = rnd(.18, .3), m = i % 2 ? rugMats[Math.random() * rugMats.length | 0] : loadMats[Math.random() * loadMats.length | 0];
-      B(rnd(1.72, 1.9), h, rnd(2.0, 2.4) + i * .04, m, rnd(-.05, .05), y + h / 2, -1.25 + i * .05, rnd(-.04, .04)); y += h; }
+      O(pillow(rnd(1.72, 1.9), h * 1.25, rnd(2.0, 2.4) + i * .04, .3, 16, 6), m, rnd(-.05, .05), y + h / 2, -1.25 + i * .05, rnd(-.07, .07)); y += h; }
     const top = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), bundleMat); top.scale.set(.95, rnd(.45, .7), 1.25); top.position.set(0, y + .1, -1.0); top.castShadow = true; g.add(top);
-    for (const z of [-2.0, -1.3, -.55]) B(1.96, y - .9, .04, ropeMat, 0, (y + 1.05) / 2 + .02, z); // ropes over the load
+    for (const z of [-2.0, -1.3, -.55]) O(rope(1.95, y - .98), ropeMat, 0, (y + 1.05) / 2 + .02, z); // ropes over the load
   } else if (type === 'lc' && r < .5) { // a roof rack, often with bags and boxes on it
     for (const x of [-.72, .72]) B(.05, .05, 2.2, rackMat, x, 2.02, -.35); for (const z of [-1.4, -.35, .7]) B(1.5, .05, .05, rackMat, 0, 2.02, z);
-    if (Math.random() < .7) for (let i = 0; i < 3; i++) { const h = rnd(.25, .45); B(rnd(.5, .8), h, rnd(.5, .7), loadMats[Math.random() * loadMats.length | 0], rnd(-.35, .35), 2.05 + h / 2, -1.1 + i * .6); }
+    if (Math.random() < .7) for (let i = 0; i < 3; i++) { const h = rnd(.25, .45); O(pillow(rnd(.55, .85), h, rnd(.5, .7), .5, 12, 7), loadMats[Math.random() * loadMats.length | 0], rnd(-.3, .3), 2.04 + h / 2, -1.1 + i * .6, rnd(-.4, .4)); }
   }
 }
 // the Land Cruiser with every part brought into car space (its file nests them), and its shiny one-size-fits-all finish sorted by part
@@ -233,7 +234,14 @@ function charWreck(t) {
   for (const w of t.wheels || []) { w.scale.setScalar(.88); }
 }
 
-export { carsReady, realCar, splitWheels, updateContact, charWreck, GLASS, paint };
+// one geometry of a gutted saloon for the wrecks lying by the road: the real car without its glass and lamps, sunk on burst tyres
+function wreckGeo() {
+  const c = realCar('sedan', 0x222222); if (!c) return null; const P = [], N = [], U = []; c.hi.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(c.hi.matrixWorld).invert();
+  c.hi.traverse(o => { if (!o.isMesh || o.material.name === 'glass' || o.material === LAMPS || o.material.transparent) return; const b = bake(o, inv); for (let i = 0; i < b.P.length; i += 3) { const x = b.P[i], y = b.P[i + 1], z = b.P[i + 2]; P.push(x + Math.sin(z * 3 + y * 4) * .025, Math.max(0, y - .17 + Math.sin(z * 2.2 + x * 3) * .03), z); } for (const v of b.N) N.push(v); for (let i = 0; i < b.n * 3; i++) U.push(b.P[i * 3 + 2] * .35, b.P[i * 3 + 1] * .5 + b.P[i * 3] * .3); });
+  for (const w of c.wheels) for (const [r0, r1, wd] of [[.3, .2, .2], [.19, .05, .1]]) { const t = new THREE.LatheGeometry([[r1, -wd / 2], [r0 - .03, -wd / 2], [r0, -wd / 4], [r0, wd / 4], [r0 - .03, wd / 2], [r1, wd / 2]].map(([a, b]) => new THREE.Vector2(a, b)), 16).rotateZ(Math.PI / 2).toNonIndexed(); t.translate(w.position.x, .27, w.position.z); P.push(...t.attributes.position.array); N.push(...t.attributes.normal.array); U.push(...t.attributes.uv.array); } // bare rims on the ground
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g;
+}
+export { wreckGeo, carsReady, realCar, splitWheels, updateContact, charWreck, GLASS, paint };
 Object.defineProperties(later, {
   realCar: { get: () => realCar, enumerable: true },
   splitWheels: { get: () => splitWheels, enumerable: true },

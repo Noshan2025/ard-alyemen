@@ -4,6 +4,7 @@ import { LV, PI, clamp, groundNor, groundTex, lerp, scene, later } from '../core
 import { whiteMat } from './houses.js';
 import { look, refine, openness, pieces, ground } from './mountain.js';
 import { seaWater } from './water.js';
+import { setEye, skyline, carveWadis, wadiAt } from './real.js';
 // ================= TERRAIN =================
 let N, SIZE, H;
 const HS = 0.135, PLAY = LV.play || 300;
@@ -81,6 +82,7 @@ function prepareTerrain(data) {
       for (const [cx, cz, h, R] of cs) { const d = Math.hypot(x - cx, z - cz) / R; if (d < 1) { const w = 1 - d, crater = d < .22 ? (.22 - d) * 1.6 : 0; H[j * N + i] += h * (w * w * (3 - 2 * w) - crater) * (.85 + vnoise(x * .06, z * .06) * .3); } }
     }
   }
+  const rawMid = data.h[(N >> 1) * N + (N >> 1)];
   // find flattest spot near center for the village
   let best = 1e9;
   const SR = LV.wallR ? 56 : LV.coast ? 200 : 130;
@@ -110,6 +112,9 @@ function prepareTerrain(data) {
   roadA.set(village.x + Math.cos(bdir) * (LV.road + 10), village.z + Math.sin(bdir) * (LV.road + 10));
   roadB.set(village.x, village.z);
   later.setupStreet();
+  setEye(data.h[clamp(Math.round((village.z / SIZE + .5) * (N - 1)), 0, N - 1) * N + clamp(Math.round((village.x / SIZE + .5) * (N - 1)), 0, N - 1)] - rawMid);
+  { const st = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    carveWadis(H, N, SIZE, LV.hs || HS, (x, z) => later.inStreet(x, z, 12) ? 0 : Math.min(st(LV.flatR - 6, LV.flatR + 16, Math.hypot(x - village.x, z - village.z)), st(10, 24, segDist(x, z, roadA, roadB)[0]), LV.sea ? st(3, 9, hAt(x, z) - seaY) : 1)); }
   const ha = hAt(roadA.x, roadA.y), hb = village.y;
   // flatten village + road
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -162,7 +167,7 @@ function prepareTerrain(data) {
   }
   const ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const quiet = [[village.x, village.z, LV.flatR + 10], ...later.sites.map(p => [p.x, p.z, 48])]; if (LV.castle) quiet.push([castle.x, castle.z, 40]);
-  [H, N] = refine(H, N, SIZE, { vnoise, base: village.y, floor: LV.sea ? seaY + 2 : -1e9, edge: PLAY + 14,
+  [H, N] = refine(H, N, SIZE, { vnoise, base: village.y, floor: LV.sea ? seaY + 2 : -1e9, edge: PLAY + 14, sky: skyline,
     keep: (x, z) => { let k = ss(20, 38, segDist(x, z, roadA, roadB)[0]); for (const [a, b, r] of quiet) k = Math.min(k, ss(r, r + 24, Math.hypot(x - a, z - b))); return later.inStreet(x, z, 14) ? 0 : k; } });
   if (shore) carveSea(true);
   startPos.set(roadA.x, hAt(roadA.x, roadA.y), roadA.y);
@@ -211,6 +216,7 @@ function buildTerrain() {
     const [rd] = segDist(x, z, roadA, roadB);
     if (rd < 4.5) { if (LV.wallR) t.setRGB(.5, .48, .45, THREE.SRGBColorSpace); else t.setRGB(.74, .62, .47, THREE.SRGBColorSpace); c.lerp(t, clamp((4.5 - rd) / 2, 0, .9)); }
     if (later.hasSat) later.satTint(c, rd < 4.5 ? clamp((4.5 - rd) / 2, 0, .9) : 0); // the satellite photo carries the colour
+    const wd = wadiAt(x, z); if (wd > .15 && (!LV.sea || y > seaY + 1)) { const k2 = clamp((wd - .15) * 1.3, 0, .75) * (.7 + n2 * .6); c.r *= 1 + .5 * k2; c.g *= 1 + .47 * k2; c.b *= 1 + .42 * k2; } // pale washed gravel in the wadi beds
     const op = openness(H, N, k % N, k / N | 0); col.set([c.r * op, c.g * op, c.b * op], k * 3); // shade pooled in the gullies
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));

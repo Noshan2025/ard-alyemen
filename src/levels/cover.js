@@ -7,25 +7,18 @@ import * as THREE from 'three';
 import { LV, PI, rnd, clamp, scene, later, canvasTex } from '../core.js';
 import { hAt, PLAY, village, roadA, roadB, segDist, solids, addSolid, startPos, seaY, seaDist } from './terrain.js';
 import { osmClear } from './cities.js';
+import { wreckGeo } from '../vehicles/realcars.js';
+import { bagWall, stoneWall } from './shapes.js';
 import { mergeGeometries } from '../../lib/utils/BufferGeometryUtils.js';
 
+import { stoneMat } from './mountain.js';
+const envTex = (f, srgb) => { const t = new THREE.TextureLoader().load('models/env/' + f); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
 // ---------- textures ----------
-const stoneT = canvasTex(256, 128, (g, w, h) => { // dry-laid basalt and limestone blocks, dark joints
-  g.fillStyle = '#4a4036'; g.fillRect(0, 0, w, h);
-  for (let y = 0; y < h; y += 22) for (let x = -rnd(0, 30); x < w; x += rnd(26, 46)) {
-    const v = rnd(-22, 22) | 0, b = [138 + v, 124 + v, 104 + v]; g.fillStyle = `rgb(${b})`;
-    g.beginPath(); g.roundRect(x + 2, y + 2, rnd(22, 42), rnd(15, 19), 5); g.fill();
-    g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(x + 2, y + 15, 30, 4);
-  }
-});
-const bagT = canvasTex(256, 128, (g, w, h) => { // rows of filled hessian bags, staggered, with tied ends
-  g.fillStyle = '#5c5440'; g.fillRect(0, 0, w, h);
-  for (let r = 0; r < 4; r++) for (let x = (r % 2) * -32; x < w; x += 64) {
-    const y = r * 32, v = rnd(-14, 14) | 0;
-    const gr = g.createLinearGradient(0, y, 0, y + 32); gr.addColorStop(0, `rgb(${178 + v},${160 + v},${118 + v})`); gr.addColorStop(1, `rgb(${120 + v},${106 + v},${76 + v})`);
-    g.fillStyle = gr; g.beginPath(); g.roundRect(x + 2, y + 2, 60, 28, 12); g.fill();
-    g.strokeStyle = 'rgba(60,50,30,.35)'; g.lineWidth = 1; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(x + 6 + k * 9, y + 5); g.lineTo(x + 6 + k * 9, y + 27); g.stroke(); }
-  }
+const bagT = canvasTex(128, 128, (g, w, h) => { // one filled hessian bag: the weave, a seam, dust
+  g.fillStyle = '#b8a47a'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 3) { g.fillStyle = `rgba(70,55,30,${rnd(.08, .2)})`; g.fillRect(0, y, w, 1); } for (let x = 0; x < w; x += 3) { g.fillStyle = `rgba(255,240,205,${rnd(.04, .14)})`; g.fillRect(x, 0, 1, h); }
+  for (let i = 0; i < 14; i++) { g.fillStyle = `rgba(90,70,42,${rnd(.05, .16)})`; g.beginPath(); g.arc(rnd(0, w), rnd(0, h), rnd(5, 18), 0, PI * 2); g.fill(); }
+  g.fillStyle = 'rgba(70,52,30,.5)'; g.fillRect(w * .48, 0, 2, h);
 });
 const concT = canvasTex(128, 128, (g, w, h) => { // weathered concrete with chipped edges and a faded stripe
   g.fillStyle = '#a9a59b'; g.fillRect(0, 0, w, h);
@@ -38,8 +31,8 @@ const charT = canvasTex(128, 128, (g, w, h) => { // scorched paint, bare rusted 
   for (let i = 0; i < 160; i++) { const r = rnd(4, 16); g.fillStyle = Math.random() < .5 ? `rgba(92,60,40,${rnd(.2, .45)})` : `rgba(15,14,13,${rnd(.4, .8)})`; g.beginPath(); g.arc(rnd(0, w), rnd(0, h), r, 0, PI * 2); g.fill(); }
 });
 // ---------- geometries (unit pieces; length is scaled per instance) ----------
-const stoneG = new THREE.BoxGeometry(3, 1.15, .9); stoneG.translate(0, .575, 0);
-const bagG = new THREE.BoxGeometry(2.6, 1.05, .75); bagG.translate(0, .525, 0);
+const stoneG = stoneWall(3, 1.15, .9);
+const bagG = bagWall(2.6, 1.05, .75);
 const jerseyG = (() => { // the classic profile: wide foot, steep sloped face, narrow top
   const s = new THREE.Shape(); s.moveTo(-.31, 0); s.lineTo(.31, 0); s.lineTo(.31, .08); s.lineTo(.16, .33); s.lineTo(.09, 1.0); s.lineTo(-.09, 1.0); s.lineTo(-.16, .33); s.lineTo(-.31, .08); s.closePath();
   const g = new THREE.ExtrudeGeometry(s, { depth: 3, bevelEnabled: false }); g.translate(0, 0, -1.5); g.rotateY(PI / 2);
@@ -57,10 +50,10 @@ const carG = (() => { // a burnt-out saloon: sagging body, gutted cabin frame, w
   return mergeGeometries(parts.map(g => { const n = g.clone(); for (const k of Object.keys(n.attributes)) if (!['position', 'normal', 'uv'].includes(k)) n.deleteAttribute(k); return n; }));
 })();
 const KINDS = {
-  stone: { geo: stoneG, mat: new THREE.MeshStandardMaterial({ map: stoneT, roughness: .95 }), L: 3, H: 1.15, D: .9 },
-  bag: { geo: bagG, mat: new THREE.MeshStandardMaterial({ map: bagT, roughness: 1 }), L: 2.6, H: 1.05, D: .75 },
+  stone: { geo: stoneG, mat: stoneMat(envTex('rock.jpg', true), envTex('rock_n.jpg')), L: 3, H: 1.15, D: .9 },
+  bag: { geo: bagG, mat: new THREE.MeshStandardMaterial({ map: bagT, color: 0xf2e6cc, vertexColors: true, roughness: 1 }), L: 2.6, H: 1.05, D: .75 },
   jersey: { geo: jerseyG, mat: new THREE.MeshStandardMaterial({ map: concT, color: 0x8f8b82, roughness: .9 }), L: 3, H: 1.0, D: .62 },
-  car: { geo: carG, mat: new THREE.MeshStandardMaterial({ map: charT, roughness: .85, metalness: .3 }), L: 1.75, H: 1.3, D: 4.2 }, // L is the width across, D the length
+  car: { geo: carG, mat: new THREE.MeshStandardMaterial({ map: charT, roughness: .85, metalness: .3, side: THREE.DoubleSide }), L: 1.75, H: 1.3, D: 4.2 }, // L is the width across, D the length
 };
 const CAP = 140;
 for (const k of Object.values(KINDS)) {
@@ -102,6 +95,7 @@ function put(kind, x, z, yaw, s = 1, field = false) {
 // ---------- spreading them over the level ----------
 const beach = []; // firing positions on the beach [x, z]
 function placeCover() {
+  const wg = wreckGeo(); if (wg) KINDS.car.im.geometry = wg;
   const cx = village.x, cz = village.z, mount = !!LV.terr || /haraz|ghula|anan|saada|taiz|hajjah/.test(LV.id), coast = !!LV.sea;
   const mix = () => { const r = Math.random(); return coast ? (r < .45 ? 'bag' : r < .8 ? 'jersey' : 'stone') : mount ? (r < .55 ? 'stone' : r < .85 ? 'bag' : 'jersey') : (r < .45 ? 'bag' : r < .7 ? 'stone' : 'jersey'); };
   // 1) along the road in: positions on alternating sides, every 20-ish metres, facing the town
@@ -151,6 +145,8 @@ function placeCover() {
     const q = Math.hypot(off, 1), sx = uz * Math.sign(off), sz = -ux * Math.sign(off); // behind it, on the seaward side
     beach.push([x - sx * 1.7, z - sz * 1.7]);
   }
+  // 6) low dry-stone walls round the edge of the town
+  for (let i = 0, n = 0; i < 300 && n < 12; i++) { const a = rnd(0, PI * 2), r = rnd(46, 74) + (LV.rect ? 30 : 0), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (segDist(x, z, roadA, roadB)[0] < 8 || (later.inStreet && later.inStreet(x, z, 2)) || osmClear(x, z) < 1) continue; if (put('stone', x, z, Math.random() < .5 ? 0 : PI / 2, rnd(1, 1.5))) n++; }
   writeAll();
   return pieces.length;
 }

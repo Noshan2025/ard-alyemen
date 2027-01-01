@@ -1,3 +1,4 @@
+import { plateCarrier } from './levels/shapes.js';
 import { unbadge } from './unbadge.js';
 import { mergeGeometries } from '../lib/utils/BufferGeometryUtils.js';
 // src/characters.js — part of game.js, split into modules (same order, same behaviour)
@@ -314,8 +315,21 @@ function makeRifleman(outfit, kind = 'ally') {
   scene.add(g);
   return { g, legs, muzzle, rig, gun };
 }
+// the squad's bullet-proof vests, fixed to the chest bone so they turn and lean with the body
+const VESTS = [[0x2e3a24, 0x222b1a], [0x1e2022, 0x2c2f31], [0x4a3c26, 0x372c1b]]; let vestN = 0, vestMat = null; const vestG = [];
+// how deep the chest is, clothes and pouches included: the vest has to go round all of it
+function chestDepth(c, p) {
+  let a = Infinity, b = -Infinity; const v = new THREE.Vector3(), zs = [];
+  c.g.traverse(o => { if (!o.isSkinnedMesh) return; const n = o.geometry.attributes.position.count, st = Math.max(1, n / 6000 | 0); for (let i = 0; i < n; i += st) { o.getVertexPosition(i, v); c.g.worldToLocal(o.localToWorld(v)); if (Math.abs(v.x - p.x) < .1 && Math.abs(v.y - p.y - .03) < .11 && Math.abs(v.z - p.z) < .4) zs.push(v.z); } });
+  if (zs.length < 20) return [p.z - .118, p.z + .118]; zs.sort((x, y) => x - y); a = zs[zs.length * .01 | 0]; b = zs[zs.length * .99 | 0]; return [a, b];
+}
+function armour(c) {
+  let chest = null; c.g.updateMatrixWorld(true); const B = {}; c.g.traverse(o => { if (o.isBone) B[o.name.replace(/_\d+$/, '').replace(/^Bip0?01_/, '')] = o; }); chest = B.Spine2 || B.mixamorigSpine2 || B.Spine1 || B.mixamorigSpine1; if (!chest) return c;
+  const i = vestN++ % VESTS.length; vestG[i] = vestG[i] || plateCarrier(VESTS[i], true); vestMat = vestMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 });
+  const v = new THREE.Mesh(vestG[i], vestMat), p = c.g.worldToLocal(chest.getWorldPosition(new THREE.Vector3())); v.name = 'vest'; const [z0, z1] = chestDepth(c, p), k = 1 + (Math.min(1.5, Math.max(1, (z1 - z0) / .236)) - 1) * .36; v.scale.set(1 + (k - 1) * .3, 1, k); v.position.set(p.x, p.y + .03, p.z + .01 + ((z0 + z1) / 2 - p.z - .016) * .3); v.castShadow = true; c.g.add(v); c.g.updateMatrixWorld(true); chest.attach(v); c.vest = v; return c;
+}
 function makeChar(kind) {
-  if (kind === 'ally' && soldiers.length) return makeRifleman(-1, 'soldier');
+  if (kind === 'ally' && soldiers.length) return armour(makeRifleman(-1, 'soldier'));
   if ((kind === 'ally' || kind === 'smug') && people.length) return makeRifleman(-1, 'people');
   if (kind === 'ally' && rifModel) return makeRifleman(1 + (rifCount++ % 3));
   if (kind === 'merc' && mercModel) return makeRifleman(-1, 'merc');

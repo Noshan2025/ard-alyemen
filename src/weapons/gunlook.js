@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { NOISE as SKIN_NOISE, BUMP, handShell, refine, cutGlove, armsGeo, gloveMaterial } from './glove.js';
 import { isTouch, SET, LV, later } from '../core.js';
-const LITE = isTouch || SET.lite, V3 = THREE.Vector3, SOFT = LV.id === 'sanaa'; // the other regions' harder grade swallows dark steel: lift it a little there
+const LITE = isTouch || SET.lite, V3 = THREE.Vector3, SOFT = true; // the other regions' harder grade swallows dark steel: lift it a little there
 
 // which surface a named material is; anything carrying its own colour map is 'tex'
 const kindOf = m => { const n = (m.name || '').toLowerCase();
