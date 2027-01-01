@@ -3,7 +3,7 @@ import { mergeGeometries } from '../lib/utils/BufferGeometryUtils.js';
 // src/characters.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
 import { mergeByMaterial, LV, PI, canvasTex, rnd, scene, later } from './core.js';
-import { box, hAt } from './levels/terrain.js';
+import { box, hAt, solids, seaY, PLAY } from './levels/terrain.js';
 import { armWith, holdRifle, markHeights, dressPerson, updateFeet } from './folklook.js';
 // ================= CHARACTERS =================
 const matCache = {};
@@ -392,7 +392,15 @@ function makeChar(kind) {
 }
 
 const npcs = [];
+// nobody starts inside a wall or a house: the nearest clear ground is used instead
+const walled = (x, z) => { const h = hAt(x, z); return solids.some(s => x > s.x0 - .4 && x < s.x1 + .4 && z > s.z0 - .4 && z < s.z1 + .4 && s.y1 > h + .5 && s.y0 < h + 1.7); };
+function clearSpot(x, z) {
+  if (!walled(x, z)) return [x, z];
+  for (let r = 1; r < 24; r += .8) for (let k = 0; k < 14; k++) { const a = k / 14 * PI * 2 + r, p = x + Math.cos(a) * r, q = z + Math.sin(a) * r; if (Math.abs(p) < PLAY - 8 && Math.abs(q) < PLAY - 8 && hAt(p, q) > seaY + .3 && !walled(p, q)) return [p, q]; }
+  return [x, z];
+}
 function spawnNpc(team, kind, x, z, opts = {}) {
+  if (team === 'enemy' && opts.y == null) [x, z] = clearSpot(x, z);
   const m = makeChar(kind);
   const n = {
     team, kind, ...m, pos: new THREE.Vector3(x, opts.y ?? hAt(x, z), z), home: new THREE.Vector3(x, 0, z),

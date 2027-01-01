@@ -186,24 +186,25 @@ function updatePlayer(dt) {
 }
 
 // ================= GAME FLOW =================
-let state = 'load';
-function checkWin() {
+let state = 'load', winT = 0, winQ = 0;
+function checkWin() { // on every enemy's death, and twice a second: the last thing done may be the objective itself
   if (state !== 'play') return;
   if (later.net.on && !later.net.canWin()) return; // online: the host or the score decides
-  if (!npcs.some(n => n.team === 'enemy' && n.alive) && missionDone()) setTimeout(() => endGame(true), 1500);
+  if (!npcs.some(n => n.team === 'enemy' && n.alive) && missionDone() && !winQ) winQ = setTimeout(() => { winQ = 0; endGame(true); }, 1500);
 }
 function endGame(win, why) {
   if (state !== 'play') return;
   if (later.net.on) later.net.ended(win);
   state = 'end'; document.exitPointerLock?.(); stopZamil(); battleAmb(false);
   const secs = (performance.now() - startTime) / 1000 | 0;
-  $('et').textContent = win ? LV.done : why || 'سقطت في المعركة';
+  $('et').textContent = win ? why || LV.done : why || 'سقطت في المعركة';
   const gain = recordBattle(player, win);
   $('es').textContent = `${gain} · القتلى: ${player.kills} · الدقة: ${player.shots ? Math.round(player.hits / player.shots * 100) : 0}% · الوقت: ${secs / 60 | 0}:${String(secs % 60).padStart(2, '0')}`;
   $('end').classList.remove('hide'); $('hud').classList.add('hide');
   rotor(false); canvas.style.filter = ''; offNV();
 }
 function startGame() {
+  clearTimeout(winQ); winQ = winT = 0; // a victory still on its way belongs to the battle before
   audioInit(); loadClips(); loadSnd(); startZamil(); if (!later.net.on) { suvReady.then(spawnBoss); iskReady.then(spawnLaunchers); }
   try { if (window.speechSynthesis) { pickVoice(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
   $('menu').classList.add('hide'); $('end').classList.add('hide'); $('pause').classList.add('hide');
@@ -247,7 +248,7 @@ function buildMenu() {
 }
 
 // ================= LOOP =================
-function resize() {
+function resize() { document.body.classList.toggle('phone', isTouch && Math.min(innerWidth, innerHeight) < 440); // index.html: the compact battle screen
   const sd = sideOn(); document.documentElement.classList.toggle('side', sd);
   document.body.style.width = sd ? innerHeight + 'px' : ''; document.body.style.height = sd ? innerWidth + 'px' : '';
   const w = VW(), h = VH();
@@ -302,6 +303,7 @@ function frame(now) {
     updateFires(dt); updateRooms(dt);
     updateAir(dt); updateLaunchers(dt); updateMissiles(dt); if (!later.net.on) { updateSam(dt); updateTanks(dt); updatePara(dt); updateMines(dt); updateMissions(dt); }
     updateHud(dt); updateGeo(dt); later.net.update(dt);
+    if ((winT += dt) > .5) { winT = 0; checkWin(); }
     if ((mmT += dt) > .1) { mmT = 0; drawMinimap(); }
   }
   if (state === 'play' || state === 'menu' || state === 'end') {

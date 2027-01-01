@@ -378,7 +378,7 @@ function missionLine() {
   if (LV.ambush && M.ambush.length) o += ` · الكمائن: ${M.ambush.filter(a => a.cleared).length}/${M.ambush.length}`;
   return o;
 }
-function missionDone() { return (!LV.navy || later.navyDone()) && (!LV.convoy || !convoyLeft()) && (!LV.ambush || M.ambush.every(a => a.cleared)) && (!LV.escort || E.done && E.trucks.filter(t => !t.wrecked).length >= 2) && (!LV.hostage || H.freed) && (!LV.defend || D.phase === 'done') && (!LV.depot || P.phase === 'done'); }
+function missionDone() { return later.net.on || (!LV.navy || later.navyDone()) && (!LV.convoy || !convoyLeft()) && (!LV.ambush || M.ambush.every(a => a.cleared)) && (!LV.escort || E.done && E.trucks.filter(t => !t.wrecked).length >= 2) && (!LV.hostage || H.freed) && (!LV.defend || D.phase === 'done') && (!LV.depot || P.phase === 'done'); }
 
 export { M as mission, E as escort, H as hostage, D as defend, P as depot, startMissions, updateMissions, missionLine, missionDone, convoyDrive, escortDrive };
 Object.defineProperties(later, {
