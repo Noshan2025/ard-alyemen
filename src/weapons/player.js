@@ -93,6 +93,8 @@ import('../../lib/loaders/GLTF.js').then(({ GLTFLoader }) => new GLTFLoader().lo
   r.scale.multiplyScalar(k); m.updateMatrixWorld(true); r.position.sub(new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()));
   rgdModel = m;
 })).catch(() => {});
+// what a battle will drop or throw, for warm.js: one grenade and one of each gun that falls from a dead man's hands
+later.spares = () => [rgdModel && rgdModel.clone(true), groundModel('ak', akModel), groundModel('pk', pkModel), groundModel('rpg', rpgModel)].filter(Boolean);
 function throwGrenade() {
   if (later.state !== 'play' || !player.alive || player.downed || player.vehicle) return;
   if (player.gren <= 0) return later.say('ما عندك قنابل');

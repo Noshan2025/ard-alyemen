@@ -39,16 +39,21 @@ addEventListener('touchmove', e => {
     }
   }
 }, { passive: false });
-function endTouch(e) {
-  for (const t of e.changedTouches) {
-    const o = touches.get(t.identifier); if (!o) continue;
-    if (o.type === 'joy') { touches.delete('joy'); input.mx = input.my = 0; input.sprint = false; joy.classList.add('hide'); joyK.style.transform = ''; }
-    touches.delete(t.identifier);
-  }
-  // fire stays held while any finger is still on the fire button (two thumbs, or one lifted early)
-  if (![...touches.values()].some(o => o && o.type === 'fire')) { input.fire = false; $('bF').classList.remove('act'); }
+function dropTouch(id) {
+  const o = touches.get(id); if (!o) return; touches.delete(id);
+  if (o.type === 'joy') { touches.delete('joy'); input.mx = input.my = 0; input.sprint = false; joy.classList.add('hide'); joyK.style.transform = ''; }
 }
+// fire stays held while any finger is still on the fire button (two thumbs, or one lifted early)
+function checkFire() { if (isTouchEvt && ![...touches.values()].some(o => o && o.type === 'fire')) { input.fire = false; $('bF').classList.remove('act'); } }
+function endTouch(e) { for (const t of e.changedTouches) dropTouch(t.identifier); checkFire(); }
 addEventListener('touchend', endTouch); addEventListener('touchcancel', endTouch);
+// a phone sometimes never reports a lifted finger (a notification, a call, a swipe from the edge): every touch event lists the
+// fingers really on the glass, so whoever is missing from that list has gone, and the stick or the trigger he held is let go
+function sweep(e) { const on = new Set(); for (const t of e.touches) on.add(t.identifier); for (const t of e.changedTouches) if (e.type === 'touchstart') dropTouch(t.identifier); for (const id of [...touches.keys()]) if (id !== 'joy' && !on.has(id)) dropTouch(id); checkFire(); }
+for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(n, sweep, { capture: true, passive: true });
+function releaseAll() { for (const id of [...touches.keys()]) if (id !== 'joy') dropTouch(id); touches.clear(); input.mx = input.my = input.lookX = input.lookY = 0; input.fire = input.sprint = false; input.keys = {}; $('bF').classList.remove('act'); }
+addEventListener('blur', releaseAll); addEventListener('pagehide', releaseAll); document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+later.releaseAll = releaseAll;
 function tbtn(id, fn) {
   const b = $(id);
   b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); audioInit(); fn(e); }, { passive: false });

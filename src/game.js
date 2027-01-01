@@ -1,5 +1,6 @@
 // src/game.js — part of game.js, split into modules (same order, same behaviour)
 import { glow } from './glow.js';
+import { warm } from './warm.js';
 import * as THREE from 'three';
 import { initPerf, updatePerf, restPerf, PF } from './perf.js';
 import { initLobby, renderAll, recordBattle, kitToPlayer } from './ui/lobby.js';
@@ -217,12 +218,12 @@ function startGame() {
   scene.fog.near = 40; scene.fog.far = LV.fogFar || 950;
   spawnLevel(); kitToPlayer(player); resetField(player); $('bBn').textContent = player.bags;
   if (later.net.on) { resetNavy(); later.net.begin(); } else { resetSam(); startMissions(); } resetTanks(); resetPara(); resetMines(); resetWeather();
-  state = 'play'; restPerf();
+  later.releaseAll(); state = 'play'; restPerf(); warmT = 3;
   say(isTouch ? LV.go : 'انقر للتحكم بالفأرة · WASD للحركة');
 }
 function pauseGame() {
   if (state !== 'play') return;
-  state = 'pause'; document.exitPointerLock?.();
+  state = 'pause'; later.releaseAll(); document.exitPointerLock?.();
   $('pause').classList.remove('hide');
 }
 function toMenu() {
@@ -258,7 +259,7 @@ function resize() { document.body.classList.toggle('phone', isTouch && Math.min(
   const pr = renderer.getPixelRatio(); rt.setSize(Math.round(w * pr), Math.round(h * pr)); postMat.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr));
 }
 addEventListener('resize', resize);
-let last = performance.now(), mmT = 0, menuT = 0, menuCam = null;
+let warmT = 0, last = performance.now(), mmT = 0, menuT = 0, menuCam = null;
 function pickMenuShot() {
   const H = houses.filter(h => !h.shop && h.top - h.y0 > 4);
   let best = null, bs = -1;
@@ -322,6 +323,7 @@ function frame(now) {
   if (state === 'play') updateCompass();
   cullDyn();
   if (state === 'menu' && (frame.skip = ((frame.skip || 0) + 1) % 30)) return; // the lobby has its own picture: the 3D scene only twice a second
+  if (state === 'play' && warmT && !--warmT) warm(later.spares()); // the third frame: the boss's car and the launchers have taken their places
   renderer.setRenderTarget(rt); renderer.render(scene, camera); glow(renderer);
   renderer.setRenderTarget(null); postMat.uniforms.time.value = now / 1000; renderer.render(postScene, postCam);
 }
