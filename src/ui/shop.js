@@ -1,6 +1,7 @@
 // src/ui/shop.js — the store: what the coins earned in battle buy. Gear upgrades count in the player's own missions only (group
 // play stays even); gun colours show everywhere. Bought things live in the profile as P.up = { id: level } and P.skins / P.skin.
 import { $, later } from '../core.js';
+const FREE = true; // the opening period: everything costs nothing and no coins are taken; false brings the prices below back
 const UP = [
   { id: 'armor', ic: 'shield', n: 'درع واقٍ', c: [2000, 5000, 10000], d: ['يخفّف الإصابة 10٪', 'يخفّف الإصابة 18٪', 'يخفّف الإصابة 25٪'] },
   { id: 'load', ic: 'rifle', n: 'تلقيم سريع', c: [2500, 6000], d: ['التلقيم أسرع 15٪', 'التلقيم أسرع 30٪'] },
@@ -32,18 +33,19 @@ function gearUp(player) {
 }
 const fmt = v => v.toLocaleString('en-US');
 function pay(key, cost, give) {
+  if (FREE) { give(); save(); onChange(); return drawShop(); }
   if (P.coins < cost) return;
   if (ask !== key) { ask = key; return drawShop(); } // the second tap buys
   ask = null; P.coins -= cost; give(); save(); onChange(); drawShop();
 }
 function drawShop(fresh) {
   if (fresh) ask = null;
-  const btn = (key, cost) => P.coins < cost ? `<button class="chip" disabled>${ico('coin')}${fmt(cost)}</button>` : `<button class="chip${ask === key ? ' sure' : ' on'}" data-k="${key}">${ask === key ? 'تأكيد الشراء' : ico('coin') + fmt(cost)}</button>`;
+  const btn = (key, cost) => FREE ? `<button class="chip on" data-k="${key}">مجاني</button>` : P.coins < cost ? `<button class="chip" disabled>${ico('coin')}${fmt(cost)}</button>` : `<button class="chip${ask === key ? ' sure' : ' on'}" data-k="${key}">${ask === key ? 'تأكيد الشراء' : ico('coin') + fmt(cost)}</button>`;
   const up = UP.map(u => { const l = lvl(u.id), max = l >= u.c.length;
     return `<div class="li">${ico(u.ic)}<div><b>${u.n} <span class="pips">${u.c.map((_, i) => `<i class="${i < l ? 'f' : ''}"></i>`).join('')}</span></b><small>${max ? 'عندك: ' + u.d[l - 1] : (l ? 'عندك: ' + u.d[l - 1] + ' · التالي: ' : '') + u.d[l]}</small></div>${max ? '<button class="chip" disabled>مكتمل ✓</button>' : btn('u:' + u.id, u.c[l])}</div>`; }).join('');
   const sk = SKINS.map(s => { const own = !s.c || P.skins[s.id];
     return `<div class="li"><span class="swt" style="background:${s.bg}"></span><div><b>${s.n}</b></div>${P.skin === s.id ? '<button class="chip" disabled>مستخدم ✓</button>' : own ? `<button class="chip on" data-w="${s.id}">استخدم</button>` : btn('s:' + s.id, s.c)}</div>`; }).join('');
-  $('secShop').innerHTML = `<div class="wal">${ico('coin')}<b>${fmt(P.coins)}</b><small>نقطة · تكسبها من المعارك والمهام اليومية</small></div><h4>التجهيزات <small>تعمل في مهماتك، ولا تعمل في اللعب الجماعي</small></h4><div class="list shp">${up}</div><h4>ألوان السلاح</h4><div class="list shp">${sk}</div>`;
+  $('secShop').innerHTML = `<div class="wal">${ico('coin')}<b>${fmt(P.coins)}</b><small>${FREE ? 'نقطة · المتجر مجاني الآن: خذ ما تريد ونقاطك تبقى لك' : 'نقطة · تكسبها من المعارك والمهام اليومية'}</small></div><h4>التجهيزات <small>تعمل في مهماتك، ولا تعمل في اللعب الجماعي</small></h4><div class="list shp">${up}</div><h4>ألوان السلاح</h4><div class="list shp">${sk}</div>`;
   for (const b of $('secShop').querySelectorAll('[data-k]')) b.onclick = () => { const [k, id] = b.dataset.k.split(':');
     if (k === 'u') { const u = UP.find(x => x.id === id), l = lvl(id); if (l < u.c.length) pay(b.dataset.k, u.c[l], () => { P.up[id] = l + 1; }); }
     else { const s = SKINS[+id]; if (!P.skins[id]) pay(b.dataset.k, s.c, () => { P.skins[id] = 1; wear(s.id); }); } };
