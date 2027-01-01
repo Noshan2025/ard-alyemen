@@ -61,6 +61,7 @@ function hurtPlayer(d, from) {
   if (v && !v.wrecked && Math.random() < .5) { hurtTruck(v, d * 3, false); return; }
   if (player.downed) return; // no countdown while down: hits do not finish you
   d *= { std: .7, real: 1, hard: 1.4 }[SET.mode] || 1; // difficulty mode
+  d *= player.armorK || 1; // the vest from the store
   player.hp -= d; player.hurtT = 0; sup.v = Math.min(1, sup.v + .35);
   $('hurt').style.opacity = clamp(.35 + d / 30, 0, 1);
   if (player.hp <= 0) {
@@ -212,7 +213,7 @@ function arcPts(a, b, v) {
 function startReload() {
   const w = curW();
   if (player.reloading > 0 || w.mag >= w.def.mag || w.res <= 0) return;
-  player.reloading = w.def.reload; player.ads = false; player.rlS = reloadSnd(w.def.kind, w.def.reload); if (!player.rlS) sfx('click');
+  player.reloading = player.rlT = w.def.reload * (player.loadK || 1); player.ads = false; player.rlS = reloadSnd(w.def.kind, player.rlT); if (!player.rlS) sfx('click');
 }
 
 function heavyFire(t, byPlayer) {

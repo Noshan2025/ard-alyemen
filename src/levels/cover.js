@@ -158,7 +158,7 @@ function placeCover() {
 const FIELD_MAX = 3;
 function buildField(player) {
   if (player.vehicle || !player.alive || player.downed) return later.say('لا تستطيع البناء الآن');
-  if ((player.bags ?? FIELD_MAX) <= 0) return later.say('استهلكت المتاريس الثلاثة في هذه المهمة');
+  if ((player.bags ?? FIELD_MAX) <= 0) return later.say('استهلكت كل متاريسك في هذه المهمة');
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   const x = player.pos.x + fx * 1.9, z = player.pos.z + fz * 1.9, yaw = Math.abs(fx) > Math.abs(fz) ? PI / 2 : 0;
   const c = put('bag', x, z, yaw, .9, true);
@@ -170,7 +170,7 @@ function buildField(player) {
 }
 function resetField(player) { // a new attempt: the walls built last time are gone, three new ones in hand
   for (let i = pieces.length - 1; i >= 0; i--) if (pieces[i].field) { const k = solids.indexOf(pieces[i].solid); if (k >= 0) solids.splice(k, 1); pieces.splice(i, 1); }
-  player.bags = FIELD_MAX; writeAll();
+  player.bags = player.bagMax || FIELD_MAX; writeAll();
 }
 
 export { beach, KINDS, pieces, placeCover, buildField, resetField, FIELD_MAX };

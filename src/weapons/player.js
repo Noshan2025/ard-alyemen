@@ -276,7 +276,7 @@ function buildViewModel(kind, model) {
     if (kind === 'kon') { g.userData.legF = m.getObjectByName('kon_legs_f'); g.userData.legD = m.getObjectByName('kon_legs_d'); if (g.userData.legD) g.userData.legD.visible = false; } }
   if (kind === 'sg' && sgModel) { for (const c of [...g.children]) g.remove(c); const m = sgModel.clone(true); g.add(m); mz = -.87;
     const pump = m.getObjectByName('sg_pump'); if (pump) { g.userData.pump = pump; g.userData.pumpZ = pump.position.z; } }
-  dressGun(g);
+  dressGun(g, true);
   if (kind === 'ak') g.add(foregrip()); if (kind === 'rpg') g.add(rearHandle());
   addArms(g, kind === 'pkm' && model === 'pk' ? 'pk' : kind);
   vmMuzzle.position.set(0, kind === 'kon' && ATW.kon ? .17 : .02, mz); g.add(vmMuzzle); vmMuzzle.add(vmFlash); vmFlash.scale.setScalar(.28); vmFlash.visible = false;

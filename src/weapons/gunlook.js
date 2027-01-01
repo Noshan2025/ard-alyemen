@@ -3,7 +3,7 @@
 // view instead of ending in mid-air, and light copies of the real models for weapons lying on the ground.
 import * as THREE from 'three';
 import { NOISE as SKIN_NOISE, BUMP, handShell, refine, cutGlove, armsGeo, gloveMaterial } from './glove.js';
-import { isTouch, SET, LV } from '../core.js';
+import { isTouch, SET, LV, later } from '../core.js';
 const LITE = isTouch || SET.lite, V3 = THREE.Vector3, SOFT = LV.id === 'sanaa'; // the other regions' harder grade swallows dark steel: lift it a little there
 
 // which surface a named material is; anything carrying its own colour map is 'tex'
@@ -23,14 +23,24 @@ float gh(vec3 p){p=fract(p*.3183099+vec3(.1,.17,.13));p*=17.;return fract(p.x*p.
 float gn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
  return mix(mix(mix(gh(i),gh(i+vec3(1,0,0)),f.x),mix(gh(i+vec3(0,1,0)),gh(i+vec3(1,1,0)),f.x),f.y),mix(mix(gh(i+vec3(0,0,1)),gh(i+vec3(1,0,1)),f.x),mix(gh(i+vec3(0,1,1)),gh(i+vec3(1,1,1)),f.x),f.y),f.z);}
 `;
-function finish(m) {
+// the colour bought in the store (0: none), painted over everything but the lenses; the wear and dust stay on top of it
+const SKIN = later.skin = { value: 0 };
+const PAINT = `
+  if(uSk>.5){ float l=dot(diffuseColor.rgb,vec3(.3,.59,.11)),f=mix(.62,1.,smoothstep(0.,.05,l))*(.82+.36*gB); vec3 c;
+    if(uSk<1.5) c=mix(vec3(.17,.108,.052),vec3(.1,.06,.027),smoothstep(.5,.6,gA)*.6);
+    else if(uSk<2.5) c=vec3(.011,.012,.014);
+    else if(uSk<3.5){ float a=gn(vG*vec3(26.,26.,15.)),b=gn(vG*vec3(31.,31.,18.)+9.); c=vec3(.135,.155,.07); c=mix(c,vec3(.03,.052,.018),smoothstep(.5,.53,a)); c=mix(c,vec3(.1,.055,.025),smoothstep(.58,.61,b)); c=mix(c,vec3(.01,.012,.009),smoothstep(.7,.72,gn(vG*vec3(36.,36.,20.)+21.))); }
+    else if(uSk<4.5){ float z=fract(vG.z*3.2+.1); c=z<.333?vec3(.42,.012,.018):z<.666?vec3(.62,.6,.56):vec3(.012); }
+    else c=vec3(.5,.235,.03);
+    diffuseColor.rgb=c*f; }`;
+function finish(m, paint) {
   if (m.userData.fin) return; const k = kindOf(m); if (!k) return; m.userData.fin = k;
   if (k === 'wood') { m.color.setRGB(.2, .098, .042); m.roughness = .52; m.metalness = 0; }
   if (k === 'steel') { m.metalness = Math.max(m.metalness, .6); m.roughness = Math.max(m.roughness, .4); }
   const [w, d, s, wd] = LOOK[k];
-  m.onBeforeCompile = sh => {
+  m.onBeforeCompile = sh => { if (paint) sh.uniforms.uSk = SKIN;
     sh.vertexShader = 'attribute vec3 aG;varying vec3 vG;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=aG;');
-    sh.fragmentShader = 'varying vec3 vG;\n' + NOISE + sh.fragmentShader
+    sh.fragmentShader = 'varying vec3 vG;' + (paint ? 'uniform float uSk;' : '') + '\n' + NOISE + sh.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
   float gA=gn(vG*14.),gB=gn(vG*vec3(70.,70.,38.)),gC=${LITE ? 'gB' : 'gn(vG*vec3(260.,260.,120.))'};
   vec3 gF=normalize(cross(dFdx(vG),dFdy(vG))+1e-9);
@@ -43,20 +53,20 @@ function finish(m) {
   float gWood=${wd ? '1.' : k === 'tex' ? 'smoothstep(1.7,2.5,diffuseColor.r/max(diffuseColor.b,.004))*smoothstep(.006,.02,diffuseColor.r)' : '0.'};
   ${wd ? `float gR=gn(vec3(vG.xy*95.+gn(vG*vec3(9.,9.,5.))*3.,vG.z*5.)),gL=gn(vec3(vG.xy*420.,vG.z*16.));
   diffuseColor.rgb*=mix(.5,1.5,gR)*mix(.8,1.15,gL);` : `diffuseColor.rgb*=1.+(gA-.5)*${(s * .4).toFixed(2)}+(gC-.5)*${(s * .18).toFixed(2)};`}
-  ${k === 'tex' ? 'diffuseColor.rgb*=mix(vec3(1.),vec3(.92,1.16,.8),gWood);' : ''}
+  ${k === 'tex' ? 'diffuseColor.rgb*=mix(vec3(1.),vec3(.92,1.16,.8),gWood);' : ''}${paint ? PAINT : ''}
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${k === 'wood' ? '.3,.19,.1' : '.34,.33,.31'}),gW);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.33,.27,.19),gD*.3);${SOFT ? '' : '\n  diffuseColor.rgb=diffuseColor.rgb*1.3+.014;'}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   roughnessFactor=mix(roughnessFactor,max(roughnessFactor,.5),gWood);
-  roughnessFactor=clamp(roughnessFactor+(gB-.5)*${(s * .34).toFixed(2)}+(gC-.5)*${(s * .16).toFixed(2)}+gD*.25-gW*.18,.16,1.);`)
+  roughnessFactor=clamp(roughnessFactor+(gB-.5)*${(s * .34).toFixed(2)}+(gC-.5)*${(s * .16).toFixed(2)}+gD*.25-gW*.18,.16,1.);${paint ? '\n  if(uSk>4.5) roughnessFactor=.3+gD*.25; else if(uSk>.5) roughnessFactor=max(roughnessFactor,.5);' : ''}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-  metalnessFactor=mix(metalnessFactor*(1.-gWood),${k === 'wood' ? '0.' : '.85'},gW)*(1.-gD*.5);`);
+  metalnessFactor=mix(metalnessFactor*(1.-gWood),${k === 'wood' ? '0.' : '.85'},gW)*(1.-gD*.5);${paint ? '\n  if(uSk>4.5) metalnessFactor=.7; else if(uSk>.5) metalnessFactor=mix(.1,.85,gW);' : ''}`);
   };
-  m.customProgramCacheKey = () => 'gun-' + k + LITE; m.needsUpdate = true;
+  m.customProgramCacheKey = () => 'gun-' + k + LITE + !!paint; m.needsUpdate = true;
 }
 // give every part of the finished weapon its surface; positions in the weapon's own space keep the wear fixed to the metal
 const _m = new THREE.Matrix4(), _p = new V3();
-function dressGun(g) {
+function dressGun(g, paint) {
   g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert();
   g.traverse(o => { if (!o.isMesh || o.isSkinnedMesh) return; o.receiveShadow = true; // a weapon held in a house's shade darkens with it
     const geo = o.geometry;
@@ -64,7 +74,7 @@ function dressGun(g) {
       for (let i = 0; i < pa.count; i++) _p.fromBufferAttribute(pa, i).applyMatrix4(_m).toArray(a, i * 3);
       geo.setAttribute('aG', new THREE.BufferAttribute(a, 3)); }
     if (!geo.attributes.normal) geo.computeVertexNormals();
-    for (const m of [].concat(o.material)) finish(m); });
+    for (const m of [].concat(o.material)) finish(m, paint); });
 }
 
 // ---- the fighter's arms: the model is cut at the shoulder, inside the view; draw the upper sleeve out until it leaves the frame ----

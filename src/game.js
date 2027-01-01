@@ -1,5 +1,6 @@
 // src/game.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
+import { initPerf, updatePerf, restPerf, PF } from './perf.js';
 import { initLobby, renderAll, recordBattle, kitToPlayer } from './ui/lobby.js';
 import { startMissions, updateMissions, missionDone } from './levels/missions.js';
 import { placeCover, resetField } from './levels/cover.js';
@@ -37,7 +38,7 @@ import { aircraft, callAir, makeHeli, makeJet, updateAir } from './weapons/air.j
 import { updateNpc, pickMedics } from './ai.js';
 import { enterVehicle, nearestTruck, updateTruck } from './vehicles/control.js';
 import { input, lookSens, showStance, touches } from './ui/input.js';
-import { buildMinimap, drawMinimap, say, updateHud } from './ui/hud.js';
+import { buildMinimap, drawMinimap, feed, say, updateHud } from './ui/hud.js';
 import { loadGeo, setTerrainData, buildGeo, updateGeo } from './geo/geo.js';
 // ================= PLAYER UPDATE =================
 let medT = 0;
@@ -157,7 +158,7 @@ function updatePlayer(dt) {
   __set_shake(Math.max(0, shake - dt * 1.6));
   __set_recoil(Math.max(0, recoil - dt * (recoil * 12 + .05)));
   // view model pose
-  const rl = player.reloading > 0 ? Math.sin(clamp(1 - player.reloading / def.reload, 0, 1) * PI) : 0;
+  const rl = player.reloading > 0 ? Math.sin(clamp(1 - player.reloading / (player.rlT || def.reload), 0, 1) * PI) : 0;
   armsReload(rl);
   const sway = Math.sin(performance.now() / 160) * Math.hypot(player.vel.x, player.vel.z) * .0025;
   const pst = def.kind === 'pst'; // pistol: held out on straight arms, front post lined up in the rear notch
@@ -213,7 +214,7 @@ function startGame() {
   scene.fog.near = 30; scene.fog.far = LV.fogFar || 620;
   spawnLevel(); kitToPlayer(player); resetField(player); $('bBn').textContent = player.bags;
   if (later.net.on) { resetNavy(); later.net.begin(); } else { resetSam(); startMissions(); } resetTanks(); resetPara(); resetMines(); resetWeather();
-  state = 'play';
+  state = 'play'; restPerf();
   say(isTouch ? LV.go : 'انقر للتحكم بالفأرة · WASD للحركة');
 }
 function pauseGame() {
@@ -229,20 +230,13 @@ function toMenu() {
 $('go').onclick = startGame;
 $('er').onclick = startGame;
 $('em').onclick = toMenu; $('pm').onclick = toMenu;
-$('pc').onclick = () => { $('pause').classList.add('hide'); state = 'play'; };
+$('pc').onclick = () => { $('pause').classList.add('hide'); state = 'play'; restPerf(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 
-// graphics level: 'lite' renders at 1x pixels without sun shadows (three recompiles the shaders by itself)
-function applyGfx() {
-  renderer.setPixelRatio(SET.lite ? 1 : Math.min(devicePixelRatio, isTouch ? 1.5 : 2)); sun.castShadow = !SET.lite; resize();
-  $('gfx0').classList.toggle('on', !SET.lite); $('gfx1').classList.toggle('on', SET.lite);
-}
 function buildSettings() {
   const r = $('sens'); r.value = SET.sens; $('sensV').textContent = SET.sens.toFixed(1);
   r.oninput = () => { SET.sens = +r.value; $('sensV').textContent = SET.sens.toFixed(1); saveSet(); };
-  $('gfx0').onclick = () => { SET.lite = false; saveSet(); applyGfx(); };
-  $('gfx1').onclick = () => { SET.lite = true; saveSet(); applyGfx(); };
-  applyGfx();
+  initPerf(resize);
 }
 function buildMenu() {
   if (!buildMenu.done) { buildMenu.done = true; initLobby({}); buildSettings(); initNet(); }
@@ -277,7 +271,7 @@ function pickMenuShot() {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const raw = now - last, dt = Math.min(.05, raw / 1000); last = now;
   if (state === 'load') return;
   if (state === 'menu') {
     // menu backdrop: a close, clear shot of the densest cluster of old houses, framed into the upper-left of the screen
@@ -292,6 +286,7 @@ function frame(now) {
   }
   updateTrees(dt);
   if (state === 'play') {
+    updatePerf(raw, feed);
     if (!touches.has('joy')) { const k = input.keys; input.mx = (k.KeyA || k.ArrowLeft ? -1 : 0) + (k.KeyD || k.ArrowRight ? 1 : 0); input.my = (k.KeyW || k.ArrowUp ? -1 : 0) + (k.KeyS || k.ArrowDown ? 1 : 0); }
     for (const t of trucks) updateTruck(t, dt);
     updateWavers(performance.now() / 1000);
@@ -361,7 +356,7 @@ async function boot() {
   $('menu').classList.remove('hide');
   state = 'menu';
   window.__bootReady?.();
-  window.__game = { scene, renderer, sup, posts, input, WEAPONS, boss: () => boss, drones, spawnDrone, callDrone, blowDrone, aircraft, makeJet, makeHeli, launchers, missiles, launchMissile, callMissile, street, LV, village, roadA, roadB, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, endGame, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera, throwGrenade, useMed, collapseHouse, projectiles, pickups, speak, sites, seaY: () => seaY, explode, startFlee, hurtPlayer };
+  window.__game = { scene, renderer, sup, posts, input, WEAPONS, boss: () => boss, drones, spawnDrone, callDrone, blowDrone, aircraft, makeJet, makeHeli, launchers, missiles, launchMissile, callMissile, street, LV, village, roadA, roadB, castle, player, npcs, trucks, trees, houses, hAt, fire: () => { player.fireCd = 0; playerFire(); }, endGame, state: () => state, start: startGame, callAir, enterVehicle, nearestTruck, setWeapon, cam: camera, throwGrenade, useMed, collapseHouse, projectiles, pickups, speak, sites, seaY: () => seaY, explode, startFlee, hurtPlayer, PF, SET };
 }
 // keep the chosen loadout across page updates
 window.claude?.hot?.snapshot?.(() => ({ loadout }));
@@ -378,7 +373,7 @@ $('sideBtn').addEventListener('touchend', e => { e.preventDefault(); __set_SIDE(
 const _ce = new THREE.Vector3(), _cq = new THREE.Quaternion(), _cq2 = new THREE.Quaternion(), _ceu = new THREE.Euler();
 function cullDyn() {
   // phones (and the lite setting) switch to the simple vehicles, drop wheels and guns, and stop drawing distant people sooner
-  const mob = isTouch || SET.lite, cp = camera.position, z = 70 / camera.fov * (SET.lite ? .72 : 1), sh = isTouch ? 35 : 55;
+  const lite = SET.lite || (SET.gfx === 'auto' && SET.aq > 1), mob = isTouch || lite, cp = camera.position, z = 70 / camera.fov * (lite ? .72 : 1), sh = isTouch ? 35 : 55;
   updateContact(trucks, cp); updateFeet(npcs, cp);
   const set = (o, root, far, shR) => {
     if (!o._cm) { o._cm = []; root.traverse(m => { if (m.isMesh || m.isSprite) o._cm.push(m); }); o._cs = o._cm.map(m => m.castShadow); }

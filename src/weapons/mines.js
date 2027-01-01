@@ -10,18 +10,18 @@ import { explode, puff } from '../fx.js';
 import { sfx } from '../audio.js';
 import { feed, say } from '../ui/hud.js';
 import { player } from './player.js';
-const MAX = 5, mines = []; let left = MAX, GEO = null, MATL = null;
+const mines = []; let left = 5, GEO = null, MATL = null;
 function model() {
   if (!GEO) { const L = [], c = new THREE.Color(), cyl = (r0, r1, h, y, hex, n = 28) => { const g = new THREE.CylinderGeometry(r0, r1, h, n).toNonIndexed(), k = g.attributes.position.count, a = new Float32Array(k * 3); g.deleteAttribute('uv'); g.translate(0, y, 0); c.set(hex); for (let i = 0; i < k; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); L.push(g); };
     cyl(.17, .18, .07, .035, 0x5d6040); cyl(.175, .175, .012, .045, 0x3c3e2a); cyl(.11, .125, .03, .083, 0x6b6e4a); cyl(.04, .045, .022, .108, 0x2c2d22, 14); GEO = mergeGeometries(L); MATL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 }); }
   const m = new THREE.Mesh(GEO, MATL); m.castShadow = m.receiveShadow = true; return m;
 }
 const show = () => { $('bKn').textContent = left; };
-function resetMines() { for (const m of mines) scene.remove(m.m); mines.length = 0; left = MAX; show(); $('bK').classList.toggle('hide', later.net.on); }
+function resetMines() { for (const m of mines) scene.remove(m.m); mines.length = 0; left = player.mineMax || 5; show(); $('bK').classList.toggle('hide', later.net.on); }
 function layMine() {
   if (later.net.on) return say('الألغام غير متاحة في اللعب الجماعي');
   if (player.vehicle || !player.alive || player.downed || player.drone) return say('لا تستطيع زرع لغم الآن');
-  if (left <= 0) return say('استهلكت الألغام الخمسة في هذه المهمة');
+  if (left <= 0) return say('استهلكت كل ألغامك في هذه المهمة');
   const x = player.pos.x - Math.sin(player.yaw) * 1.3, z = player.pos.z - Math.cos(player.yaw) * 1.3, y = hAt(x, z);
   if (!player.onGround || player.pos.y > y + 1 || y < seaY + .05 || solids.some(s => x > s.x0 - .2 && x < s.x1 + .2 && z > s.z0 - .2 && z < s.z1 + .2)) return say('المكان لا يصلح للغم، ازرعه على أرض مكشوفة');
   if (mines.some(m => Math.hypot(m.x - x, m.z - z) < 1.2)) return say('يوجد لغم هنا، ابتعد خطوة');

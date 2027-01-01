@@ -2,6 +2,7 @@
 // Everything the player earns is kept in localStorage (yemen_profile, yemen_kit, yemen_set).
 import { $, LEVELS, LV, WEAPONS, SET, saveSet, isTouch, __set_loadout, FOES, SQUAD } from '../core.js';
 import { setVolume } from '../audio.js';
+import { initShop, drawShop, gearUp } from './shop.js';
 import { mountYMap } from '../geo/ymap.js';
 
 // ---------- icons: thin gold line art, one family ----------
@@ -26,6 +27,7 @@ const I = {
   pistol: '<svg viewBox="0 0 24 24"><path d="M3 7h16v4h-7l-1 2H9l-1 5H4l1.5-7H3z"/></svg>',
   nade: '<svg viewBox="0 0 24 24"><circle cx="11" cy="14" r="6"/><path d="M9 8V6h4v2M13 6l4-2 2 2"/></svg>',
   med: '<svg viewBox="0 0 24 24"><path d="M4 8h16v12H4z"/><path d="M9 8V5h6v3M12 11v6M9 14h6"/></svg>',
+  cart: '<svg viewBox="0 0 24 24"><path d="M2.5 4h3l2.2 11h10.6l2.2-8H6.3"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   wings: '<svg viewBox="0 0 64 40" class="fill"><path d="M32 38L18 20h8l6 8 6-8h8z"/><path d="M30 18L2 6l6 10 22 6zM34 18l28-12-6 10-22 6z" opacity=".85"/><path d="M32 4l3 6h-6z"/></svg>',
 };
@@ -33,7 +35,7 @@ const ico = k => `<i class="ic">${I[k]}</i>`;
 
 // ---------- persistent profile ----------
 const load = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.getItem(k) || 'null') || {}); } catch (e) { return d; } };
-const P = load('yemen_profile', { name: 'صايل', xp: 0, coins: 0, kills: 0, deaths: 0, shots: 0, hits: 0, missions: 0, done: {}, seen: 0, daily: {}, claimed: {} });
+const P = load('yemen_profile', { name: 'صايل', xp: 0, coins: 0, kills: 0, deaths: 0, shots: 0, hits: 0, missions: 0, done: {}, seen: 0, daily: {}, claimed: {}, up: {}, skins: {}, skin: 0 });
 if (P.name === 'أبو سيف' || P.name === 'أبو صايل') P.name = 'صايل'; // the old default names only; a name the player typed stays
 const saveP = () => { try { localStorage.setItem('yemen_profile', JSON.stringify(P)); } catch (e) {} };
 const RANKS = [[1, 'جندي'], [3, 'عريف'], [6, 'رقيب'], [10, 'ملازم'], [15, 'نقيب'], [21, 'رائد'], [28, 'مقدم'], [36, 'عقيد'], [45, 'عميد']];
@@ -58,7 +60,7 @@ function applyKit() {
   try { localStorage.setItem('yemen_loadout', JSON.stringify(lo)); localStorage.setItem('yemen_kit', JSON.stringify(KIT)); } catch (e) {}
 }
 // called right after a level spawns: the attacker / equipment slots change what you carry
-function kitToPlayer(player) { player.gren = KIT.a === 'gren' ? 8 : 4; player.med = KIT.e === 'med' ? 4 : 2; player.bino = KIT.e === 'bino'; }
+function kitToPlayer(player) { player.gren = KIT.a === 'gren' ? 8 : 4; player.med = KIT.e === 'med' ? 4 : 2; player.bino = KIT.e === 'bino'; gearUp(player); }
 
 // ---------- after every battle ----------
 function recordBattle(player, win) {
@@ -142,8 +144,10 @@ function renderKit() {
 function renderAll() { renderTop(); renderProfile(); renderCards(); renderKit(); }
 
 // ---------- windows ----------
-const NEWS_VER = 12;
+const NEWS_VER = 13;
 const NEWS = [
+  'متجر النقاط: اصرف نقاطك على درع وتلقيم أسرع وإسعافات وقنابل وألغام ومتاريس إضافية، وألوان جديدة للسلاح',
+  'تخفيف تلقائي: إذا بطؤت اللعبة على جهازك تخفّف الرسوم وحدها لتصير أسرع، ويمكنك تغيير ذلك من الإعدادات',
   'عواصف رملية وأمطار أثناء المعركة تضعف الرؤية عليك وعلى العدو، واختر الجو الذي تريده من أسفل الشاشة الرئيسية',
   'مظليون للعدو يقفزون من طائرة إنزال: اضربهم في الجو أو أسقط الطائرة بالصاروخ الحراري قبل أن يقفزوا',
   'زوارق سريعة تهاجم من البحر في عدن والحديدة، وألغام مضادة للدروع تزرعها في الطريق بزر K أو زر «لغم» في الجوال',
@@ -162,7 +166,7 @@ function modal(id, title) {
   for (const s of document.querySelectorAll('.lb-sec')) s.classList.toggle('hide', s.dataset.s !== id);
   for (const b of document.querySelectorAll('.lb-nav button')) b.classList.toggle('on', b.dataset.m === id);
   $('lbMT').textContent = title; $('lbModal').classList.remove('hide');
-  if (id === 'tasks') drawTasks(); if (id === 'map') drawMap(); if (id === 'logi') drawLogi('w'); if (id === 'news') { P.seen = NEWS_VER; saveP(); renderTop(); }
+  if (id === 'tasks') drawTasks(); if (id === 'shop') drawShop(true); if (id === 'map') drawMap(); if (id === 'logi') drawLogi('w'); if (id === 'news') { P.seen = NEWS_VER; saveP(); renderTop(); }
 }
 function closeModal() { $('lbModal').classList.add('hide'); for (const b of document.querySelectorAll('.lb-nav button')) b.classList.remove('on'); }
 function drawTasks() {
@@ -213,10 +217,11 @@ function drawLogi(tab) {
 // ---------- wiring (once) ----------
 function initLobby(d) {
   window.__lobbyOk = true; window.__bootReady?.(); // the lobby is up: the 25 s boot watchdog is no longer needed
-  deps = d; applyKit();
+  deps = d; applyKit(); initShop({ P, save: saveP, ico, onChange: renderTop });
   for (const [id, k] of [['qSet', 'gear'], ['qNews', 'mail']]) $(id).innerHTML = I[k] + (id === 'qNews' ? '<i class="dot"></i>' : '');
   $('lbLogo').innerHTML = I.wings;
   for (const el of document.querySelectorAll('[data-ic]')) el.insertAdjacentHTML('afterbegin', ico(el.dataset.ic));
+  $('coinB').onclick = () => modal('shop', 'المتجر');
   $('qSet').onclick = () => modal('set', 'الإعدادات');
   $('qNews').onclick = () => { $('secNews').innerHTML = '<ul>' + NEWS.map(n => `<li>${n}</li>`).join('') + '</ul>'; modal('news', 'آخر التحديثات'); };
   $('qMute').onclick = () => { SET.mute = !SET.mute; saveSet(); setVolume(); renderTop(); };

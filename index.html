@@ -248,7 +248,7 @@ html.side body{position:fixed;top:0;left:0;width:100vh;height:100vw;transform-or
 .pf-stats>div:first-child{border:0}.pf-stats .ic{width:28px;height:28px}
 .pf-stats small{font-size:11px;opacity:.75}.pf-stats b{font-size:19px;font-weight:900}
 .lb-prof .hint{font-size:11.5px;opacity:.6;margin-top:10px;line-height:1.6}
-.lb-nav{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;max-width:1100px;width:100%;justify-self:center}
+.lb-nav{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;max-width:1240px;width:100%;justify-self:center}
 .lb-nav button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:50px;font-size:18px;font-weight:800;border-radius:10px;background:var(--pn);border:1px solid var(--ln)}
 .lb-nav button .ic{width:28px;height:28px}
 .lb-nav button:hover,.lb-nav button.on{background:linear-gradient(180deg,rgba(93,107,53,.6),rgba(59,68,36,.7));border-color:var(--g2)}
@@ -291,6 +291,7 @@ html.side body{position:fixed;top:0;left:0;width:100vh;height:100vw;transform-or
 .tabs{display:flex;gap:6px;margin-bottom:8px}.tabs .chip{flex-direction:row}
 .list .li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.07)}
 .list .li img{width:96px;height:40px;object-fit:contain;flex:none}.list .li>.ic{width:96px;height:30px}
+.shp .li>div{flex:1}.shp .li>.ic{width:44px}.shp .chip{flex-direction:row;min-width:112px;min-height:40px;justify-content:center}.shp .chip .ic{width:18px;height:18px}.shp .chip.sure{background:linear-gradient(180deg,#d9ae52,#9a7425);color:#14110a;border-color:#f0cd6a}.swt{width:64px;height:36px;border-radius:6px;border:1px solid rgba(255,255,255,.25);flex:none}.pips i{display:inline-block;width:9px;height:9px;border-radius:50%;border:1px solid var(--g2);margin-inline-start:4px}.pips i.f{background:var(--g2)}.wal{display:flex;align-items:center;gap:8px;padding:4px 0 8px}.wal .ic{width:26px;height:26px;color:var(--g1)}.wal b{font-size:22px;color:var(--g1)}.wal small{opacity:.7}.gfxn{display:block;opacity:.7;font-size:12px;padding:4px 0}.gfxn:empty{display:none}
 .list .li b{display:block}.list .li small{font-size:11.5px;opacity:.7}
 #secNews ul{margin:0;padding-inline-start:18px;line-height:1.9}
 /* tablets / phones */
@@ -304,7 +305,7 @@ html.side body{position:fixed;top:0;left:0;width:100vh;height:100vw;transform-or
  .lb-nav button{font-size:15px;min-height:44px;gap:6px}.lb-nav button .ic{width:22px;height:22px}
  .cards{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));max-height:none}
 }
-@media (max-width:560px){.lb-grid{grid-template-columns:1fr}.lb-nav{grid-template-columns:repeat(2,1fr)}.lb-nav .mp-nav{grid-column:1/-1}.lb-rank span{display:none}}
+@media (max-width:560px){.lb-grid{grid-template-columns:1fr}.lb-nav{grid-template-columns:repeat(2,1fr)}.lb-rank span{display:none}}
 /* phone in landscape: missions and kit side by side, the title shrinks */
 @media (max-height:520px) and (min-width:600px){
  .lb-hero{display:flex;align-items:center;gap:12px;justify-self:center}.lb-hero h1{font-size:34px}.lb-tag{display:none}
@@ -344,7 +345,7 @@ window.__bootT=setTimeout(function(){if(!window.__game&&!window.__lobbyOk)window
  <header class="lb-top">
   <div class="lb-unit"><span id="lbLogo" class="lb-logo"></span><div><b>القوات الخاصة</b><small>وحدة المهام السريعة</small></div></div>
   <div class="lb-stat lb-rank" title="الرتبة"><i class="ic" data-ic="shield"></i><span><small>الرتبة</small><b id="rkName"></b></span><div class="lb-prog"><div class="bar"><i id="rkBar"></i></div><small>التقدم <b id="rkPct"></b></small></div></div>
-  <div class="lb-stat" title="النقاط"><span class="coin" data-ic="coin"></span><b id="coins">0</b></div>
+  <button class="lb-stat" id="coinB" title="النقاط · افتح المتجر"><span class="coin" data-ic="coin"></span><b id="coins">0</b></button>
   <div class="lb-stat" title="مجموع القتلى"><span data-ic="user"></span><b id="kTot">0</b></div>
   <div class="lb-q"><button id="qSet" title="الإعدادات" aria-label="الإعدادات"></button><button id="qNews" title="التحديثات" aria-label="التحديثات"></button><button id="qMute" title="كتم الصوت" aria-label="كتم الصوت"></button></div>
  </header>
@@ -364,7 +365,7 @@ window.__bootT=setTimeout(function(){if(!window.__game&&!window.__lobbyOk)window
    <div class="sqd"><h4>الفرقة</h4><div class="sqd-row" id="sqdRow"></div><div class="sqd-d hide" id="sqdInfo"></div></div>
   </section>
  </main>
- <nav class="lb-nav"><button data-m="set" data-ic="gear">الإعدادات</button><button data-m="logi" data-ic="box">اللوجستيات</button><button data-m="tasks" data-ic="target">المهام</button><button data-m="map" data-ic="map">خريطة اليمن</button><button data-m="online" data-ic="net" id="lbOnline" class="mp-nav">لعب جماعي أونلاين</button></nav>
+ <nav class="lb-nav"><button data-m="set" data-ic="gear">الإعدادات</button><button data-m="logi" data-ic="box">اللوجستيات</button><button data-m="tasks" data-ic="target">المهام</button><button data-m="shop" data-ic="cart">المتجر</button><button data-m="map" data-ic="map">خريطة اليمن</button><button data-m="online" data-ic="net" id="lbOnline" class="mp-nav">لعب جماعي أونلاين</button></nav>
  <footer class="lb-foot"><label class="lb-mode">الوضع: <select id="mode"><option value="real">واقعي</option><option value="std">قياسي</option><option value="hard">صعب</option></select></label><label class="lb-mode">الوقت: <select id="tod"><option value="d">نهار</option><option value="n">ليل</option></select></label><label class="lb-mode">الجو: <select id="wx"><option value="auto">متغيّر</option><option value="clear">صافٍ</option><option value="dust">عاصفة رملية</option><option value="rain">مطر</option></select></label><small>مقبرة الغزاة · لعبة مجانية غير تجارية</small></footer>
  <div id="lbModal" class="lb-modal hide"><div class="pnl lb-win"><div class="lb-wh"><h3 id="lbMT"></h3><button id="lbMX" aria-label="إغلاق">✕</button></div><div class="lb-wb">
   <div class="lb-sec" data-s="online">
@@ -383,7 +384,8 @@ window.__bootT=setTimeout(function(){if(!window.__game&&!window.__lobbyOk)window
    <p id="mpStat" class="mhint"></p>
   </div>
   <div class="lb-sec" data-s="set">
-   <div class="srow"><span>جودة الجرافيكس</span><span class="seg"><button class="chip" id="gfx0">عادي</button><button class="chip" id="gfx1">خفيف للجوال</button></span></div>
+   <div class="srow"><span>جودة الجرافيكس</span><span class="seg"><button class="chip" id="gfxA">تلقائي</button><button class="chip" id="gfx0">كامل</button><button class="chip" id="gfx1">خفيف</button></span></div>
+   <small id="gfxN" class="gfxn"></small>
    <label class="srow">حساسية اللمس <input type="range" id="sens" min="0.4" max="2.2" step="0.1" value="1"><b id="sensV">1.0</b></label>
    <label class="srow" id="mouseRow">حساسية الماوس <input type="range" id="msens" min="0.4" max="2.2" step="0.1"><b id="msensV"></b></label>
    <label class="srow">مستوى الصوت <input type="range" id="vol" min="0" max="1" step="0.05"><b id="volV"></b></label>
@@ -393,6 +395,7 @@ window.__bootT=setTimeout(function(){if(!window.__game&&!window.__lobbyOk)window
   </div>
   <div class="lb-sec" data-s="logi" id="secLogi"></div>
   <div class="lb-sec" data-s="tasks" id="secTasks"></div>
+  <div class="lb-sec" data-s="shop" id="secShop"></div>
   <div class="lb-sec" data-s="map" id="secMap"></div>
   <div class="lb-sec" data-s="news" id="secNews"></div>
  </div></div></div>
