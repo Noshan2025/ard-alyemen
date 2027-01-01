@@ -2,6 +2,7 @@
 // worked out in the shader from the shape itself (so models without textures get them too), a full-length sleeve that leaves the
 // view instead of ending in mid-air, and light copies of the real models for weapons lying on the ground.
 import * as THREE from 'three';
+import { camoMap } from '../squadgear.js';
 import { NOISE as SKIN_NOISE, BUMP, handShell, refine, cutGlove, armsGeo, gloveMaterial } from './glove.js';
 import { isTouch, SET, LV, later } from '../core.js';
 const LITE = isTouch || SET.lite, V3 = THREE.Vector3, SOFT = true; // the other regions' harder grade swallows dark steel: lift it a little there
@@ -134,21 +135,21 @@ function longSleeves(root) {
     ng.userData.left = Uint8Array.from(D.C, v => v.L && !v.S ? 1 : 0); // the watch is fitted to the left forearm's corners
     const gm = new THREE.SkinnedMesh(glove, gloveMaterial(LITE)); gm.name = 'glove'; gm.position.copy(o.position); gm.quaternion.copy(o.quaternion); gm.scale.copy(o.scale); gm.bind(o.skeleton, o.bindMatrix); gm.receiveShadow = true; gm.frustumCulled = false; gloves.push([o.parent, gm]);
     const m = o.material = o.material.clone();
-    m.onBeforeCompile = sh => {
+    m.onBeforeCompile = sh => { sh.uniforms.cmT = { value: camoMap };
       sh.vertexShader = 'attribute float aHand;attribute vec3 aArm;varying float vHd;varying vec3 vArm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHd=aHand;vArm=aArm;');
       // the sleeve is one cloth from the shoulder to a buttoned cuff above the wrist, laid along the arm from the camouflage of the
       // jacket; the hand keeps its own skin, its orange taken down and the creases and knuckles brought out
-      sh.fragmentShader = (LITE ? '' : '#define ARM_HAIR\n') + 'varying float vHd;varying vec3 vArm;float slv,rlf=0.;\n' + sh.fragmentShader.replace('void main() {', ARM_SKIN + 'void main() {').replace('#include <map_fragment>', `#include <map_fragment>
+      sh.fragmentShader = (LITE ? '' : '#define ARM_HAIR\n') + 'varying float vHd;varying vec3 vArm;uniform sampler2D cmT;float slv,rlf=0.;\n' + sh.fragmentShader.replace('void main() {', ARM_SKIN + 'void main() {').replace('#include <map_fragment>', `#include <map_fragment>
   { slv=1.-smoothstep(.182,.1845,vArm.x); vec3 w=abs(normalize(vec3(0.,vArm.yz)+1e-5)); w=w*w*w; vec2 a=vec2(vArm.x,vArm.y)*.55,b=vec2(vArm.x,vArm.z)*.55+.031;
     #define CAMO(q) texture2D(map,vec2(.41,.51)+.13*vec2(.45,1.)*(abs(fract((q).yx/vec2(.234,.52))*2.-1.)*2.-1.)).rgb
-    vec3 cm=(CAMO(a)*w.z+CAMO(b)*w.y)/(w.y+w.z);
+    vec3 cm=(texture2D(cmT,a*3.4).rgb*w.z+texture2D(cmT,b*3.4+.37).rgb*w.y)/(w.y+w.z); // the squad's white and grey cloth
     float fold=sin(vArm.x*95.+sin(vArm.y*60.)*1.6+sin(vArm.z*47.)*1.9)*sin(vArm.x*37.+vArm.y*30.),cuff=smoothstep(.15,.153,vArm.x),st=smoothstep(.0016,.0006,min(abs(vArm.x-.1515),abs(vArm.x-.183)));
     cm*=(1.+fold*.16*(1.-cuff))*mix(1.,.86,cuff)*(1.-st*.45);
     vec3 sk=mix(diffuseColor.rgb,diffuse*texture2D(map,vec2(.376,.163),5.).rgb*vec3(.8,.74,.7),max(1.-smoothstep(.72,.98,vHd),1.-smoothstep(1.3,1.6,diffuseColor.r/max(diffuseColor.g,.01)))); float l=dot(sk,vec3(.3,.59,.11)); sk=mix(vec3(l),sk,.72)*vec3(1.34,1.35,1.38); sk*=mix(.72,1.12,smoothstep(.1,.34,l)); forearm(sk); sk*=mix(.45,1.,smoothstep(.184,.204,vArm.x));
     diffuseColor.rgb=mix(sk,diffuse*cm*1.08,slv); }`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(.62,.95,slv);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(mix(normal,nonPerturbedNormal,max(slv,1.-smoothstep(.6,.95,vHd)))); if(slv<.5) normal=armBump(normal);'); // the forearm's own relief is stretched into stripes
     };
-    m.customProgramCacheKey = () => 'arms-long3';
+    m.customProgramCacheKey = () => 'arms-long4';
   });
   for (const [p, g] of gloves) p.add(g);
 }

@@ -44,7 +44,8 @@ function satMaterial(m) {
     sh.vertexShader = sh.vertexShader.replace('#include <uv_pars_vertex>', '#include <uv_pars_vertex>\nvarying vec2 vSat;\nvarying vec3 vWP, vWN;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvSat = uv;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <uv_pars_fragment>', '#include <uv_pars_fragment>\nvarying vec2 vSat;\nvarying vec3 vWP, vWN;\nuniform sampler2D satMap, rockMap, rockNor;\nuniform float satGL;' + ground.head)
-      .replace('#include <color_fragment>', ground.color).replace('#include <normal_fragment_maps>', ground.normal);
+      .replace('#include <color_fragment>', ground.color).replace('#include <normal_fragment_maps>', ground.normal)
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90 = .06; material.specularColor *= .5;'); // dry rock and soil are matt: a low sun made every bump that faced it flash orange
   };
   m.customProgramCacheKey = () => ground.key;
   m.needsUpdate = true;

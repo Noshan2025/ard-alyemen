@@ -1,4 +1,5 @@
 // src/game.js — part of game.js, split into modules (same order, same behaviour)
+import { glow } from './glow.js';
 import * as THREE from 'three';
 import { initPerf, updatePerf, restPerf, PF } from './perf.js';
 import { initLobby, renderAll, recordBattle, kitToPlayer } from './ui/lobby.js';
@@ -321,7 +322,7 @@ function frame(now) {
   if (state === 'play') updateCompass();
   cullDyn();
   if (state === 'menu' && (frame.skip = ((frame.skip || 0) + 1) % 30)) return; // the lobby has its own picture: the 3D scene only twice a second
-  renderer.setRenderTarget(rt); renderer.render(scene, camera);
+  renderer.setRenderTarget(rt); renderer.render(scene, camera); glow(renderer);
   renderer.setRenderTarget(null); postMat.uniforms.time.value = now / 1000; renderer.render(postScene, postCam);
 }
 
