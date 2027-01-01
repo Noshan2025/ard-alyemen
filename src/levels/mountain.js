@@ -82,10 +82,10 @@ function pieces(geo, N, mat, scene) {
 
 // ---------- the surface: soil from the satellite photo, layered rock in the region's own colour on the slopes ----------
 const LITE = isTouch || SET.lite;
-// close-up ground (trial: Haraz only): stony scree where the ground tilts, dry cracked soil where it is level.
+// close-up ground (the mountain regions): stony scree where the ground tilts, dry cracked soil where it is level.
 // _d = photo, _nh = surface slope in red/green and height in blue (Poly Haven rocks_ground_05 and dry_ground_rocks, CC0)
 // crag and the phone pictures _m hold slope in red/green and brightness in blue: one look-up gives both (crag = marble_cliff_02)
-const NEWROCK = LV.id === 'haraz', FINE = NEWROCK && !LITE, FINE_M = NEWROCK && LITE;
+const NEWROCK = !!LOOK[LV.id], FINE = NEWROCK && !LITE, FINE_M = NEWROCK && LITE;
 const lin = h => new THREE.Color(h);
 const uniforms = { rkCol: { value: lin(look.rock) }, rkDust: { value: lin(look.dust) }, rkGreen: { value: look.green }, shoreY: { value: -1e9 } };
 if (NEWROCK) { const L = new THREE.TextureLoader(), T = (f, c) => { const t = L.load('models/env/ph/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = LITE ? 4 : 8; if (c) t.colorSpace = THREE.SRGBColorSpace; return { value: t }; };
@@ -133,7 +133,7 @@ const COLOR = `#include <color_fragment>
       float sw = smoothstep(.008, .07, fs + (gn - .09) * .5); sw = smoothstep(.3, .7, sw + (q1.z - .5) * 2.4 * sw * (1. - sw)); // stones stand out of the soil first
       vec3 c = mix(c2 / SOIL_L, c1 / SCREE_L, sw); float l = clamp(dot(c, LUM), .25, 2.2);
       vec3 base = mix(sat, mix(rkCol, rkDust, .45) * (.75 + sl * .5), sw * smoothstep(.4, .75, q1.z) * .7 * (1. - ga * .75)); // bare stones take the rock's colour, the soil between them keeps its own, grass included
-      c = base * mix(vec3(l), c, .3); fnH = mix(q2.z, q1.z, sw); c *= mix(.72, 1.12, smoothstep(.15, .7, fnH)); // hollows hold shade
+      c = base * mix(vec3(l), c, FINE_TINT); fnH = mix(q2.z, q1.z, sw); c *= mix(.72, 1.12, smoothstep(.15, .7, fnH)); // hollows hold shade
       float w = fd * (1. - road * .75);
       diffuseColor.rgb = mix(diffuseColor.rgb, c * vColor.rgb, w * .92);
       fnN = vec3(mix(q2.xy * .9, q1.xy * 1.5, sw), 0.).xzy * w * (1. - rk);
@@ -177,6 +177,9 @@ const COLOR = `#include <color_fragment>
       float hb = vWP.y - shoreY, b = smoothstep(2.9, 1.3, hb + (gn - .09) * 9.);
       vec3 sand = vec3(.52, .42, .29) * (.55 + gr * .45) * mix(.5, 1., smoothstep(.12, .5, hb));
       diffuseColor.rgb = mix(diffuseColor.rgb, sand, b); rkA *= 1. - b;
+      #ifdef CRAG
+      fnN *= 1. - b; // smooth sand, no stones
+      #endif
     } }`;
 const NORMAL = `#include <normal_fragment_maps>
   #if defined(FINE_GROUND) || defined(FINE_GROUND_M)
@@ -194,7 +197,7 @@ const NORMAL = `#include <normal_fragment_maps>
       vec3 wn = normalize(vec3(n.x, tx.y * 1.9 + n.y, tx.x * 1.9 + n.z) * w.x + vec3(ty.x * 1.9 + n.x, n.y, ty.y * 1.9 + n.z) * w.y + vec3(tz.x * 1.9 + n.x, tz.y * 1.9 + n.y, n.z) * w.z);
       normal = normalize(mix(normal, (viewMatrix * vec4(wn, 0.)).xyz, rk)); } }
   #endif`;
-const ground = { uniforms, head: (LITE ? '\n#define RK_LITE\n' : '') + (FINE ? '\n#define FINE_GROUND\n#define SCREE_L .2\n#define SOIL_L .2\n' + FINE_HEAD : '') + (FINE_M ? '\n#define FINE_GROUND_M\n' + FINE_M_HEAD : '') + (NEWROCK ? '\n#define CRAG\n' + CRAG_HEAD : '') + HEAD, color: COLOR, normal: NORMAL, key: 'ground-rock-s' + (LITE ? 'L' : '') + (NEWROCK ? 'F' : '') };
+const ground = { uniforms, head: (LITE ? '\n#define RK_LITE\n' : '') + (FINE ? '\n#define FINE_GROUND\n#define SCREE_L .2\n#define SOIL_L .2\n#define FINE_TINT ' + (LV.id === 'haraz' ? '.3' : '.06') + '\n' + FINE_HEAD : '') + (FINE_M ? '\n#define FINE_GROUND_M\n' + FINE_M_HEAD : '') + (NEWROCK ? '\n#define CRAG\n' + CRAG_HEAD : '') + HEAD, color: COLOR, normal: NORMAL, key: 'ground-rock-s' + (LITE ? 'L' : '') + (NEWROCK ? 'F' : '') };
 
 // ---------- loose stones: blocks split along flat faces, wearing the same rock ----------
 function blockGeo(seed = 1, detail = 2) {
