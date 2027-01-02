@@ -20,7 +20,7 @@ sky.material.uniforms.wx = { value: 0 }; sky.material.uniforms.wxC = { value: ne
 sky.material.fragmentShader = 'uniform float wx;uniform vec3 wxC;' + sky.material.fragmentShader.replace('gl_FragColor=vec4(c,1.);', 'c=mix(c,wxC,wx);gl_FragColor=vec4(c,1.);');
 
 let kind = null, k = 0, goal = 0, left = 0, base = null, bolt = 0, boltT = 8, gustT = 0, sight = 1, clouds = null;
-const wind = new THREE.Vector3(11, 0, 4), C = new THREE.Color(), _p = new THREE.Vector3();
+const wind = new THREE.Vector3(11, 0, 4), C = new THREE.Color(), _p = new THREE.Vector3(), _p2 = new THREE.Vector3();
 
 // ---------- what streams past the camera: a box of points (sand) or short lines (rain) that wraps round the viewer ----------
 const BOX = new THREE.Vector3(26, 13, 26);
@@ -88,7 +88,8 @@ function apply() {
   for (const [m, o] of clouds) m.opacity = o * (1 - k);
   sand.visible = kind === 'dust'; drops.visible = splash.visible = kind === 'rain';
 }
-const _w = new THREE.Color(0xdfe8ff);
+const _w = new THREE.Color(0xdfe8ff), air = new THREE.Vector3(5, 0, 2), blow = new THREE.Vector3();
+later.wind = () => blow.copy(air).lerp(_p2.copy(wind).multiplyScalar(kind === 'dust' ? 1.5 : 2), k); // what the flags feel: light air, or the storm
 function updateWeather(dt, state) {
   if (state === 'menu') { if (k > 0 || base) clear(); return; }
   if (state !== 'play' && state !== 'end') return;

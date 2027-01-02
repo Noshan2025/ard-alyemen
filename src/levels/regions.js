@@ -1,6 +1,7 @@
 // src/levels/regions.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
 import { addPalm } from './treelook.js';
+import { cloth } from '../cloth.js';
 import { LV, PI, canvasTex, canvasTexHi, rnd, scene, later } from '../core.js';
 import { relief, stoneFill } from './houses.js';
 import { PLAY, addSolid, box, castle, hAt, houses, roadA, roadB, segDist, village, seaY, texBox } from './terrain.js';
@@ -49,21 +50,11 @@ function pavedDisc(x, z, R) {
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: paveYellow, bumpMap: paveYellow, bumpScale: 2.5, roughness: .85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   m.position.set(x, 0, z); m.receiveShadow = true; m.userData.dyn = true; scene.add(m);
 }
-const wavers = [];
-function flagPole(x, z, H) {
+function flagPole(x, z, H, W = 9) {
   const y = hAt(x, z);
-  const p = new THREE.Mesh(new THREE.CylinderGeometry(.18, .32, H, 10), new THREE.MeshStandardMaterial({ color: 0xd8dade, metalness: .6, roughness: .35 })); p.position.set(x, y + H / 2, z); p.castShadow = true; scene.add(p);
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(.02 * W, .035 * W, H, 10), new THREE.MeshStandardMaterial({ color: 0xd8dade, metalness: .6, roughness: .35 })); p.position.set(x, y + H / 2, z); p.castShadow = true; scene.add(p);
   const tex = canvasTex(192, 128, (g, w, h) => { g.fillStyle = '#ce1126'; g.fillRect(0, 0, w, h / 3); g.fillStyle = '#ffffff'; g.fillRect(0, h / 3, w, h / 3); g.fillStyle = '#000000'; g.fillRect(0, h * 2 / 3, w, h / 3 + 1); });
-  const fg = new THREE.PlaneGeometry(9, 6, 18, 6); fg.translate(4.5, 0, 0);
-  const f = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: .8 })); f.position.set(x + .2, y + H - 3.2, z); f.castShadow = true; f.userData.dyn = true; scene.add(f);
-  wavers.push({ f, base: Float32Array.from(fg.attributes.position.array) });
-}
-function updateWavers(t) {
-  for (const w of wavers) {
-    const pa = w.f.geometry.attributes.position;
-    for (let i = 0; i < pa.count; i++) { const bx = w.base[i * 3], by = w.base[i * 3 + 1]; pa.setZ(i, Math.sin(bx * .9 - t * 4 + by * .2) * bx * .09); pa.setY(i, by - bx * .03); }
-    pa.needsUpdate = true; w.f.geometry.computeVertexNormals();
-  }
+  const f = cloth(W, W * 2 / 3, new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: .8 })); f.position.set(x, y + H - W * .36, z); scene.add(f);
 }
 // ---- Ghulat Ajeeb (Raydah, Amran): stone villages among fields and greenhouses below the escarpment, the Ghula pass ----
 function layPath(pts, hw, tex, lift = .18) {
@@ -414,7 +405,7 @@ function buildDhamar() {
   whiteMosque(cx - pp.x * 30 + u.x * 26, cz - pp.y * 30 + u.y * 26, 12, 10, [[0, 0, 2.8]], true);
 }
 
-export { buildHajjah, buildDhamar, buildAmran, buildSaada, buildHodeidah, port, palm, fieldTex, fieldMats, fieldPatch, paveYellow, pavedDisc, wavers, flagPole, updateWavers, layPath, buildGhula, jawfStyles, buildHazm, harazStyles, buildHaraz, buildAnan, spawnStreet };
+export { buildHajjah, buildDhamar, buildAmran, buildSaada, buildHodeidah, port, palm, fieldTex, fieldMats, fieldPatch, paveYellow, pavedDisc, flagPole, layPath, buildGhula, jawfStyles, buildHazm, harazStyles, buildHaraz, buildAnan, spawnStreet };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   buildAnan: { get: () => buildAnan, enumerable: true },
@@ -435,5 +426,4 @@ Object.defineProperties(later, {
   palm: { get: () => palm, enumerable: true },
   paveYellow: { get: () => paveYellow, enumerable: true },
   pavedDisc: { get: () => pavedDisc, enumerable: true },
-  wavers: { get: () => wavers, enumerable: true },
 });

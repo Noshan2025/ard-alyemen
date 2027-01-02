@@ -16,6 +16,7 @@ import { makeHeli, makeJet, aimGround } from './air.js';
 import { dropBomb } from './projectiles.js';
 import { player, curW } from './player.js';
 import { los } from './rays.js';
+import { cloth } from '../cloth.js';
 import { hurtPlayer, eyePos, camDir } from './combat.js';
 import { say, feed } from '../ui/hud.js';
 import { resetNavy, updateNavy } from './navy.js';
@@ -347,7 +348,7 @@ function setupTargets() {
     const g = new THREE.Group(); g.position.set(h.x, h.top, h.z); scene.add(g); h.hqMark = g;
     const m = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, 9, 6), mat(0x9a9a96)); m.position.y = 4.5; g.add(m);
     for (const y of [3, 6, 8.6]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, .08, .08), mat(0x9a9a96)); b.position.y = y; g.add(b); }
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.3), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, side: THREE.DoubleSide })); f.position.set(1.2, 3.4, 0); g.add(f);
+    const f = cloth(3.2, 2, new THREE.MeshStandardMaterial({ color: 0x1a1a1a, side: THREE.DoubleSide })); f.position.set(.1, 7.3, 0); g.add(f);
     const d = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, .15, 12), mat(0xd8d8d4)); d.rotation.z = PI / 2.6; d.position.set(-.9, 1.2, .6); g.add(d); // satellite dish
   }
   h.hqMark.visible = true; h.hq = true;

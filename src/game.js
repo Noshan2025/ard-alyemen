@@ -27,7 +27,9 @@ import { gunnerEye, trucks, driverEye, zuReady, techReady, cabReady } from './ve
 import { street, propsReady } from './levels/streets.js';
 import { HOUSE } from './levels/blend.js';
 import { blowDrone, boss, callDrone, callMissile, drones, hiluxReady, iskReady, launchMissile, launchers, missiles, shasReady, spawnBoss, spawnDrone, spawnLaunchers, suvReady, updateDrones, updateLaunchers, updateMissiles } from './vehicles/enemy.js';
-import { updateWavers } from './levels/regions.js';
+import { flagPole } from './levels/regions.js';
+import { updateCloths } from './cloth.js';
+import { layAir } from './air.js';
 import { loadReal, real } from './levels/real.js';
 import { carsReady, updateContact } from './vehicles/realcars.js';
 import { armsReload, curW, pickups, player, setWeapon, throwGrenade, tickPump, updatePickups, useMed, vm, vmFlash, vmGun, vmMuzzle } from './weapons/player.js';
@@ -241,6 +243,8 @@ function buildSettings() {
   const r = $('sens'); r.value = SET.sens; $('sensV').textContent = SET.sens.toFixed(1);
   r.oninput = () => { SET.sens = +r.value; $('sensV').textContent = SET.sens.toFixed(1); saveSet(); };
   initPerf(resize);
+  $('blurRow').style.display = isTouch ? 'none' : ''; const bl = () => { $('blur1').classList.toggle('on', SET.blur); $('blur0').classList.toggle('on', !SET.blur); };
+  $('blur1').onclick = () => { SET.blur = true; saveSet(); bl(); }; $('blur0').onclick = () => { SET.blur = false; saveSet(); bl(); }; bl();
 }
 function buildMenu() {
   if (!buildMenu.done) { buildMenu.done = true; initLobby({}); buildSettings(); initNet(); }
@@ -288,12 +292,11 @@ function frame(now) {
     scene.fog.near = 260; scene.fog.far = 2400;
     vm.visible = false;
   }
-  updateTrees(dt);
+  updateTrees(dt); updateCloths(dt);
   if (state === 'play') {
     updatePerf(raw, feed);
     if (!touches.has('joy')) { const k = input.keys; input.mx = (k.KeyA || k.ArrowLeft ? -1 : 0) + (k.KeyD || k.ArrowRight ? 1 : 0); input.my = (k.KeyW || k.ArrowUp ? -1 : 0) + (k.KeyS || k.ArrowDown ? 1 : 0); }
     for (const t of trucks) updateTruck(t, dt);
-    updateWavers(performance.now() / 1000);
     const dIn = player.drone ? [input.mx, input.my] : null; if (dIn) { input.mx = 0; input.my = 0; }
     updatePlayer(dt);
     if (dIn) { input.mx = dIn[0]; input.my = dIn[1]; }
@@ -351,11 +354,13 @@ async function boot() {
   await geoP; await realP; setTerrainData(data);
   prepareTerrain(data);
   if (real()?.roads?.length) { const rs = real().roads.map(r => ({ ...r, p: r.p.map(([x, z]) => [x - village.x, z - village.z]) })); if (OSM) { if (!OSM.roads?.length) OSM.roads = rs; } else __set_OSM({ roads: rs, blds: [] }); }
-  buildTerrain();
+  layAir(village.y); buildTerrain();
   __set_checkpoint(buildVillage());
   placeCover();
   buildGeo();
   buildNature(); buildNight();
+  { const u = Math.hypot(village.x - roadA.x, village.z - roadA.y) || 1, dx = (village.x - roadA.x) / u, dz = (village.z - roadA.y) / u; // the squad's flag where the battle starts, ahead and to the left
+    flagPole(roadA.x + dx * 15 + dz * 8, roadA.y + dz * 15 - dx * 8, 7, 3); }
   buildMinimap();
   spawnLevel();
   buildMenu();

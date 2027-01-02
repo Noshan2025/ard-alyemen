@@ -189,6 +189,7 @@ const scorchMat = new THREE.MeshBasicMaterial({ color: 0x1a120c, map: canvasTex(
   g.strokeStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 26; i++) { const a = rnd(0, 6.28), l = rnd(30, 60); g.lineWidth = rnd(1, 4); g.beginPath(); g.moveTo(64 + Math.cos(a) * 14, 64 + Math.sin(a) * 14); g.lineTo(64 + Math.cos(a) * l, 64 + Math.sin(a) * l); g.stroke(); } }), transparent: true, opacity: .75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
 const scorches = [], _z = new THREE.Vector3(), _up = new THREE.Vector3();
 function explode(p, radius, dmg, byPlayer, bld) {
+  later.blast?.(p, radius); // flags are thrown about
   if (byPlayer && later.net.on && !later.net.rx) later.net.boom(p, radius, dmg, bld); // everyone else sees it, and takes its damage
   if (bld) for (const h of houses) {
     if (h.dead) continue;

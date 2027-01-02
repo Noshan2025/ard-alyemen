@@ -101,9 +101,9 @@ for (const k in WEAPONS) WEAPONS[k].snd.w = k; HEAVY.snd.w = 'dshk';
 let loadout = ['ak', 'pkm', 'rpg'];
 // player settings: look sensitivity and graphics level (lite = phones that struggle: 1x pixels, no sun shadows, shorter view of distant figures)
 // mode: std (forgiving) / real / hard; vol & voice: master and battle-call volume; msens: mouse sensitivity
-const SET = { sens: 1, msens: 1, lite: false, vol: .8, voice: 1, mute: false, mode: 'real', night: false, wx: 'auto', gfx: 'auto', aq: 0 };
+const SET = { sens: 1, msens: 1, lite: false, vol: .8, voice: 1, mute: false, mode: 'real', night: false, wx: 'auto', gfx: 'auto', aq: 0, blur: true };
 try { const o = JSON.parse(localStorage.getItem('yemen_set') || 'null');
-  if (o) { SET.sens = clamp(+o.sens || 1, .4, 2.2); SET.msens = clamp(+o.msens || 1, .4, 2.2); SET.gfx = ['auto', 'full', 'lite'].includes(o.gfx) ? o.gfx : o.lite ? 'lite' : 'auto'; SET.aq = clamp(o.aq | 0, 0, 3); SET.lite = SET.gfx === 'lite' || (SET.gfx === 'auto' && SET.aq === 3); SET.vol = clamp(o.vol ?? .8, 0, 1); SET.voice = clamp(o.voice ?? 1, 0, 1.5); SET.mute = !!o.mute; SET.night = !!o.night; SET.wx = ['auto', 'clear', 'dust', 'rain'].includes(o.wx) ? o.wx : 'auto'; SET.mode = ['std', 'real', 'hard'].includes(o.mode) ? o.mode : 'real'; } } catch (e) {}
+  if (o) { SET.sens = clamp(+o.sens || 1, .4, 2.2); SET.msens = clamp(+o.msens || 1, .4, 2.2); SET.gfx = ['auto', 'full', 'lite'].includes(o.gfx) ? o.gfx : o.lite ? 'lite' : 'auto'; SET.aq = clamp(o.aq | 0, 0, 3); SET.lite = SET.gfx === 'lite' || (SET.gfx === 'auto' && SET.aq === 3); SET.vol = clamp(o.vol ?? .8, 0, 1); SET.voice = clamp(o.voice ?? 1, 0, 1.5); SET.mute = !!o.mute; SET.blur = o.blur !== false; SET.night = !!o.night; SET.wx = ['auto', 'clear', 'dust', 'rain'].includes(o.wx) ? o.wx : 'auto'; SET.mode = ['std', 'real', 'hard'].includes(o.mode) ? o.mode : 'real'; } } catch (e) {}
 function saveSet() { try { localStorage.setItem('yemen_set', JSON.stringify(SET)); } catch (e) {} }
 try { const s = JSON.parse(localStorage.getItem('yemen_loadout') || 'null'); if (Array.isArray(s) && s.length >= 1 && s.length <= 3 && s.every(k => WEAPONS[k] && !WEAPONS[k].side)) loadout = s; } catch (e) {}
 

@@ -499,7 +499,6 @@ function buildSocotra() {
   if (bi) roses(rose);
 }
 function buildVillage() {
-  later.wavers.length = 0;
   const before = new Set(scene.children);
   if (LV.id === 'sanaa') buildSanaa();
   if (LV.id === 'taiz') buildTaiz();
