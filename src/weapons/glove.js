@@ -98,10 +98,10 @@ void main() {`).replace('#include <map_fragment>', `
     rlf+=pad*(.0004*smoothstep(.0095,.004,vK.y)-.0006*ln(fract(g.z*52.)-.5,.12)); c*=1.+pad*.35*(n-.5);
     // strap: ribbed cloth, its tab lying over on the back
     float x=vK.z,tab=cuff*smoothstep(-.019,-.018,g.z)*step(g.z,.03)*step(0.,g.y)*smoothstep(.2605,.2612,x)*(1.-smoothstep(.2795,.2802,x)); float rib=sin(x*2600.)*(1.-smoothstep(.3,1.,fwidth(x)*2600.));
-    c=mix(c,vec3(.2,.21,.215)*(1.+rib*.2),cuff*(1.-tab)); c=mix(c,vec3(.3,.31,.315)*(.85+.3*f),tab); rlf+=cuff*rib*.00008+tab*.0008;
+    c=mix(c,vec3(.27,.22,.15)*(1.+rib*.2),cuff*(1.-tab)); c=mix(c,vec3(.36,.30,.21)*(.85+.3*f),tab); rlf+=cuff*rib*.00008+tab*.0008;
     c*=.78+.44*m; c+=vec3(.03,.025,.018)*smoothstep(.55,.95,aN(g*90.+3.))*.35; // dust in the folds and worn edges
     c=mix(c,c*1.7,smoothstep(.0016,.0,hem)*.35);
-    diffuseColor.rgb=c*vec3(.98,1.06,1.2); }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=grh;').replace('#include <normal_fragment_maps>', LITE ? '' : 'normal=armBump(normal);');
+    diffuseColor.rgb=c*vec3(1.04,1.,.94); } // warm desert light on tan cloth (was a cold winter blue)`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=grh;').replace('#include <normal_fragment_maps>', LITE ? '' : 'normal=armBump(normal);');
   };
   m.customProgramCacheKey = () => 'glove5'; return m;
 }
