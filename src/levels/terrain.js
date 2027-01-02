@@ -173,6 +173,25 @@ function prepareTerrain(data) {
   startPos.set(roadA.x, hAt(roadA.x, roadA.y), roadA.y);
 }
 
+// lay a flat outline (convex, [x, z] corners) on the ground: it is cut along the very triangles the ground is drawn with, so the ground
+// can never come through it. emit(x, y, z) is called three times for every triangle
+const DS = 48; // the size of the ground's pieces in mountain.js; far pieces are drawn with every second sample
+function cutAt(P, f) { const out = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], fa = f(a), fb = f(b); if (fa >= 0) out.push(a); if (fa * fb < 0) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return out; }
+function drape(poly, emit) {
+  const G = poly.map(([x, z]) => [(x / SIZE + .5) * (N - 1), (z / SIZE + .5) * (N - 1)]), X = G.map(p => p[0]), Z = G.map(p => p[1]), q = (N - 1) / 4, at = (i, j) => H[clamp(j, 0, N - 1) * N + clamp(i, 0, N - 1)];
+  const inner = c => c >= q && c < N - 1 - q, i1 = Math.max(...X), j1 = Math.max(...Z), seen = new Set();
+  for (let j = Math.max(0, Math.floor(Math.min(...Z))); j < Math.min(N - 1, j1); j++) for (let i = Math.max(0, Math.floor(Math.min(...X))); i < Math.min(N - 1, i1); i++) {
+    const bi = Math.floor(i / DS) * DS, bj = Math.floor(j / DS) * DS, st = inner(bi) && inner(bj) ? 1 : 2, a = bi + Math.floor((i - bi) / st) * st, b = bj + Math.floor((j - bj) / st) * st, key = b * N + a;
+    if (st > 1) { if (seen.has(key)) continue; seen.add(key); }
+    let P = cutAt(G, p => p[0] - a); P = cutAt(P, p => a + st - p[0]); P = cutAt(P, p => p[1] - b); P = cutAt(P, p => b + st - p[1]); if (P.length < 3) continue;
+    const h00 = at(a, b), h10 = at(a + st, b), h01 = at(a, b + st), h11 = at(a + st, b + st), side = p => 1 - (p[0] - a) / st - (p[1] - b) / st;
+    for (const s of [1, -1]) {
+      const T = cutAt(P, p => s * side(p)); if (T.length < 3) continue;
+      const put = p => { const u = (p[0] - a) / st, v = (p[1] - b) / st; emit((p[0] / (N - 1) - .5) * SIZE, s > 0 ? h00 + (h10 - h00) * u + (h01 - h00) * v : h11 + (h01 - h11) * (1 - u) + (h10 - h11) * (1 - v), (p[1] / (N - 1) - .5) * SIZE); };
+      for (let k = 1; k < T.length - 1; k++) { put(T[0]); put(T[k]); put(T[k + 1]); }
+    }
+  }
+}
 const solids = []; // AABBs {x0,x1,z0,z1,y0,y1}
 function buildTerrain() {
   const geo = new THREE.PlaneGeometry(SIZE, SIZE, N - 1, N - 1);
@@ -252,4 +271,4 @@ function crown(x, z, w, d, y) {
   n(d, (o, corner) => { if (!corner) for (const sx of [-1, 1]) crenels.push([x + sx * w / 2, y + .28, z + o, 1, false]); });
 }
 
-export { N, SIZE, H, HS, PLAY, castle, seaY, village, startPos, roadA, roadB, hRaw, hAt, gx, segDist, hash, vnoise, prepareTerrain, setShore, seaDist, solids, buildTerrain, box, addSolid, houses, crenels, texBox, crown };
+export { drape, N, SIZE, H, HS, PLAY, castle, seaY, village, startPos, roadA, roadB, hRaw, hAt, gx, segDist, hash, vnoise, prepareTerrain, setShore, seaDist, solids, buildTerrain, box, addSolid, houses, crenels, texBox, crown };

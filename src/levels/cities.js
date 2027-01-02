@@ -8,7 +8,7 @@ import { HOUSE, placePart } from './blend.js';
 import { PH, contactShade, facadeCanvas, opening, photoMat, wall } from './photo.js';
 import { NIGHT, isTouch, LV, PI, camera, canvasTex, canvasTexHi, clamp, lerp, mergeByMaterial, rnd, scene, later } from '../core.js';
 import { STY, doorMat, groundMats, relief, roofMat, soft, stoneFill, upperMats, whiteMat } from './houses.js';
-import { PLAY, addSolid, box, castle, crenels, crown, hAt, houses, roadA, roadB, seaY, segDist, solids, texBox, village, vnoise, seaDist } from './terrain.js';
+import { drape, PLAY, addSolid, box, castle, crenels, crown, hAt, houses, roadA, roadB, seaY, segDist, solids, texBox, village, vnoise, seaDist } from './terrain.js';
 import { realMosques, dressHall, dome, crescent, nameNear, put as putM, glass as mGlass, archGeo } from './mosque.js';
 import { bagWall, bulge, pillow, sackGeo, heapGeo } from './shapes.js';
 import { real, wadiAt } from './real.js';
@@ -812,9 +812,9 @@ function osmClear(x, z) { // distance from (x,z) to the edge of the nearest real
   return best;
 }
 function osmStreets(maxR, asphalt) { // cobbled (or asphalt) ribbons along the real streets, draped over the ground
-  const old = LV.id === 'sanaa', B = { dirt: { P: [], N: [], U: [] }, tar: { P: [], N: [], U: [] } }, cx = village.x, cz = village.z; // Old Sana'a is paved in stone; elsewhere the main roads are worn asphalt and the side streets packed earth
+  const old = LV.id === 'sanaa', B = { dirt: { P: [], N: [], U: [], C: [] }, tar: { P: [], N: [], U: [], C: [] } }, cx = village.x, cz = village.z; // Old Sana'a is paved in stone; elsewhere the main roads are worn asphalt and the side streets packed earth
   for (const [ax, az, bx, bz, h, r] of osmSegments()) {
-    const { P, N, U } = old || (LV.id === 'aden') || /trunk|primary|secondary|tertiary/.test(r.k) ? B.tar : B.dirt;
+    const { P, N, U, C } = old || (LV.id === 'aden') || /trunk|primary|secondary|tertiary/.test(r.k) ? B.tar : B.dirt;
     if (!old && LV.id !== 'aden') maxR = 330;
     if (Math.hypot(ax - cx, az - cz) > maxR && Math.hypot(bx - cx, bz - cz) > maxR) continue;
     if (LV.navy && Math.max(seaDist(ax, az), seaDist(bx, bz)) > -40) continue; // the beach itself stays sand
@@ -822,16 +822,23 @@ function osmStreets(maxR, asphalt) { // cobbled (or asphalt) ribbons along the r
     let dx = bx - ax, dz = bz - az; const L = Math.hypot(dx, dz); if (L < .01) continue; dx /= L; dz /= L;
     const sx = ax - dx * h * .6, sz = az - dz * h * .6, len = L + h * 1.2, n = Math.max(1, Math.ceil(len / 3)), px = -dz * h, pz = dx * h;
     const grade = Math.abs(hAt(bx, bz) - hAt(ax, az)) / L, cross = Math.abs(hAt((ax + bx) / 2 + px, (az + bz) / 2 + pz) - hAt((ax + bx) / 2 - px, (az + bz) / 2 - pz)) / (2 * h); if (grade > .55 || cross > .5) continue; // no band of road up a cliff
-    for (let i = 0; i < n; i++) {
-      const t0 = i / n * len, t1 = (i + 1) / n * len, q = []; { const tm = (t0 + t1) / 2, mx = sx + dx * tm, mz = sz + dz * tm; if (!old && (segDist(mx, mz, roadA, roadB)[0] < 4.4 + h * .6 || later.inStreet(mx, mz, 1))) continue; } // the avenue itself is already paved
+    const fe = Math.min(h * .6, len / 2), cuts = old ? null : [0, fe, ...Array.from({ length: n - 1 }, (_, i) => (i + 1) / n * len).filter(t => t > fe + .3 && t < len - fe - .3), len - fe, len]; // each end runs out into the dust over its overlap with the next band
+    for (let i = 0; i < (old ? n : cuts.length - 1); i++) {
+      const t0 = old ? i / n * len : cuts[i], t1 = old ? (i + 1) / n * len : cuts[i + 1], q = []; if (t1 - t0 < .01) continue; { const tm = (t0 + t1) / 2, mx = sx + dx * tm, mz = sz + dz * tm; if (!old && (segDist(mx, mz, roadA, roadB)[0] < 4.4 + h * .6 || later.inStreet(mx, mz, 1))) continue; } // the avenue itself is already paved
+      if (!old) { const V = [], put = (x, y, z) => { const ex = x - sx, ez = z - sz, t = ex * dx + ez * dz; P.push(x, y + .05, z); N.push(0, 1, 0); U.push(t / 9, ((ex * px + ez * pz) / (h * h) + 1) / 2); C.push(1, 1, 1, clamp(Math.min(t, len - t) / fe, 0, 1)); };
+        const K = [[t0, -1], [t0, 1], [t1, 1], [t1, -1]].map(([t, sd]) => [sx + dx * t + px * sd, sz + dz * t + pz * sd]); drape(K, (x, y, z) => V.push([x, y, z])); if (!V.length) continue;
+        // on even ground two triangles do; only where it bends more than two centimetres is the band cut to follow it
+        const Y = K.map(([x, z]) => hAt(x, z)), even = V.every(([x, y, z]) => { const ex = x - sx, ez = z - sz, a = (ex * dx + ez * dz - t0) / (t1 - t0), b = ((ex * px + ez * pz) / (h * h) + 1) / 2, f = a <= b ? Y[0] + (Y[1] - Y[0]) * b + (Y[2] - Y[1]) * a : Y[0] + (Y[3] - Y[0]) * a + (Y[2] - Y[3]) * b; return Math.abs(f - y) < .02; });
+        if (even) for (const k of [0, 1, 2, 0, 2, 3]) put(K[k][0], Y[k], K[k][1]); else for (const v of V) put(...v); continue; }
       for (const [t, sd] of [[t0, -1], [t0, 1], [t1, 1], [t1, -1]]) { const x = sx + dx * t + px * sd, z = sz + dz * t + pz * sd; q.push(old ? [x, hAt(x, z) + .1, z, t / 3.2, (sd + 1) * h / 3.2] : [x, hAt(x, z) + .1, z, t / 9, (sd + 1) / 2]); }
       for (const k of [0, 1, 2, 0, 2, 3]) { const v = q[k]; P.push(v[0], v[1], v[2]); N.push(0, 1, 0); U.push(v[3], v[4]); }
     }
   }
-  for (const k of ['dirt', 'tar']) { const { P, N, U } = B[k]; if (!P.length) continue;
+  for (const k of ['dirt', 'tar']) { const { P, N, U, C } = B[k]; if (!P.length) continue;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-  const m = new THREE.Mesh(g, !old ? photoMat(new THREE.MeshStandardMaterial({ map: trackTex(k), transparent: true, depthWrite: false, roughness: .97, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), k === 'tar' ? 'asphalt' : 'gravel', { ns: .8, amt: .6 }) : photoMat(new THREE.MeshStandardMaterial({ map: later.paveYellow, color: PH ? 0xf2e4cc : asphalt ? LV.navy ? 0xd8d0c2 : 0x7a7672 : 0xb2a38c, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 'gravel', { ns: 1.4 }));
+  if (C.length) g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4));
+  const m = new THREE.Mesh(g, !old ? photoMat(new THREE.MeshStandardMaterial({ map: trackTex(k), vertexColors: true, transparent: true, depthWrite: false, roughness: .97, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), k === 'tar' ? 'asphalt' : 'gravel', { ns: .8, amt: .6 }) : photoMat(new THREE.MeshStandardMaterial({ map: later.paveYellow, color: PH ? 0xf2e4cc : asphalt ? LV.navy ? 0xd8d0c2 : 0x7a7672 : 0xb2a38c, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 'gravel', { ns: 1.4 }));
   m.receiveShadow = true; m.userData.dyn = true; if (!old) m.renderOrder = k === 'tar' ? -1 : -2; scene.add(m); }
 }
 // a street as seen from above, u along it and v across: packed earth with two wheel tracks, or sun-bleached asphalt under blown sand; the edges fade into the ground
