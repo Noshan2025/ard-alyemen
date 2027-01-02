@@ -41,6 +41,7 @@ import { breath, camDir, flashT, hurtPlayer, playerDies, playerFire, recoil, sta
 import { projectiles, updateProjectiles } from './weapons/projectiles.js';
 import { aircraft, callAir, makeHeli, makeJet, updateAir } from './weapons/air.js';
 import { updateNpc, pickMedics } from './ai.js';
+import { NAV, updateNav } from './nav.js';
 import { enterVehicle, nearestTruck, updateTruck } from './vehicles/control.js';
 import { input, lookSens, showStance, touches } from './ui/input.js';
 import { buildMinimap, drawMinimap, feed, say, updateHud } from './ui/hud.js';
@@ -304,6 +305,7 @@ function frame(now) {
     updateDrones(dt);
     if (player.drone) { camera.position.copy(player.drone.pos).add(_v.set(0, .25, 0)); canvas.style.filter = 'saturate(.35) contrast(1.15)'; }
     medT -= dt; if (medT <= 0) { medT = .5; pickMedics(); }
+    updateNav(now);
     for (const n of npcs) updateNpc(n, dt);
     updateProjectiles(dt);
     updatePickups(dt);

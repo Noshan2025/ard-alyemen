@@ -5,6 +5,7 @@ import { PLAY, hAt, seaY, solids } from './levels/terrain.js';
 import { _v, los } from './weapons/rays.js';
 import { npcs, stepGait } from './characters.js';
 import { groundLift } from './levels/streets.js';
+import { navStep } from './nav.js';
 import { speak, mateSay } from './audio.js';
 import { truckMount } from './vehicles/trucks.js';
 import { player, ATW } from './weapons/player.js';
@@ -33,8 +34,9 @@ function findTarget(n) {
   return best;
 }
 function moveNpc(n, gx2, gz2, speed, dt) {
-  const dx = gx2 - n.pos.x, dz = gz2 - n.pos.z, d = Math.hypot(dx, dz);
+  let dx = gx2 - n.pos.x, dz = gz2 - n.pos.z, d = Math.hypot(dx, dz);
   if (d < .6) { n.walk = 0; return true; }
+  const w = d > 2 ? navStep(n, gx2, gz2, dt) : null; if (w) { dx = w.x - n.pos.x; dz = w.z - n.pos.z; d = Math.hypot(dx, dz) || 1; } // round the houses
   const s = Math.min(d, speed * dt);
   let nx = n.pos.x + dx / d * s, nz = n.pos.z + dz / d * s;
   for (const b of solids) {
