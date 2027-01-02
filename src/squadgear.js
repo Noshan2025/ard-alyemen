@@ -1,4 +1,4 @@
-// src/squadgear.js — the squad's field dress, and the player's own sleeves and gloves: a white and grey broken camouflage, a helmet with
+// src/squadgear.js — the squad's field dress, and the player's own sleeves and gloves: a desert broken camouflage, a helmet with
 // goggles and headset, a knitted face mask, a plate carrier with rows of webbing, a pack, knee pads, gloves and boots. All of it is made
 // here in code (no outside models); hard pieces ride on the bones, cloth is painted over the avatars' own clothes by the shader.
 import * as THREE from 'three';
@@ -6,7 +6,7 @@ import { mergeGeometries } from '../lib/utils/BufferGeometryUtils.js';
 import { isTouch, SET } from './core.js';
 const LITE = isTouch || SET.lite, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI;
 
-// ---------- the cloth: pale ground, mid-grey clouds, small dark flakes, all with stepped edges. It tiles without a seam ----------
+// ---------- the cloth: sand ground, tan and brown clouds, small dark flakes, all with stepped edges. It tiles without a seam ----------
 export const camoMap = (() => {
   const n = LITE ? 256 : 512, st = LITE ? 2 : 3, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), I = g.createImageData(n, n);
   let s = 90210; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -14,8 +14,9 @@ export const camoMap = (() => {
   const A = lat(7), B = lat(19), C = lat(11), D = lat(27), E = lat(9), F = lat(31);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const X = (x / st | 0) * st, Y = (y / st | 0) * st, mid = A(X, Y) * .68 + B(X, Y) * .32, dark = C(X, Y) * .6 + D(X, Y) * .4, pale = E(X, Y) * .65 + F(X, Y) * .35;
-    let k = 172, b = 3; if (pale > .58) { k = 148; b = 4; } if (mid > .575) { k = 108; b = 6; } if (dark > .645) { k = 60; b = 6; }
-    k += (R() - .5) * 12; const i = (y * n + x) * 4; I.data[i] = k - b * .4; I.data[i + 1] = k; I.data[i + 2] = k + b; I.data[i + 3] = 255;
+    // desert tones (sand ground, light tan, khaki-brown clouds, dark brown flakes), to suit Yemen's desert and mountain country
+    let c3 = [196, 178, 140]; if (pale > .58) c3 = [172, 150, 110]; if (mid > .575) c3 = [136, 112, 78]; if (dark > .645) c3 = [92, 74, 52];
+    const j = (R() - .5) * 12, i = (y * n + x) * 4; I.data[i] = c3[0] + j; I.data[i + 1] = c3[1] + j; I.data[i + 2] = c3[2] + j; I.data[i + 3] = 255;
   }
   g.putImageData(I, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 })();
@@ -31,7 +32,7 @@ const gearMat = (() => {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vColor.b > vColor.r * 1.45 ? .16 : .88;'); }; // the goggles' glass
   m.customProgramCacheKey = () => 'squadgear'; return m;
 })();
-const CAMO = 0xffffff, WEB = 0x5a6064, PANEL = 0x4b5054, PAD = 0x72777a, FRAME = 0x75797b, DARK = 0x24272a, GLASS = 0x1b2230, STRAP = 0x4a4f53;
+const CAMO = 0xffffff, WEB = 0x7a6a4f, PANEL = 0x6e6048, PAD = 0x8a7a5c, FRAME = 0x75797b, DARK = 0x2a2620, GLASS = 0x1b2230, STRAP = 0x5e523e; // coyote-brown webbing
 const Kit = () => { const out = [], C = new THREE.Color(); return {
   add(g, hex) { g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); C.set(hex); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) C.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); out.push(g); return this; },
   geo: () => mergeGeometries(out) }; };

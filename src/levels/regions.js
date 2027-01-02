@@ -1,5 +1,6 @@
 // src/levels/regions.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
+import { mergeGeometries } from '../../lib/utils/BufferGeometryUtils.js';
 import { addPalm } from './treelook.js';
 import { cloth } from '../cloth.js';
 import { LV, PI, canvasTex, canvasTexHi, rnd, scene, later } from '../core.js';
@@ -116,7 +117,8 @@ function buildGhula() {
     addSolid(fx, fz, 3.6, 3.6, fy - 1, fy + 3.2);
   }
   // hamlets, fields and greenhouses across the plain
-  const ghM = new THREE.MeshStandardMaterial({ color: 0xe9ece6, roughness: .35, transparent: true, opacity: .85, side: THREE.DoubleSide });
+  // plastic greenhouse tunnels: dusty, milky sheeting over galvanised hoops, closed at both ends (the hoops of all of them are one mesh)
+  const ghM = new THREE.MeshStandardMaterial({ color: 0xd3d0c4, roughness: .6, transparent: true, opacity: .72, side: THREE.DoubleSide }), ghHoops = [];
   for (let i = 0, f = 0, hh = 0, gh = 0; i < 3000 && (f < 40 || hh < 24 || gh < 14); i++) {
     const a = rnd(0, PI * 2), r = rnd(LV.flatR + 6, 280), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
     if (Math.abs(x) > PLAY - 15 || Math.abs(z) > PLAY - 15 || segDist(x, z, roadA, roadB)[0] < 10 || inStreet(x, z, 4)) continue;
@@ -128,11 +130,15 @@ function buildGhula() {
       if (houses.some(o => Math.hypot(o.x - x, o.z - z) < 16)) continue;
       const ang = rnd(0, PI), y = hAt(x, z), L = rnd(14, 24), tg = new THREE.CylinderGeometry(2.6, 2.6, L, 12, 1, true, 0, PI);
       tg.rotateZ(PI / 2); const t = new THREE.Mesh(tg, ghM); t.rotation.y = ang; t.position.set(x, y - .2, z); t.castShadow = true; scene.add(t); gh++;
+      for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.CircleGeometry(2.6, 12, 0, PI), ghM); e.rotation.y = ang + PI / 2; e.position.set(x + Math.cos(ang) * sx * L / 2, y - .2, z - Math.sin(ang) * sx * L / 2); scene.add(e); } // the two end walls
+      for (let hx = -L / 2; hx <= L / 2 + .01; hx += L / Math.round(L / 2.2)) { const hg = new THREE.TorusGeometry(2.62, .035, 4, 14, PI); hg.rotateY(PI / 2); hg.translate(hx, 0, 0);
+        hg.applyMatrix4(new THREE.Matrix4().makeRotationY(ang).setPosition(x, y - .2, z)); ghHoops.push(hg); }
     } else if (hh < 24) {
       if (houses.some(o => Math.hypot(o.x - x, o.z - z) < 14)) continue;
       buildHouse(x, z, rnd(6.5, 9), rnd(6.5, 9), 2 + (Math.random() * 2 | 0), Math.random() < .5 ? 0 : J[(Math.random() * J.length) | 0]); hh++;
     }
   }
+  if (ghHoops.length) { const hm = new THREE.Mesh(mergeGeometries(ghHoops), new THREE.MeshStandardMaterial({ color: 0x8d9290, roughness: .45, metalness: .6 })); hm.castShadow = true; scene.add(hm); }
   // Naqil al-Ghula: switchbacks up the steepest face near the village
   let best = null, bs = 0;
   for (let k = 0; k < 48; k++) for (const r of [120, 160, 200]) {

@@ -87,7 +87,7 @@ float ln(float d,float w){return 1.-smoothstep(w*.5,w,abs(d));}
 void main() {`).replace('#include <map_fragment>', `
   { vec3 g=vG.xyz; float cuff=1.-step(.5,vG.w),n=aN(g*230.),f=aN(g*900.),m=aN(g*55.),hem=-vK.x,palm=smoothstep(.004,-.006,g.y)*(1.-cuff),pad=(1.-smoothstep(.0095,.0115,vK.y))*(1.-cuff);
     vec2 w=vec2(g.x,g.z)*1500.; float fd=1.-smoothstep(.3,.9,max(fwidth(w.x),fwidth(w.y))),wv=sin(w.x)*sin(w.y)*fd;
-    vec3 cloth=vec3(.21,.22,.225)*(1.+wv*.2),lea=vec3(.17,.175,.175)*(.8+.4*n),gd=vec3(.27,.28,.285); // pale winter gloves, grey palms
+    vec3 cloth=vec3(.30,.24,.16)*(1.+wv*.2),lea=vec3(.22,.17,.11)*(.8+.4*n),gd=vec3(.34,.28,.19); // coyote-tan gloves, darker leather palms
     vec3 c=mix(cloth,lea,palm); c=mix(c,gd,pad); grh=mix(mix(.92,.68,palm),.5,pad); rlf=(wv*.00005+(f-.5)*.00012)*(1.-pad)+(m-.5)*.0009*(1.-pad)+(n-.5)*.00035*palm;
     // seams: round the guard, along the back of the hand, the turned hems with their thread
     float sm=ln(vK.y-.0135,.0011)*(1.-palm),s2=ln(g.z-.012-.10*(g.x-.05)*(g.x-.05)*40.,.0011)+ln(g.z+.016-.006*sin(g.x*50.),.0011); s2*=step(.0135,vK.y)*(1.-palm)*(1.-cuff)*step(.008,hem);
