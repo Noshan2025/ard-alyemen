@@ -271,6 +271,8 @@ function buildViewModel(kind, model) {
     else if (kind === 'pkm' && m60Model) mz = fitGunModel(g, m60Model, -.02, 1.3, 'pkm');
     if (kind === 'law' && lawModel) mz = fitGunModel(g, lawModel, -.07, 1.45);
   }
+  // the RPG's grenade is a part of its own: it leaves with the shot and comes back with the reload
+  let head = null; if (kind === 'rpg' && rpgModel) { g.updateMatrixWorld(true); g.traverse(o => { if (o.isMesh && /Cylinder\.?000/.test(o.parent?.name + o.name)) head = o; }); if (head) { const M = g.matrixWorld.clone().invert().multiply(head.matrixWorld); head.removeFromParent(); head = new THREE.Mesh(head.geometry.clone(), head.material.clone()); M.decompose(head.position, head.quaternion, head.scale); } }
   // arms
   mergeByMaterial(g); for (const c of g.children) mergeByMaterial(c);
   g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.depthTest = true; } });
@@ -278,6 +280,7 @@ function buildViewModel(kind, model) {
     if (kind === 'kon') { g.userData.legF = m.getObjectByName('kon_legs_f'); g.userData.legD = m.getObjectByName('kon_legs_d'); if (g.userData.legD) g.userData.legD.visible = false; } }
   if (kind === 'sg' && sgModel) { for (const c of [...g.children]) g.remove(c); const m = sgModel.clone(true); g.add(m); mz = -.87;
     const pump = m.getObjectByName('sg_pump'); if (pump) { g.userData.pump = pump; g.userData.pumpZ = pump.position.z; } }
+  if (head) { g.add(head); g.userData.head = head; }
   dressGun(g, true);
   if (kind === 'ak') g.add(foregrip()); if (kind === 'rpg') g.add(rearHandle());
   addArms(g, kind === 'pkm' && model === 'pk' ? 'pk' : kind);

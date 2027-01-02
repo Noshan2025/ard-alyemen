@@ -187,6 +187,7 @@ function updatePlayer(dt) {
   if (def.kind === 'rpg') vm.position.add(_kp.set(lerp(.02, .04, player.adsK), lerp(-.05, -.03, player.adsK), lerp(.28, .24, player.adsK))); // the RPG rests on the right shoulder, its cone behind the eye
   if (player.konK > .005) { vm.position.lerp(_kp.set(.2, -.21, -.62 + recoil * .8), player.konK); vm.quaternion.slerp(_aq0, player.konK); }
   const ku = vmGun && vmGun.userData; if (ku && ku.legD) { ku.legD.visible = player.konK > .5; ku.legF.visible = !ku.legD.visible; }
+  if (ku && ku.head) ku.head.visible = curW().mag > 0 || (player.reloading > 0 && player.reloading < (player.rlT || 1) * .45); // empty after the shot, a fresh grenade goes in halfway through the reload
   if (flashT > 0) { __set_flashT(flashT - (dt)); if (flashT <= 0) vmFlash.visible = false; }
 }
 

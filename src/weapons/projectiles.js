@@ -1,6 +1,6 @@
 // src/weapons/projectiles.js — part of game.js, split into modules (same order, same behaviour)
 import * as THREE from 'three';
-import { $, PI, VH, VW, camera, canvas, clamp, scene, later } from '../core.js';
+import { $, PI, VH, VW, camera, canvas, clamp, scene, later, rnd } from '../core.js';
 import { hAt, seaY, solids } from '../levels/terrain.js';
 import { _c, _v, los } from './rays.js';
 import { explode, puff } from '../fx.js';
@@ -11,10 +11,13 @@ import { curW, player } from './player.js';
 import { _a, _b, _d, camDir } from './combat.js';
 // ================= PROJECTILES =================
 const projectiles = [];
-const rocketGeo = new THREE.CylinderGeometry(.05, .05, .6, 8); rocketGeo.rotateX(PI / 2);
-function fireRocket(p, d, byPlayer, speed, dmg = 280, radius = 7) {
-  const m = new THREE.Mesh(rocketGeo, mat(0x4a5236)); m.position.copy(p); m.lookAt(p.clone().add(d)); scene.add(m);
-  const pr = { m, vel: d.clone().multiplyScalar(speed), byPlayer, life: 8, dmg, radius, grav: 1.2, trail: 0 };
+const _t = new THREE.Vector3(), _u = new THREE.Vector3(), _s = new THREE.Vector3();
+// a rocket-propelled round, nose along +z: the fat warhead, the thin motor tube and the tail
+const roundGeo = new THREE.LatheGeometry([[0, .5], [.012, .49], [.055, .3], [.062, .24], [.055, .17], [.026, .06], [.026, -.38], [.05, -.46], [.05, -.5], [0, -.5]].map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 10); roundGeo.rotateX(PI / 2);
+// from: where it is seen to leave (the muzzle); it flies along the line of sight and the two meet within a few metres
+function fireRocket(p, d, byPlayer, speed, dmg = 280, radius = 7, from) {
+  const m = new THREE.Object3D(), body = new THREE.Mesh(roundGeo, mat(0x4a5236)); m.add(body); m.position.copy(p); m.lookAt(p.clone().add(d)); scene.add(m);
+  const pr = { m, vel: d.clone().multiplyScalar(speed), byPlayer, life: 8, dmg, radius, grav: 1.2, trail: 0, rocket: true, body, off: from ? from.clone().sub(p) : null, age: 0 };
   projectiles.push(pr); return pr;
 }
 // the heat-seekers find their own target (sam.js); the Konkurs sight still shows the thermal picture
@@ -44,7 +47,13 @@ function updateProjectiles(dt) {
     p.m.position.addScaledVector(p.vel, dt);
     p.m.lookAt(_v.copy(p.m.position).add(p.vel));
     if (p.bomb) p.m.rotateX(PI / 2);
-    if (!p.bomb && (p.trail -= dt) <= 0) { p.trail = .02; puff(p.m.position, { color: 0xbdb3a6, size: .5, life: 1.2, grow: 3, op: .6 }); puff(p.m.position, { color: 0xffa040, size: .3, life: .06, add: true }); }
+    if (p.rocket && !p.shell) { // the round itself, its motor's flame and a smoke line behind it
+      p.age += dt; _t.copy(p.m.position); if (p.off) { const k = Math.max(0, 1 - p.age / .22); _t.addScaledVector(p.off, k * k); p.body.position.copy(_t); p.m.updateMatrixWorld(); p.m.worldToLocal(p.body.position); }
+      p.body.rotation.z += dt * 9; _u.copy(p.vel).normalize(); _t.addScaledVector(_u, -.6);
+      const far = Math.min(1, p.age * 2.2), f = p.byPlayer ? far : 1; // thin smoke at first and a brighter, larger flame with distance: the shooter sees it go
+      puff(_t, { color: 0xffa040, size: .45 + p.age * 1.1, life: .07, grow: .3, add: true, hot: 2.5 }); puff(_t, { color: 0xfff0c8, size: .2 + p.age * .5, life: .06, grow: .2, add: true, hot: 3 });
+      for (let L = p.vel.length() * dt, s = 0; s < L && s < 4; s += .8) puff(_s.copy(_t).addScaledVector(_u, -s), { color: 0xcfc8bc, size: .1 + .25 * f, life: rnd(.8, 1.3), grow: 1 + 1.6 * f, op: .16 + .3 * f });
+    } else if (!p.bomb && (p.trail -= dt) <= 0) { p.trail = .02; puff(p.m.position, { color: 0xbdb3a6, size: .5, life: 1.2, grow: 3, op: .6 }); puff(p.m.position, { color: 0xffa040, size: .3, life: .06, add: true }); }
     const pos = p.m.position;
     let hit = pos.y < Math.max(hAt(pos.x, pos.z), seaY) || p.life <= 0;
     if (p.byPlayer && later.ships.length) { const q = later.shipHit(prev, pos); if (q) { pos.copy(q); prev.copy(q); hit = true; } } // a warship's side
@@ -63,7 +72,7 @@ function updateProjectiles(dt) {
 }
 
 
-export { projectiles, rocketGeo, fireRocket, updateLock, dropBomb, updateProjectiles };
+export { projectiles, fireRocket, updateLock, dropBomb, updateProjectiles };
 // names that earlier modules use at run time (reached through `later`, so every module still runs in the original order)
 Object.defineProperties(later, {
   fireRocket: { get: () => fireRocket, enumerable: true },

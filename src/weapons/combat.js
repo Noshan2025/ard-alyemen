@@ -141,8 +141,10 @@ function playerFire() {
   if (def.guided) {
     later.samFire(o.clone().addScaledVector(base, .9), base.clone(), !def.air);
   } else if (def.rocket) {
-    later.fireRocket(o.clone().addScaledVector(base, .8), base.clone(), true, 75, def.kind === 'cg' ? def.dmg : undefined);
-    if (def.kind === 'cg') backBlast(o, base);
+    later.fireRocket(o.clone().addScaledVector(base, .8), base.clone(), true, 75, def.kind === 'cg' ? def.dmg : undefined, undefined, mzw);
+    backBlast(o, base);
+    puff(mzw, { color: 0xffc070, size: .9, life: .09, grow: .6, add: true }); // the charge kicks the round out of the tube
+    for (let i = 0; i < 6; i++) puff(mzw, { color: 0xd6cfc2, size: rnd(.12, .22), life: rnd(.3, .5), grow: 2, op: .3, vel: new THREE.Vector3(-base.z * (i % 2 ? 2 : -2), rnd(-.3, .3), base.x * (i % 2 ? 2 : -2)) }); // thrown to the sides, so the round stays in sight
   } else {
     let anyHit = false;
     for (let p = 0; p < (def.pellets || 1); p++) {

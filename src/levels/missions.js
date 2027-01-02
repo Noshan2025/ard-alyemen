@@ -5,7 +5,7 @@
 //  * escort (مرافقة قافلة): our supply lorries drive in along the road; they stop under fire and wait for you,
 //    and the mission fails if two of the three are destroyed
 //  * hostages (تحرير رهائن): three men held sitting in the walled yard of a house, under guard; kill the guards and
-//    reach them; a blast that catches them kills them
+//    reach them; a blast of yours that catches them kills them
 //  * defend (الدفاع عن موقع): reach a sandbagged post and hold it against four waves until support arrives
 //  * depot (تفجير مخزن ذخيرة): get to the ammunition store, set the charge (stand by it), get clear before it goes;
 //    a rocket into the stacks sets it off as well
@@ -90,11 +90,12 @@ function escape(t) {
 }
 function updateConvoy(dt) {
   if (!M.convoy.length) return;
+  if (LV.escort && !E.done && !M.go) return; // one thing at a time: they wait until our own lorries are in
   M.t += dt;
   const P = player.vehicle ? player.vehicle.pos : player.pos, a = M.route[0];
   if (!M.go) {
-    const near = Math.hypot(P.x - a.x, P.z - a.y) < 230, alerted = M.convoy.some(t => t.hp < t.mhp0) || npcs.some(n => n.alive && n.team === 'enemy' && n.alerted && Math.hypot(n.pos.x - a.x, n.pos.z - a.y) < 40);
-    if (near || alerted || (M.t > 150 && (!LV.escort || E.done))) { M.go = true; feed('⚠️ قافلة التهريب انطلقت! اعترضها قبل أن تهرب'); say('القافلة تتحرك! اقطعوا عليها الطريق'); }
+    const near = Math.hypot(P.x - a.x, P.z - a.y) < (LV.escort ? 130 : 230), alerted = M.convoy.some(t => t.hp < t.mhp0) || npcs.some(n => n.alive && n.team === 'enemy' && n.alerted && Math.hypot(n.pos.x - a.x, n.pos.z - a.y) < 40);
+    if (near || alerted || M.t > 150) { M.go = true; feed('⚠️ قافلة التهريب انطلقت! اعترضها قبل أن تهرب'); say('القافلة تتحرك! اقطعوا عليها الطريق'); }
   }
 }
 function convoyLeft() { return M.convoy.filter(t => !t.wrecked && t.gunner && t.gunner.alive).length; } // a lorry whose driver is dead is stopped for good
@@ -146,7 +147,7 @@ function spawnEscort() {
   const a = new THREE.Vector2(roadA.x, roadA.y), b = new THREE.Vector2(village.x, village.z), L = a.distanceTo(b), u = b.clone().sub(a).normalize();
   const end = Math.max(60, L - (LV.innerR || 50) * .6);
   E.route = []; for (let s = 60; s < end; s += 35) E.route.push(new THREE.Vector2(a.x + u.x * s, a.y + u.y * s)); E.route.push(new THREE.Vector2(a.x + u.x * end, a.y + u.y * end));
-  E.trucks.length = 0; E.done = false; E.hold = ''; E.saidHold = '';
+  E.trucks.length = 0; E.done = E.ok = false; E.hold = ''; E.saidHold = '';
   const yaw = Math.atan2(u.x, u.y);
   for (let k = 0; k < 3; k++) {
     const s = 44 - k * 13, x = a.x + u.x * s, z = a.y + u.y * s;
@@ -181,7 +182,7 @@ function escortDrive(t, dt) {
   // a parked car in the way: the heavy lorry shoves it aside at a crawl
   const fx = Math.sin(t.yaw), fz = Math.cos(t.yaw);
   for (const o of trucks) {
-    if (o === player.vehicle || o.escort || !(o.civ || o.wrecked || !(o.gunner && o.gunner.alive))) continue; // parked cars, wrecks and abandoned technicals
+    if (o === player.vehicle || o.escort && !o.wrecked || !(o.civ || o.wrecked || !(o.gunner && o.gunner.alive))) continue; // parked cars, wrecks and abandoned technicals
     const dx = o.pos.x - t.pos.x, dz = o.pos.z - t.pos.z, fwd = dx * fx + dz * fz, lat = dx * fz - dz * fx;
     if (fwd > 0 && fwd < 7.5 && Math.abs(lat) < 3.9) { const sd = lat >= 0 ? 1 : -1; o.pos.x += fz * sd * 2.5 * dt; o.pos.z -= fx * sd * 2.5 * dt; o.pos.y = hAt(o.pos.x, o.pos.z); placeTruck(o, 0); t.speed = Math.min(t.speed, 2.5); t.stuck = 0; }
   }
@@ -192,18 +193,19 @@ function updateEscort(dt) {
   if (!E.trucks.length || E.done) return;
   const alive = E.trucks.filter(t => !t.wrecked);
   if (E.trucks.length - alive.length >= 2) { feed('⚠️ دُمّرت شاحنات الإمداد'); later.endGame(false, 'دمّر العدو قافلة الإمداد'); E.done = true; return; }
-  if (alive.every(t => t.arrived)) { E.done = true; later.objMark = null; feed('✅ وصلت قافلة الإمداد'); say('القافلة وصلت سالمة! أحسنتم'); return; }
+  if (alive.every(t => t.arrived)) { E.done = E.ok = true; later.objMark = null; feed('✅ وصلت قافلة الإمداد'); say('القافلة وصلت سالمة! أحسنتم'); return; }
   const lead = alive.filter(t => !t.arrived).sort((p, q) => p.idx - q.idx)[0]; if (!lead) return;
   later.objMark = lead.pos;
   // the convoy stops when it comes under fire close by, and waits when its escort has fallen behind
   const contact = npcs.some(n => n.team === 'enemy' && n.alive && !n.fled && n.pos.distanceTo(lead.pos) < 45);
+  if (contact) for (const n of npcs) if (n.team === 'enemy' && n.alive && !n.fled && n.pos.distanceTo(lead.pos) < 65) n.spotT = performance.now() + 1500; // whoever is holding it up shows on the map
   E.hold = contact ? 'contact' : pd(lead.pos) > 70 ? 'wait' : '';
   if (E.hold && E.hold !== E.saidHold) { if (E.hold === 'contact') { feed('⚠️ القافلة تحت النار ومتوقفة · طهّر الطريق'); say('القافلة توقفت! نظّفوا الطريق قدّامها'); } else feed('القافلة تنتظرك · ارجع لها'); }
   E.saidHold = E.hold;
   // the enemy shoots at the lorries too
   if ((E.fire -= dt) <= 0) {
     E.fire = .45;
-    const sh = npcs.filter(n => n.team === 'enemy' && n.alive && n.alerted && !n.fled && alive.some(t => t.pos.distanceTo(n.pos) < 95));
+    const sh = npcs.filter(n => n.team === 'enemy' && n.alive && n.alerted && !n.fled && alive.some(t => t.pos.distanceTo(n.pos) < 65));
     if (sh.length) {
       const n = sh[Math.random() * sh.length | 0], t = alive.reduce((p, q) => p.pos.distanceTo(n.pos) < q.pos.distanceTo(n.pos) ? p : q);
       const from = n.muzzle ? n.muzzle.getWorldPosition(new THREE.Vector3()) : n.pos.clone().setY(n.pos.y + 1.4), to = t.pos.clone().add(new THREE.Vector3(rnd(-1, 1), rnd(.8, 2.2), rnd(-1, 1)));
@@ -300,10 +302,12 @@ function updateDefend(dt) {
   D.away = d > 45 ? D.away + dt : Math.max(0, D.away - dt * 2);
   if (D.away > 4 && D.away - dt <= 4) feed('⚠️ ارجع للموقع!');
   if (D.away > 25) { D.phase = 'done'; later.endGame(false, 'تركت الموقع فسقط بيد العدو'); return; }
-  const alive = D.left.filter(n => n.alive && !n.fled).length;
+  // attackers who lost their way are sent on to the post again, and help comes in the end even if a few hang back out of reach
+  if (D.wave && D.next <= 0 && (D.push = (D.push || 0) + dt) > 5) { D.push = 0; for (const n of D.left) if (n.alive && !n.fled && !n.target && n.pos.distanceTo(D.pos) > 30) { n.alerted = true; (n.last ||= new THREE.Vector3()).set(D.pos.x + rnd(-8, 8), D.pos.y, D.pos.z + rnd(-8, 8)); } }
+  const alive = D.wave >= D.waves && D.waveT > 110 ? 0 : D.left.filter(n => n.alive && !n.fled).length;
   if (D.wave && alive === 0 && D.next <= 0) { if (D.wave >= D.waves) { D.phase = 'done'; later.objMark = null; feed('✅ وصل الدعم · صمدت في الموقع'); say('الدعم وصل! صمدنا'); return; } D.next = 15; feed(`✅ صدّيت الموجة ${D.wave} · استعد`); }
   if (D.next > 0) { D.next -= dt; if (D.next <= 0) startWave(); }
-  else if ((D.waveT += dt) > 80 && D.wave < D.waves) { D.next = .01; } // the next one does not wait for the stragglers
+  else if (D.wave && (D.waveT += dt) > 80 && D.wave < D.waves) { D.next = .01; } // the next one does not wait for the stragglers
 }
 
 // ---------- the ammunition depot ----------
@@ -343,7 +347,7 @@ function updateDepot(dt) {
 
 // a blast reaching the mission objects
 function onBoom(p, radius, byPlayer) {
-  if (H.men.length && !H.dead && !H.freed && H.pos.distanceTo(p) < radius + 1.5) { H.dead = true; for (const n of H.men) n.g.rotation.x = -PI / 2; later.objMark = null; feed('⚠️ قُتل الرهائن في الانفجار'); later.endGame(false, 'قُتل الرهائن'); }
+  if (byPlayer && H.men.length && !H.dead && !H.freed && H.pos.distanceTo(p) < radius + 1.5) { H.dead = true; for (const n of H.men) n.g.rotation.x = -PI / 2; later.objMark = null; feed('⚠️ قُتل الرهائن في الانفجار'); later.endGame(false, 'قُتل الرهائن'); }
   if (P.pos && (P.phase === 'go' || P.phase === 'fuse') && radius >= 2.5 && P.pos.distanceTo(p) < 4.5) blowDepot(byPlayer);
 }
 
@@ -372,15 +376,15 @@ function updateMissions(dt) {
 function missionLine() {
   let o = later.navyLine?.() || '';
   const m = (p) => ` (${Math.round(pd(p))}م)`;
-  if (LV.escort && E.trucks.length) { const a = E.trucks.filter(t => !t.wrecked).length; o += E.done ? ' · قافلة الإمداد: وصلت ✓' : ` · قافلة الإمداد: ${a}/3 ${E.hold === 'contact' ? '— تحت النار' : E.hold === 'wait' ? '— تنتظرك' : '— تتحرك'}`; }
+  if (LV.escort && E.trucks.length) { const a = E.trucks.filter(t => !t.wrecked).length; o += E.done ? E.ok ? ' · قافلة الإمداد: وصلت ✓' : ' · قافلة الإمداد: دُمّرت ✗' : ` · قافلة الإمداد: ${a}/3 ${E.hold === 'contact' ? '— تحت النار' : E.hold === 'wait' ? '— تنتظرك' : '— تتحرك'}`; }
   if (LV.hostage && H.men.length) o += H.freed ? ' · الرهائن: تحرّروا ✓' : ` · الرهائن: محتجزون · الحراس ${H.guards.filter(n => n.alive).length}` + m(H.pos);
   if (LV.defend && D.pos) o += D.phase === 'go' ? ' · اذهب إلى الموقع' + m(D.pos) : D.phase === 'done' ? ' · الموقع: صمدت ✓' : D.next > 0 && D.wave ? ` · الموجة القادمة بعد ${Math.ceil(D.next)} ث` : ` · الموجة ${D.wave}/${D.waves} · المهاجمون ${D.left.filter(n => n.alive && !n.fled).length}`;
   if (LV.depot && P.pos) o += P.phase === 'go' ? (P.plant > 0 ? ` · زرع العبوة ${Math.round(P.plant / 4 * 100)}%` : ' · مخزن الذخيرة' + m(P.pos)) : P.phase === 'fuse' ? ` · الانفجار بعد ${Math.ceil(P.fuse)} ث` : ' · المخزن: دُمّر ✓';
-  if (LV.convoy && M.convoy.length) { const l = convoyLeft(); o += l ? ` · القافلة: ${l} مركبات ${M.go ? '— تهرب!' : 'متوقفة'}` : ' · القافلة: دُمّرت ✓'; }
+  if (LV.convoy && M.convoy.length) { const l = convoyLeft(); o += l ? ` · القافلة: ${l} مركبات ${M.go ? '— تهرب!' : 'متوقفة'}` : M.escaped ? ' · القافلة: هربت ✗' : ' · القافلة: دُمّرت ✓'; }
   if (LV.ambush && M.ambush.length) o += ` · الكمائن: ${M.ambush.filter(a => a.cleared).length}/${M.ambush.length}`;
   return o;
 }
-function missionDone() { return later.net.on || (!LV.navy || later.navyDone()) && (!LV.convoy || !convoyLeft()) && (!LV.ambush || M.ambush.every(a => a.cleared)) && (!LV.escort || E.done && E.trucks.filter(t => !t.wrecked).length >= 2) && (!LV.hostage || H.freed) && (!LV.defend || D.phase === 'done') && (!LV.depot || P.phase === 'done'); }
+function missionDone() { return later.net.on || (!LV.navy || later.navyDone()) && (!LV.convoy || !convoyLeft()) && (!LV.ambush || M.ambush.every(a => a.cleared)) && (!LV.escort || E.ok) && (!LV.hostage || H.freed) && (!LV.defend || D.phase === 'done') && (!LV.depot || P.phase === 'done'); }
 
 export { M as mission, E as escort, H as hostage, D as defend, P as depot, startMissions, updateMissions, missionLine, missionDone, convoyDrive, escortDrive };
 Object.defineProperties(later, {

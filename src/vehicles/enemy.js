@@ -281,8 +281,8 @@ function updateDrones(dt) {
       later.feed('⚠️ درون انتحاري للعدو يقترب! صوّب عليه وأسقطه'); later.say('درون قادم! أسقطه');
     }
   }
-  for (let i = drones.length - 1; i >= 0; i--) {
-    const d = drones[i]; d.life -= dt;
+  for (const d of [...drones]) { // a copy: one blast may bring down the drones flying beside it
+    if (d.dead) continue; d.life -= dt;
     const gy = LV.navy ? Math.max(hAt(d.pos.x, d.pos.z), seaY) : hAt(d.pos.x, d.pos.z), lim = LV.navy && d.team === 'ally' ? 760 : PLAY; // ours may fly out to the fleet
     if (d === later.player.drone) {
       const f = later.camDir(later._d), sp = clamp(24 - later.input.my * 10, 12, 34);
@@ -348,7 +348,12 @@ function spawnBoss() {
 function bossDrive(t, dt) {
   const P = later.player.vehicle ? later.player.vehicle.pos : later.player.pos, d = Math.hypot(P.x - t.pos.x, P.z - t.pos.z), n = t.rider;
   if (!t.run && (d < 110 || (n && n.alerted) || t.hp < 900)) { t.run = true; later.feed(FOES[LV.foe || 'ghuzat'].boss + ' يهرب بسيارته! طارده'); later.say('القائد يهرب! لحّقوه'); }
-  if (!t.run || !n || !n.alive) { t.speed *= 1 - dt * 1.5; if (Math.abs(t.speed) > .05) moveVehicle(t, dt); return; }
+  // the engine gives out in the end: a man on foot could never catch the car, and the battle could not be won
+  if (t.run && !t.broke && (t.runT = (t.runT || 0) + dt) > 75) {
+    t.broke = true; later.feed('تعطلت سيارة القائد! نزلوا منها، اقضِ عليهم'); later.say('تعطلت سيارة القائد!');
+    let k = 1; for (const o of npcs) if (o.onCar === t && o.alive) { o.inside = null; o.onCar = null; o.roof = null; o.g.visible = true; o.pos.set(t.pos.x + Math.cos(t.yaw) * 2.1 * k, 0, t.pos.z - Math.sin(t.yaw) * 2.1 * k); o.pos.y = hAt(o.pos.x, o.pos.z); o.alerted = true; k = -k; }
+  }
+  if (!t.run || t.broke || !n || !n.alive) { t.speed *= 1 - dt * 1.5; if (Math.abs(t.speed) > .05) moveVehicle(t, dt); return; }
   // run away from the player; slide along the map edge instead of stopping there
   let ax = t.pos.x - P.x, az = t.pos.z - P.z; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
   let tx = t.pos.x + ax * 70, tz = t.pos.z + az * 70;
