@@ -225,9 +225,9 @@ function collapseHouse(h, full, quiet) {
   h.solid.y1 = h.top = full ? h.y0 + 2.6 : cut;
   h.broken = true; if (full) h.dead = true;
   for (const m of later.npcs) if (m.alive && m.roof && Math.abs(m.pos.x - h.x) < h.w / 2 + .6 && Math.abs(m.pos.z - h.z) < h.d / 2 + .6 && m.pos.y > h.top + .3) { m.pos.y = h.top; if (!quiet) later.hurtNpc(m, full ? 999 : 140, true, false, m.pos); }
-  if (quiet) return;
+  if (quiet) return; later.houseFalls?.(h, full);
   if (!later.player.vehicle && Math.abs(later.player.pos.x - h.x) < h.w / 2 + .4 && Math.abs(later.player.pos.z - h.z) < h.d / 2 + .4 && later.player.pos.y > h.top + .3) { later.player.vel.y = 0; later.hurtPlayer(35); }
-  for (let i = 0; i < 26; i++) later.puff(new THREE.Vector3(h.x + rnd(-1, 1) * h.w * .6, lerp(h.y0, h.top0, Math.random()), h.z + rnd(-1, 1) * h.d * .6), { color: i % 3 ? 0x9a8a76 : 0x6e6254, size: rnd(4, 8), life: rnd(3, 6), grow: 1.8, op: .8, vel: new THREE.Vector3(rnd(-1.5, 1.5), rnd(.5, 3), rnd(-1.5, 1.5)) });
+  for (let i = 0; i < 26; i++) later.puff(new THREE.Vector3(h.x + rnd(-1, 1) * h.w * .6, lerp(h.y0, h.top0, Math.random()), h.z + rnd(-1, 1) * h.d * .6), { color: i % 3 ? 0xb3a188 : 0x7d7060, bill: true, size: rnd(4, 8), life: rnd(3, 6), grow: 1.8, op: .8, vel: new THREE.Vector3(rnd(-1.5, 1.5), rnd(.5, 3), rnd(-1.5, 1.5)) });
   const dist = camera.position.distanceTo(later._v.set(h.x, h.y0, h.z));
   later.sfx('rumble', dist, 1.5);
   later.__set_shake(Math.max(later.shake, clamp(1 - dist / 200, .15, .7)));

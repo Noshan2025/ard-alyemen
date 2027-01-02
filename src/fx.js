@@ -38,7 +38,7 @@ function spBatch(blending) {
 }
 const spN = spBatch(THREE.NormalBlending), spA = spBatch(THREE.AdditiveBlending);
 // the burning warships need thick, rolling smoke rather than soft dots: a billow picture, lit from above
-const spB = LV.navy ? spBatch(THREE.NormalBlending) : null;
+const spB = spBatch(THREE.NormalBlending); // and so do blasts and falling houses on land
 if (spB) spB.m.material.uniforms.map.value = canvasTex(256, 256, (g, w) => {
   g.clearRect(0, 0, w, w); const L = [];
   for (let i = 0; i < 64; i++) { const a = rnd(0, 6.28), d = Math.sqrt(Math.random()) * 74; L.push([128 + Math.cos(a) * d, 128 + Math.sin(a) * d, rnd(20, 42) * (1 - d / 190)]); }
@@ -48,7 +48,7 @@ if (spB) spB.m.material.uniforms.map.value = canvasTex(256, 256, (g, w) => {
 let spI = 0;
 function puff(p, opts) {
   const o = sprites[spI = (spI + 1) % sprites.length];
-  o.add = !!opts.add; o.bill = spB && opts.bill; o.to = opts.to; o.drag = opts.drag || 0; o.col.set(opts.color); if (opts.hot) o.col.multiplyScalar(opts.hot); if (o.to !== undefined) { (o.c0 ||= new THREE.Color()).copy(o.col); (o.c1 ||= new THREE.Color()).set(o.to); o.cool = opts.cool || .3; } o.rot = rnd(0, 6); o.p.copy(p); o.cur = opts.size; o.curOp = opts.op ?? 1;
+  o.add = !!opts.add; o.bill = spB && opts.bill; o.to = opts.to; o.drag = opts.drag || 0; o.col.set(opts.color); if (opts.hot) o.col.multiplyScalar(opts.hot); if (o.to !== undefined) { (o.c0 ||= new THREE.Color()).copy(o.col); (o.c1 ||= new THREE.Color()).set(o.to); o.cool = opts.cool || .3; } o.rot = o.bill ? rnd(-.8, .8) : rnd(0, 6); o.p.copy(p); o.cur = opts.size; o.curOp = opts.op ?? 1;
   Object.assign(o, { delay: opts.delay || 0, life: opts.life, max: opts.life, grow: opts.grow ?? 1, vel: opts.vel ? opts.vel.clone() : new THREE.Vector3(), op: opts.op ?? 1, size: opts.size });
 }
 const _live = [];
@@ -83,7 +83,7 @@ function updatePlumes(dt) {
     const q = plumes[i]; q.t -= dt; q.e -= dt;
     if (q.t <= 0) { plumes.splice(i, 1); continue; }
     if (q.e <= 0) { q.e = isTouch ? .24 : .16; const k = Math.min(1, q.t / 4);
-      puff(_v.set(q.x + rnd(-.6, .6), q.y + rnd(0, 1), q.z + rnd(-.6, .6)), { color: Math.random() < .5 ? 0x1f1b18 : 0x3b332c, size: q.r * rnd(.45, .65), life: rnd(4.5, 6.5), grow: 3.4, op: .8 * k + .15, vel: new THREE.Vector3(rnd(.8, 2), rnd(4.5, 7), rnd(-.5, .5)) }); }
+      puff(_v.set(q.x + rnd(-.6, .6), q.y + rnd(0, 1), q.z + rnd(-.6, .6)), { color: Math.random() < .5 ? 0x1f1b18 : 0x3b332c, bill: true, size: q.r * rnd(.45, .65), life: rnd(4.5, 6.5), grow: 3.4, op: .8 * k + .15, vel: new THREE.Vector3(rnd(.8, 2), rnd(4.5, 7), rnd(-.5, .5)) }); }
   }
 }
 const tracers = [];
@@ -165,6 +165,7 @@ let dbI = 0;
 function debris(p, n, radius) {
   for (let i = 0; i < n; i++) {
     const o = debrisList[dbI = (dbI + 1) % debrisList.length], a = rnd(0, PI * 2), sp = rnd(6, 14) * Math.sqrt(radius / 4);
+    if (later.rubble?.(p.x + Math.cos(a) * .5, p.y + .7, p.z + Math.sin(a) * .5, rnd(.15, .5), rnd(.1, .35), rnd(.15, .5), Math.cos(a) * sp, rnd(5, 13), Math.sin(a) * sp, 0x4a4038, Math.random() < .4 ? rnd(.6, 1.4) : 0)) continue; // tumbling for real
     o.m.position.copy(p).y += .6; o.m.scale.set(rnd(.15, .55), rnd(.1, .35), rnd(.15, .6)); o.m.visible = true;
     Object.assign(o, { t: rnd(3, 5), v: new THREE.Vector3(Math.cos(a) * sp, rnd(6, 16), Math.sin(a) * sp), r: new THREE.Vector3(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)), fire: Math.random() < .45 ? rnd(.6, 1.4) : 0, e: 0 });
   }
@@ -198,14 +199,15 @@ function explode(p, radius, dmg, byPlayer, bld) {
     else if (dd < radius * .6 && Math.random() < .5) collapseHouse(h, false);
   }
   puff(_v.copy(p).setY(p.y + radius * .2), { color: 0xfff4dc, size: radius * 1.7, life: .09, grow: .5, add: true });                       // 1: the flash
-  for (let i = 0; i < 12; i++) puff(_v.copy(p).add(new THREE.Vector3(rnd(-1, 1), rnd(0, 1.5), rnd(-1, 1)).multiplyScalar(radius * .25)), { color: i < 6 ? 0xffb347 : 0xff6a1a, size: radius * rnd(.35, .6), life: rnd(.45, .9), grow: 1.8, add: true, delay: rnd(.02, .08), vel: new THREE.Vector3(0, rnd(1, 3), 0) }); // 2: fireball
+  for (let i = 0, n = isTouch ? 7 : 12; i < n; i++) puff(_v.copy(p).add(new THREE.Vector3(rnd(-1, 1), rnd(0, 1.3), rnd(-1, 1)).multiplyScalar(radius * .32)), { color: i % 3 ? 0xff8420 : 0xffc24a, hot: 2.4, to: i % 2 ? 0x1b1612 : 0x3a322b, cool: rnd(.18, .36), bill: true, drag: 1.6, size: radius * rnd(.3, .55), life: rnd(1, 2), grow: 1.5, op: .95, vel: new THREE.Vector3(rnd(-1, 1) * radius * .5, rnd(.3, 1.1) * radius * .6, rnd(-1, 1) * radius * .5) }); // rolling fire that cools into smoke
+  for (let i = 0; i < 5; i++) puff(_v.copy(p).add(new THREE.Vector3(rnd(-1, 1), rnd(0, 1.5), rnd(-1, 1)).multiplyScalar(radius * .25)), { color: i < 3 ? 0xffb347 : 0xff6a1a, size: radius * rnd(.35, .6), life: rnd(.45, .9), grow: 1.8, add: true, delay: rnd(.02, .08), vel: new THREE.Vector3(0, rnd(1, 3), 0) }); // 2: fireball
   if (radius >= 3) puff(_v.copy(p).setY(p.y + radius * .3), { color: 0xff8a2a, size: radius * .9, life: .7, grow: 1.2, add: true, delay: .05, vel: new THREE.Vector3(0, radius * .8, 0) });
   debris(p, radius >= 7 ? 12 : radius >= 3.5 ? 7 : 3, radius);                                                                                      // 3: fragments
-  for (let i = 0; i < 14; i++) puff(_v.copy(p).add(new THREE.Vector3(rnd(-1, 1), rnd(0, 1), rnd(-1, 1)).multiplyScalar(radius * .3)), { color: i % 2 ? 0x3a322c : 0x6a5a4a, size: radius * rnd(.4, .7), life: rnd(1.8, 3.2), grow: 2.2, op: .85, vel: new THREE.Vector3(rnd(-1, 1), rnd(2, 5), rnd(-1, 1)) });
+  for (let i = 0; i < 14; i++) puff(_v.copy(p).add(new THREE.Vector3(rnd(-1, 1), rnd(0, 1), rnd(-1, 1)).multiplyScalar(radius * .3)), { color: i % 2 ? 0x3a322c : 0x6a5a4a, bill: true, size: radius * rnd(.4, .7), life: rnd(1.8, 3.2), grow: 2.2, op: .85, vel: new THREE.Vector3(rnd(-1, 1), rnd(2, 5), rnd(-1, 1)) });
   // sparks flung outwards, a ring of dust along the ground, and a column of black smoke that keeps rising for a while
   for (let i = 0; i < 14; i++) { const a = rnd(0, PI * 2), u = rnd(.2, 1); puff(_v.copy(p).setY(p.y + .5), { color: 0xffd9a0, size: rnd(.12, .28), life: rnd(.25, .6), add: true, grow: .3, vel: new THREE.Vector3(Math.cos(a) * (1 - u) * 22, u * 26, Math.sin(a) * (1 - u) * 22) }); }
   const wet = LV.navy && hAt(p.x, p.z) < seaY - .4; if (wet && p.y < seaY + 2.5) later.splash?.(p.x, p.z, Math.min(radius, 12));
-  if (!wet) for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; puff(_v.set(p.x + Math.cos(a) * radius * .3, hAt(p.x, p.z) + .6, p.z + Math.sin(a) * radius * .3), { color: 0xb89a74, size: radius * .35, life: rnd(1.4, 2.2), grow: 3, op: .55, vel: new THREE.Vector3(Math.cos(a) * radius * .9, .4, Math.sin(a) * radius * .9) }); }
+  if (!wet) for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; puff(_v.set(p.x + Math.cos(a) * radius * .3, hAt(p.x, p.z) + .6, p.z + Math.sin(a) * radius * .3), { color: 0xb89a74, bill: true, size: radius * .35, life: rnd(1.4, 2.2), grow: 3, op: .55, vel: new THREE.Vector3(Math.cos(a) * radius * .9, .4, Math.sin(a) * radius * .9) }); }
   if (radius >= 3.5) { plumes.push({ x: p.x, y: Math.max(p.y, hAt(p.x, p.z)) + .5, z: p.z, t: radius > 8 ? 16 : radius >= 5 ? 9 : 6, e: .25, r: radius }); if (plumes.length > (isTouch ? 4 : 6)) plumes.shift(); } // 4: the smoke column
   sup.v = Math.min(1, sup.v + Math.max(0, 1 - camera.position.distanceTo(p) / (radius * 4 + 6)) * .8);
   flash.position.copy(p).y += 2; flash.intensity = 60; flash.distance = radius * 6;

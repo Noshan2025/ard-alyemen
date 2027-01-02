@@ -5,7 +5,7 @@ import { PLAY, hAt, seaY, solids } from './levels/terrain.js';
 import { _v, los } from './weapons/rays.js';
 import { npcs, stepGait } from './characters.js';
 import { groundLift } from './levels/streets.js';
-import { navStep } from './nav.js';
+import { navStep, crowdStep } from './nav.js';
 import { speak, mateSay } from './audio.js';
 import { truckMount } from './vehicles/trucks.js';
 import { player, ATW } from './weapons/player.js';
@@ -36,6 +36,13 @@ function findTarget(n) {
 function moveNpc(n, gx2, gz2, speed, dt) {
   let dx = gx2 - n.pos.x, dz = gz2 - n.pos.z, d = Math.hypot(dx, dz);
   if (d < .6) { n.walk = 0; return true; }
+  const c = crowdStep(n, gx2, gz2, speed);
+  if (c) { // walking with the others
+    n.pos.x = clamp(c.x, -PLAY, PLAY); n.pos.z = clamp(c.z, -PLAY, PLAY);
+    if (c.end) { n.walk = 0; return true; }
+    n.walk = c.v > .3 ? c.v : 0; if (c.v > .3) n.yawGoal = Math.atan2(c.vx, c.vz);
+    return false;
+  }
   const w = d > 2 ? navStep(n, gx2, gz2, dt) : null; if (w) { dx = w.x - n.pos.x; dz = w.z - n.pos.z; d = Math.hypot(dx, dz) || 1; } // round the houses
   const s = Math.min(d, speed * dt);
   let nx = n.pos.x + dx / d * s, nz = n.pos.z + dz / d * s;

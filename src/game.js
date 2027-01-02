@@ -41,7 +41,8 @@ import { breath, camDir, flashT, hurtPlayer, playerDies, playerFire, recoil, sta
 import { projectiles, updateProjectiles } from './weapons/projectiles.js';
 import { aircraft, callAir, makeHeli, makeJet, updateAir } from './weapons/air.js';
 import { updateNpc, pickMedics } from './ai.js';
-import { NAV, updateNav } from './nav.js';
+import { updateNav, stepCrowd } from './nav.js';
+import { stepRubble } from './rubble.js';
 import { enterVehicle, nearestTruck, updateTruck } from './vehicles/control.js';
 import { input, lookSens, showStance, touches } from './ui/input.js';
 import { buildMinimap, drawMinimap, feed, say, updateHud } from './ui/hud.js';
@@ -104,15 +105,23 @@ function updatePlayer(dt) {
         if (player.pos.x > s.x0 - .35 && player.pos.x < s.x1 + .35) nz = player.pos.z; else nx = player.pos.x;
       }
     }
+    let onCar = -1e9; // vehicles: slide along their sides, get out if one has stopped over us, and a jump climbs over one that stands still
     for (const t of trucks) {
-      const dx = nx - t.pos.x, dz = nz - t.pos.z, c = Math.cos(t.yaw), s = Math.sin(t.yaw);
-      const lx = dx * c - dz * s, lz = dx * s + dz * c;
-      if (Math.abs(lx) < 1.35 && Math.abs(lz) < 2.7) { nx = player.pos.x; nz = player.pos.z; }
+      const c = Math.cos(t.yaw), s = Math.sin(t.yaw), still = Math.abs(t.speed) < .5 && !t.launcher, top = t.pos.y + (t.flat ? .5 : t.tank ? 1.7 : 1.2);
+      const dx = nx - t.pos.x, dz = nz - t.pos.z, lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) >= 1.35 || Math.abs(lz) >= 2.7) continue;
+      if (still && player.pos.y > top - .3) { onCar = Math.max(onCar, top); continue; }
+      if (still && !player.onGround && !player.downed && Math.hypot(mx, my) > .3) player.vel.y = Math.max(player.vel.y, 3); // hands on the bonnet, and up
+      const px = player.pos.x - t.pos.x, pz = player.pos.z - t.pos.z; let ox = px * c - pz * s, oz = px * s + pz * c;
+      if (Math.abs(ox) < 1.35 && Math.abs(oz) < 2.7) { ox += (ox < 0 ? -1 : 1) * 2.5 * dt; }                 // it is over us: out by the nearer side
+      else if (Math.abs(ox) >= 1.35) oz = lz; else ox = lx;                                                 // against its side, or its nose
+      const qx = t.pos.x + ox * c + oz * s, qz = t.pos.z - ox * s + oz * c;
+      if (solids.some(o => player.pos.y < o.y1 - .3 && qx > o.x0 - .35 && qx < o.x1 + .35 && qz > o.z0 - .35 && qz < o.z1 + .35)) { nx = player.pos.x; nz = player.pos.z; } else { nx = qx; nz = qz; }
     }
     player.pos.x = clamp(nx, -PLAY, PLAY); player.pos.z = clamp(nz, -PLAY, PLAY);
     player.vel.y -= 13 * dt; player.pos.y += player.vel.y * dt;
     let floor = hAt(player.pos.x, player.pos.z);
     for (const h of houses) if (Math.abs(player.pos.x - h.x) < h.w / 2 && Math.abs(player.pos.z - h.z) < h.d / 2 && player.pos.y >= h.top - .4) floor = Math.max(floor, h.top);
+    if (onCar > floor) floor = onCar;
     if (player.pos.y <= floor) { player.pos.y = floor; player.vel.y = 0; player.onGround = true; } else if (player.pos.y > floor + .3) player.onGround = false;
     const bob = player.onGround ? Math.sin(performance.now() / (sprint ? 85 : 130)) * Math.hypot(player.vel.x, player.vel.z) * .006 : 0;
     player.eyeH = lerp(player.eyeH || 1.62, [1.62, 1.08, .45][stance], Math.min(1, dt * 7));
@@ -253,7 +262,7 @@ function buildMenu() {
   renderAll();
   $('hint').textContent = isTouch
     ? 'اليسار: عصا الحركة · اسحب على اليمين للنظر · زر "مسدس" للاشتباك القريب · "إسناد جوي" ثم صوّب على الهدف · "متراس" يبني ساتر أكياس رمل أمامك (3 في المهمة) · اقترب من سيارة فاضية واضغط "ركوب"'
-    : 'WASD حركة · الفأرة نظر · نقر يسار إطلاق · يمين تصويب · R تلقيم · 1-3 السلاح · B المسدس · G قنبلة · V إسعاف · E ركوب · F إسناد جوي · T صاروخ موجّه · N بناء متراس · K زرع لغم · C جلوس · Z انبطاح · Q أوامر الفرقة · Shift ركض';
+    : 'WASD حركة · الفأرة نظر · نقر يسار إطلاق · يمين تصويب · R تلقيم · 1-3 السلاح · B المسدس · G قنبلة · V إسعاف · E ركوب · F إسناد جوي · T صاروخ موجّه · O درون · N بناء متراس · K زرع لغم · C جلوس · Z انبطاح · Q أوامر الفرقة · Shift ركض';
 }
 
 // ================= LOOP =================
@@ -305,7 +314,7 @@ function frame(now) {
     updateDrones(dt);
     if (player.drone) { camera.position.copy(player.drone.pos).add(_v.set(0, .25, 0)); canvas.style.filter = 'saturate(.35) contrast(1.15)'; }
     medT -= dt; if (medT <= 0) { medT = .5; pickMedics(); }
-    updateNav(now);
+    updateNav(now); stepCrowd(dt); stepRubble(dt);
     for (const n of npcs) updateNpc(n, dt);
     updateProjectiles(dt);
     updatePickups(dt);

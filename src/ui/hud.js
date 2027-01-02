@@ -1,4 +1,5 @@
 // src/ui/hud.js — part of game.js, split into modules (same order, same behaviour)
+import { route } from '../nav.js';
 import * as THREE from 'three';
 import { $, LV, PI, camera, clamp, isTouch, later } from '../core.js';
 import { PLAY, castle, hAt, houses, roadA, roadB, seaY, solids, village } from '../levels/terrain.js';
@@ -63,16 +64,17 @@ function drawMinimap() {
   mmc.save(); mmc.translate(px, pz); mmc.rotate(-player.yaw + PI);
   mmc.fillStyle = '#fff'; mmc.beginPath(); mmc.moveTo(0, 6); mmc.lineTo(4, -4); mmc.lineTo(-4, -4); mmc.fill(); mmc.restore();
 }
-let lastFew = false;
+let lastFew = false, roofT = 0, shutT = 0;
 // one of the last few up on a roof, out of sight of the street: he comes down and fights there, so the battle can be finished
-function comeDown(n) {
+function comeDown(n) { // also for one shut in a yard with no way to him
   const eye = camera.position, at = new THREE.Vector3();
   if (los(eye, at.set(n.pos.x, n.pos.y + 1.4, n.pos.z))) return; // in plain view: he stays
   for (let r = 4; r < 34; r += 2) for (let a = 0; a < 12; a++) {
     const x = n.pos.x + Math.cos(a * .5236) * r, z = n.pos.z + Math.sin(a * .5236) * r, y = hAt(x, z);
     if (Math.abs(x) > PLAY - 12 || Math.abs(z) > PLAY - 12 || y < seaY + .5 || solids.some(s => x > s.x0 - .8 && x < s.x1 + .8 && z > s.z0 - .8 && z < s.z1 + .8)) continue;
     if (los(eye, at.set(x, y + 1.4, z))) continue; // never appears before your eyes
-    n.roof = null; n.pos.set(x, y, z); n.alerted = true; later.feed('نزل العدو من السطح إلى الشارع'); return;
+    const w = route(player.pos.x, player.pos.z, x, z); if (w && w.left > 1) continue; // only where you can get at him
+    if (n.roof) later.feed('نزل العدو من السطح إلى الشارع'); n.roof = null; n.pos.set(x, y, z); n.home?.set(x, 0, z); n.alerted = true; return;
   }
 }
 function updateHud(dt) {
@@ -85,9 +87,15 @@ function updateHud(dt) {
   const left = npcs.filter(n => n.team === 'enemy' && n.alive).length;
   if (left && left <= 3 && !later.net.on) { // the last few show on the map, so a won battle does not end in a search of the whole town
     for (const n of npcs) if (n.team === 'enemy' && n.alive) n.spotT = performance.now() + 1000;
-    for (const n of npcs) if (n.team === 'enemy' && n.alive && n.roof && !n.truck && !n.inside) { n.roofT = (n.roofT || 0) + dt; if (n.roofT > 30) { n.roofT = 20; comeDown(n); } }
     if (!lastFew) { lastFew = true; later.feed('آخر الأعداء ظاهرون على الخريطة'); }
   } else if (left > 3) lastFew = false;
+  if (left && !later.net.on) { // when hardly anyone is left in the streets, the men on the roofs come down one after another (Shibam has many, out of sight from below)
+    const up = npcs.filter(n => n.team === 'enemy' && n.alive && n.roof && !n.truck && !n.inside);
+    if (up.length && left - up.length <= 5 && (roofT += dt) > (left <= 3 ? 30 : 15)) { roofT = left <= 3 ? 20 : 5; comeDown(up[Math.random() * up.length | 0]); }
+  }
+  if (left && left <= 8 && !later.net.on && !player.vehicle && (shutT += dt) > 6) { shutT = 0;
+    const n = npcs.find(n => n.team === 'enemy' && n.alive && !n.roof && !n.truck && !n.inside && !n.para && !n.boss && (route(player.pos.x, player.pos.z, n.pos.x, n.pos.z)?.left || 0) > 2.5); if (n && (n.shut = (n.shut || 0) + 1) > 2) { n.shut = 0; comeDown(n); }
+  }
   $('cnt').textContent = `الأعداء المتبقون: ${left} من ${enemyTotal}` + later.missionLine();
   if ((sqT -= dt) <= 0) { sqT = .25; // the squad bar: picture, name, role, health
     const k = npcs.filter(n => n.team === 'ally').map(n => [n.name, n.downed ? -1 : n.alive ? Math.max(0, n.hp / n.mhp) : -2, !!n.patient]).map(a => a.join()).join('|');

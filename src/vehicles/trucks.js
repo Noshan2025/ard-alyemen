@@ -300,7 +300,7 @@ function hurtTruck(t, dmg, byPlayer) {
   if (t.wrecked) return;
   if (t.tank && !(dmg = later.tankArmor(t, dmg, byPlayer))) return; // tanks.js: bullets ring off
   if (t.escort && byPlayer) return; // your own rocket going off beside them does not lose the convoy
-  if (t.escort) dmg *= t.arrived ? 0 : t.cw ? .35 : .1; // hardly touched until they set off, safe once in; the supply lorries are sandbagged: the road ahead can be cleared before they are lost
+  if (t.escort) dmg *= t.arrived ? 0 : t.cw ? .22 : .1; // hardly touched until they set off, safe once in; the supply lorries are sandbagged: the road ahead can be cleared before they are lost
   t.hp -= dmg; if (byPlayer) t.lastBy = true;
   if (t.hp < 220 && !t.onFire) { t.onFire = true; if (t.team === 'enemy' || later.player.vehicle === t) later.say(later.player.vehicle === t ? 'السيارة تحترق! انزل بسرعة' : t.launcher ? 'منصة العدو تحترق' : t.tank ? 'الدبابة تحترق!' : 'سيارة العدو تحترق'); }
   if (t.hp <= 0) {

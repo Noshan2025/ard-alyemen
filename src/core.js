@@ -173,8 +173,8 @@ void main(){
   vec3 c=vec3(texture2D(t,vU+ca).r,texture2D(t,vU).g,texture2D(t,vU-ca).b);
   vec3 nb=texture2D(t,vU+vec2(px.x,0.)).rgb+texture2D(t,vU-vec2(px.x,0.)).rgb+texture2D(t,vU+vec2(0.,px.y)).rgb+texture2D(t,vU-vec2(0.,px.y)).rgb;
   vec3 sh=clamp(c*4.-nb,-.25,.25)/(1.+c);c=max(c+sh*.12,0.);
-  float se=smoothstep(.03,.4,r2*1.8)*sup;
-  if(se>.01){vec3 bl=texture2D(t,vU+d*px*-60.*se).rgb+texture2D(t,vU+vec2(px.x,-px.y)*7.*se).rgb+texture2D(t,vU-vec2(px.x,-px.y)*7.*se).rgb+texture2D(t,vU-px*7.*se).rgb;c=mix(c,bl*.25,min(1.,se*1.3));}
+  float se=smoothstep(.16,.8,r2*1.8)*sup; // under fire only the rim of the view softens: the enemy must stay visible
+  if(se>.01){vec3 bl=texture2D(t,vU+d*px*-18.*se).rgb+texture2D(t,vU+vec2(px.x,-px.y)*2.5*se).rgb+texture2D(t,vU-vec2(px.x,-px.y)*2.5*se).rgb+texture2D(t,vU-px*2.5*se).rgb;c=mix(c,bl*.25,min(1.,se*1.3));}
   ${NIGHT ? 'float dl=dot(c,vec3(.3,.6,.1));c*=1.+.9*(1.-smoothstep(0.,.10,dl));c+=vec3(.0006,.0009,.0016);if(nv>0.){vec3 w=vec3(.35,.5,.3);float a=dot(c,w);a+=.5*max(0.,dot(texture2D(t,vU+px*5.).rgb+texture2D(t,vU-px*5.).rgb+texture2D(t,vU+vec2(px.x,-px.y)*9.).rgb+texture2D(t,vU-vec2(px.x,-px.y)*9.).rgb,w)*.25-.25);c=mix(c,vec3(a*9.5/(1.+a*2.4)),nv);}' : ''}
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
@@ -185,7 +185,7 @@ void main(){
   ${NIGHT ? 'g=mix(vec3(l)*vec3(.78,.95,1.28),g,.45+.55*smoothstep(.04,.4,l));' : 'g*=vec3(1.03,1.0,.95);g+=vec3(.012,.008,0.)*(1.-l);'}
   g*=1.-smoothstep(.15,.8,r2*1.6)*.3;
   g=mix(g,vec3(.55,0.,0.),hurt*smoothstep(.05,.5,r2*2.)*.6);
-  float le=dot(g,vec3(.299,.587,.114));g=mix(g,vec3(le)*.5,se*.8);
+  float le=dot(g,vec3(.299,.587,.114));g=mix(g,vec3(le)*.5,se*.5);
   g+=(hash(vU*1000.+fract(time)*61.)-.5)*${SOFT ? '.005' : '.016'};
   ${NIGHT ? 'if(nv>0.){float L=dot(g,vec3(.33));L+=(hash(floor(vU/px*.5)+fract(time*7.)*91.)-.5)*.09;L*=1.-smoothstep(.16,.36,r2)*.85;g=mix(g,vec3(.16,1.,.34)*L+vec3(.55)*L*L*L,nv);}' : ''}
   gl_FragColor=vec4(clamp(g,0.,1.),1.);

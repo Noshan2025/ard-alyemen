@@ -152,7 +152,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') callMissile();
   if (e.code === 'KeyN') { later.buildField(player); $('bBn').textContent = player.bags; }
   if (e.code === 'KeyT' && player.alive && !player.downed) later.callTactical();
-  if (e.code === 'KeyV') { if (player.drone) blowDrone(player.drone); else callDrone(); }
+  if (e.code === 'KeyO') { if (player.drone) blowDrone(player.drone); else callDrone(); }
   if (e.code === 'KeyJ') callAir('jet');
   if (e.code === 'KeyQ') squadMenu();
   if (e.code === 'KeyG') throwGrenade();

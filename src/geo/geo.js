@@ -190,7 +190,8 @@ function compassMarks(x, z) {
     for (const n of G.near.filter(n => n[3] <= 1).slice(0, 3)) items.push([n[0], `${n[2]} ${Math.round(n[1])}كم`, 't']);
   }
   let h = '';
-  for (const [b, t, k] of items) for (const o of [-360, 0, 360]) h += `<em class="gm ${k}" style="left:${((b + o + 360) * CMP_PX).toFixed(0)}px">${t}</em>`;
+  const used = []; // a name that would cover another is left out; the nearer places come first
+  for (const [b, t, k] of [...items.filter(i => i[2] === 'p'), ...items.filter(i => i[2] !== 'p')]) { const w = (t.length * 5 + 12) / 2 / CMP_PX; if (used.some(([q, r]) => Math.abs(((b - q + 540) % 360) - 180) < w + r)) continue; used.push([b, w]); for (const o of [-360, 0, 360]) h += `<em class="gm ${k}" style="left:${((b + o + 360) * CMP_PX).toFixed(0)}px">${t}</em>`; }
   let cp = $('cmpP'); if (!cp) { cp = document.createElement('div'); cp.id = 'cmpP'; $('cmpS').appendChild(cp); }
   cp.innerHTML = h;
 }

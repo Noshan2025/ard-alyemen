@@ -2,21 +2,15 @@
 // fingers wrap the grip, the handguard or the steering wheel. Built once per weapon from a few primitives and merged
 // to two draw calls an arm; children of the view model, so recoil, aiming, breathing and weapon swaps carry them along.
 import * as THREE from 'three';
-import { mergeByMaterial, canvasTex } from '../core.js';
+import { mergeByMaterial } from '../core.js';
 import { longSleeves } from './gunlook.js';
+import { camoMap } from '../squadgear.js';
 import { wristWatch } from './watch.js';
 import { FIT } from './grips.js';
 
-const camo = canvasTex(256, 256, (g, w, h) => {
-  g.fillStyle = '#c9cccd'; g.fillRect(0, 0, w, h);
-  const blob = (c, n, s) => { g.fillStyle = c; for (let i = 0; i < n; i++) { const x = Math.random() * w, y = Math.random() * h, r = s * (.6 + Math.random());
-    g.beginPath(); for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2, rr = r * (.6 + Math.random() * .6); g.lineTo(x + Math.cos(a) * rr * 1.6, y + Math.sin(a) * rr); } g.fill(); } };
-  blob('#aeb2b4', 26, 13); blob('#82878a', 30, 12); blob('#4a4e52', 18, 8); blob('#dcdedf', 14, 9);
-  for (let i = 0; i < 2600; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.08)' : 'rgba(255,250,230,.06)'; g.fillRect(Math.random() * w, Math.random() * h, 1, 2); } // weave
-}, 1);
-const SLEEVE = new THREE.MeshStandardMaterial({ name: 'sleeve', map: camo, roughness: .92, metalness: 0 });
-const GLOVE = new THREE.MeshStandardMaterial({ name: 'glove', color: 0x9a9fa1, roughness: .7, metalness: .05 });
-const KNUCKLE = new THREE.MeshStandardMaterial({ name: 'knuckle', color: 0xaeb3b5, roughness: .8 }); // olive padding on the back of the glove
+const SLEEVE = new THREE.MeshStandardMaterial({ name: 'sleeve', map: camoMap, roughness: .92, metalness: 0 });
+const GLOVE = new THREE.MeshStandardMaterial({ name: 'glove', color: 0x6f6049, roughness: .7, metalness: .05 });
+const KNUCKLE = new THREE.MeshStandardMaterial({ name: 'knuckle', color: 0x8a795c, roughness: .8 }); // olive padding on the back of the glove
 const UNIT = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true);
 
 // a cylinder from a to b with radii r0 at a and r1 at b

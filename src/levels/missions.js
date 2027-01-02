@@ -46,7 +46,7 @@ function convoyRoute() {
   return pts;
 }
 function spawnConvoy() {
-  M.route = convoyRoute(); M.convoy.length = 0; M.go = false; M.escaped = 0; M.t = 0;
+  M.route = convoyRoute(); M.convoy.length = 0; M.go = M.told = false; M.escaped = 0; M.t = 0;
   const [a, b] = M.route, yaw = Math.atan2(b.x - a.x, b.y - a.y);
   // two lorries with tarpaulin loads and a technical leading them
   for (let k = 0; k < 3; k++) {
@@ -70,7 +70,7 @@ function convoyDrive(t, dt) {
   const W = M.route[t.cw]; if (!W) return;
   const tx = W.x, tz = W.y, dd = Math.hypot(tx - t.pos.x, tz - t.pos.z);
   if (dd < 10) { t.cw++; if (t.cw >= M.route.length) { escape(t); return; } }
-  const want = Math.hypot(P.x - t.pos.x, P.z - t.pos.z) < 40 ? 13 : 10;
+  const want = Math.hypot(P.x - t.pos.x, P.z - t.pos.z) < 40 ? (LV.escort ? 9 : 13) : LV.escort ? 7 : 10; // where our own lorries came in first there is less time to cut them off
   if (t.stuck > .8) { t.rev = 1.1; t.stuck = 0; }
   if (t.rev > 0) { t.rev -= dt; t.speed = Math.max(t.speed - 14 * dt, -5); t.yaw += .9 * dt; }
   else {
@@ -86,6 +86,7 @@ function escape(t) {
   scene.remove(t.g); t.wrecked = true; t.hp = 0;
   for (const n of npcs) if (n.truck === t && n.alive) { n.alive = false; n.g.visible = false; }
   feed('⚠️ مركبة من قافلة التهريب هربت!');
+  if (LV.escort && M.escaped < 2) return; // here you also had our own lorries to bring in: one may slip away
   later.endGame(false, 'هربت قافلة التهريب');
 }
 function updateConvoy(dt) {
@@ -93,8 +94,12 @@ function updateConvoy(dt) {
   if (LV.escort && !E.done && !M.go) return; // one thing at a time: they wait until our own lorries are in
   M.t += dt;
   const P = player.vehicle ? player.vehicle.pos : player.pos, a = M.route[0];
+  if (LV.escort) { // our lorries are in: now the smugglers are the objective, marked on the map, still loading until you are close
+    const t = M.convoy.filter(t => !t.wrecked && t.gunner && t.gunner.alive).sort((p, q) => Math.hypot(p.pos.x - P.x, p.pos.z - P.z) - Math.hypot(q.pos.x - P.x, q.pos.z - P.z))[0]; later.objMark = t ? t.pos : null;
+    if (t && !M.told) { M.told = true; feed('🎯 قافلة التهريب على الخريطة · اقترب واضربها قبل أن تهرب'); }
+  }
   if (!M.go) {
-    const near = Math.hypot(P.x - a.x, P.z - a.y) < (LV.escort ? 130 : 230), alerted = M.convoy.some(t => t.hp < t.mhp0) || npcs.some(n => n.alive && n.team === 'enemy' && n.alerted && Math.hypot(n.pos.x - a.x, n.pos.z - a.y) < 40);
+    const near = Math.hypot(P.x - a.x, P.z - a.y) < (LV.escort ? 65 : 230), alerted = M.convoy.some(t => t.hp < t.mhp0) || !LV.escort && npcs.some(n => n.alive && n.team === 'enemy' && n.alerted && Math.hypot(n.pos.x - a.x, n.pos.z - a.y) < 40);
     if (near || alerted || M.t > 150) { M.go = true; feed('⚠️ قافلة التهريب انطلقت! اعترضها قبل أن تهرب'); say('القافلة تتحرك! اقطعوا عليها الطريق'); }
   }
 }
@@ -155,7 +160,7 @@ function spawnEscort() {
     const t = spawnTruck(x, z, yaw, 'ally');
     const c = box(2, 1.1, 2.6, mat(0x6b5a3a), 0, 2.05, -1.3, t.g); c.castShadow = true; box(2.06, .12, 2.66, mat(0x4f4630), 0, 2.62, -1.3, t.g); // sacks of flour and water under a tarpaulin
     if (t.turret) t.turret.visible = false;
-    t.escort = true; t.cw = 0; t.hp = 900; t.mhp0 = 900; t.idx = k;
+    t.escort = true; t.cw = 0; t.hp = 1300; t.mhp0 = 1300; t.idx = k;
     E.trucks.push(t);
   }
   // they will be hit on the way in: two groups dug in beside the road
